@@ -1,0 +1,347 @@
+--liquibase formatted sql
+
+--changeset bryggerkonkurranse:001-create-database-schema
+--preconditions onFail:HALT onError:HALT
+--precondition-sql-check expectedResult:0 SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND LOWER(table_name) NOT IN ('databasechangelog', 'databasechangeloglock')
+CREATE TABLE `app_users` (
+  `id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `display_name` varchar(255) NOT NULL,
+  `first_name` varchar(100) DEFAULT NULL,
+  `middle_name` varchar(100) DEFAULT NULL,
+  `last_name` varchar(100) DEFAULT NULL,
+  `address` varchar(255) DEFAULT NULL,
+  `zip` varchar(20) DEFAULT NULL,
+  `city` varchar(100) DEFAULT NULL,
+  `phone` varchar(32) DEFAULT NULL,
+  `email` varchar(254) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL,
+  `brewery_name` varchar(160) DEFAULT NULL,
+  `profile_picture_source` varchar(10) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'NONE',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_app_users_email` (`email`),
+  CONSTRAINT `ck_app_users_profile_picture_source` CHECK (`profile_picture_source` in ('CUSTOM','NONE'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+CREATE TABLE `local_accounts` (
+  `id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `password_hash` varchar(255) NOT NULL,
+  `user_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `reset_token_hash` varchar(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `reset_requested_at` timestamp(6) NULL DEFAULT NULL,
+  `reset_email` varchar(254) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_local_accounts_user` (`user_id`),
+  UNIQUE KEY `uq_local_accounts_reset_token` (`reset_token_hash`),
+  CONSTRAINT `fk_local_accounts_user` FOREIGN KEY (`user_id`) REFERENCES `app_users` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+CREATE TABLE `user_roles` (
+  `user_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `role` varchar(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  PRIMARY KEY (`user_id`,`role`),
+  CONSTRAINT `fk_user_roles_user` FOREIGN KEY (`user_id`) REFERENCES `app_users` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `ck_user_roles_role` CHECK (`role` in ('ADMIN','ORGANIZER','BREWER','JUDGE'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+CREATE TABLE `user_judge_qualifications` (
+  `user_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `qualification` varchar(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  PRIMARY KEY (`user_id`,`qualification`),
+  CONSTRAINT `fk_judge_qualification_user` FOREIGN KEY (`user_id`) REFERENCES `app_users` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `ck_judge_qualification` CHECK (`qualification` IN ('NORBRYGG','BJCP','SHBF','OTHER','NOT_CERTIFIED'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+CREATE TABLE `profile_pictures` (
+  `user_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `revision` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `content` mediumblob NOT NULL,
+  PRIMARY KEY (`user_id`),
+  CONSTRAINT `fk_profile_pictures_user` FOREIGN KEY (`user_id`) REFERENCES `app_users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+CREATE TABLE `registration_state` (
+  `id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `first_user_created` tinyint(1) NOT NULL,
+  PRIMARY KEY (`id`),
+  CONSTRAINT `ck_registration_state_singleton` CHECK (`id` = '00000000-0000-0000-0000-000000000001')
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+CREATE TABLE `style_guidelines` (
+  `id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `name` varchar(160) NOT NULL,
+  `beverage_type` varchar(8) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'BEER',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_style_guidelines_name` (`name`),
+  CONSTRAINT `ck_guideline_beverage_type` CHECK (`beverage_type` in ('BEER','MEAD','CIDER'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+CREATE TABLE `style_guideline_versions` (
+  `id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `guideline_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `label` varchar(80) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_style_guideline_version` (`guideline_id`,`label`),
+  UNIQUE KEY `uq_style_guideline_version_id` (`guideline_id`,`id`),
+  CONSTRAINT `fk_style_guideline_version` FOREIGN KEY (`guideline_id`) REFERENCES `style_guidelines` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+CREATE TABLE `style_guideline_settings` (
+  `id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `default_guideline_id` char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  CONSTRAINT `ck_style_guideline_settings_singleton` CHECK (`id` = '00000000-0000-0000-0000-000000000001'),
+  CONSTRAINT `fk_default_style_guideline` FOREIGN KEY (`default_guideline_id`) REFERENCES `style_guidelines` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+CREATE TABLE `style_guideline_default_versions` (
+  `guideline_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `version_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  PRIMARY KEY (`guideline_id`),
+  CONSTRAINT `fk_style_guideline_default_version` FOREIGN KEY (`guideline_id`,`version_id`)
+    REFERENCES `style_guideline_versions` (`guideline_id`,`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+CREATE TABLE `style_categories` (
+  `id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `version_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `category_number` int(11) NOT NULL,
+  `name` varchar(160) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_style_category_number` (`version_id`,`category_number`),
+  CONSTRAINT `fk_style_category_version` FOREIGN KEY (`version_id`) REFERENCES `style_guideline_versions` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+CREATE TABLE `beer_styles` (
+  `id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `category_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `style_code` varchar(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `name` varchar(160) NOT NULL,
+  `updated` date DEFAULT NULL,
+  `updated_notes` text DEFAULT NULL,
+  `notes` text DEFAULT NULL,
+  `og_min` decimal(8,3) DEFAULT NULL,
+  `og_max` decimal(8,3) DEFAULT NULL,
+  `fg_min` decimal(8,3) DEFAULT NULL,
+  `fg_max` decimal(8,3) DEFAULT NULL,
+  `abv_min` decimal(8,3) DEFAULT NULL,
+  `abv_max` decimal(8,3) DEFAULT NULL,
+  `ibu_min` decimal(8,3) DEFAULT NULL,
+  `ibu_max` decimal(8,3) DEFAULT NULL,
+  `ebc_min` decimal(8,3) DEFAULT NULL,
+  `ebc_max` decimal(8,3) DEFAULT NULL,
+  `aroma` text DEFAULT NULL,
+  `look` text DEFAULT NULL,
+  `flavor` text DEFAULT NULL,
+  `mouthfeel` text DEFAULT NULL,
+  `examples` text DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_beer_style_code` (`category_id`,`style_code`),
+  CONSTRAINT `fk_beer_style_category` FOREIGN KEY (`category_id`) REFERENCES `style_categories` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+CREATE TABLE `competitions` (
+  `id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `organizer_id` char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `name` varchar(160) NOT NULL,
+  `event_date` date DEFAULT NULL,
+  `description` text DEFAULT NULL,
+  `judging_stages` varchar(64) NOT NULL DEFAULT 'PRELIMINARY,CATEGORY_FINAL,OVERALL_FINAL',
+  `preliminary_advances` int(11) NOT NULL DEFAULT 1,
+  `category_final_advances` int(11) NOT NULL DEFAULT 1,
+  `judging_started` tinyint(1) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `fk_competition_organizer` (`organizer_id`),
+  CONSTRAINT `fk_competition_organizer` FOREIGN KEY (`organizer_id`) REFERENCES `app_users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `ck_competition_advances` CHECK (`preliminary_advances` > 0 AND `category_final_advances` > 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+CREATE TABLE `competition_organizers` (
+  `competition_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `user_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  PRIMARY KEY (`competition_id`, `user_id`),
+  KEY `fk_competition_organizers_user` (`user_id`),
+  CONSTRAINT `fk_competition_organizers_competition` FOREIGN KEY (`competition_id`) REFERENCES `competitions` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_competition_organizers_user` FOREIGN KEY (`user_id`) REFERENCES `app_users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+CREATE TABLE `competition_style_versions` (
+  `competition_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `version_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  PRIMARY KEY (`competition_id`,`version_id`),
+  KEY `fk_competition_style_version` (`version_id`),
+  CONSTRAINT `fk_competition_style_competition` FOREIGN KEY (`competition_id`) REFERENCES `competitions` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_competition_style_version` FOREIGN KEY (`version_id`) REFERENCES `style_guideline_versions` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+CREATE TABLE `beer_entries` (
+  `id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `competition_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `brewer_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `name` varchar(160) NOT NULL,
+  `description` text DEFAULT NULL,
+  `disqualification_comment` text DEFAULT NULL,
+  `style_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `style_version_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `guideline_name` varchar(160) NOT NULL,
+  `version_label` varchar(80) NOT NULL,
+  `category_number` int(11) NOT NULL,
+  `category_name` varchar(160) NOT NULL,
+  `style_code` varchar(16) NOT NULL,
+  `style_name` varchar(160) NOT NULL,
+  `beverage_type` varchar(8) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'BEER',
+  `abv` decimal(6,3) DEFAULT NULL,
+  `ibu` decimal(8,3) DEFAULT NULL,
+  `ebc` decimal(8,3) DEFAULT NULL,
+  `brew_date` date DEFAULT NULL,
+  `production_date` date DEFAULT NULL,
+  `sweetness` varchar(12) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `carbonation` varchar(12) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_beer_entry_owner` (`competition_id`,`brewer_id`),
+  KEY `fk_beer_entry_brewer` (`brewer_id`),
+  KEY `fk_beer_entry_competition_version` (`competition_id`,`style_version_id`),
+  CONSTRAINT `fk_beer_entry_brewer` FOREIGN KEY (`brewer_id`) REFERENCES `app_users` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_beer_entry_competition` FOREIGN KEY (`competition_id`) REFERENCES `competitions` (`id`),
+  CONSTRAINT `fk_beer_entry_competition_version` FOREIGN KEY (`competition_id`, `style_version_id`) REFERENCES `competition_style_versions` (`competition_id`, `version_id`),
+  CONSTRAINT `ck_entry_beverage_type` CHECK (`beverage_type` in ('BEER','MEAD','CIDER')),
+  CONSTRAINT `ck_entry_sweetness` CHECK (`sweetness` in ('DRY','SEMI_DRY','MEDIUM','SEMI_SWEET','SWEET')),
+  CONSTRAINT `ck_entry_carbonation` CHECK (`carbonation` in ('STILL','PETILLANT','SPARKLING')),
+  CONSTRAINT `ck_entry_measurements` CHECK (`abv` is null and `ibu` is null and `ebc` is null and `brew_date` is null and `production_date` is null and `sweetness` is null and `carbonation` is null or `beverage_type` = 'BEER' and `abv` is not null and `ibu` is not null and `ebc` is not null and `brew_date` is not null and `abv` between 0 and 100 and `ibu` >= 0 and `ebc` >= 0 and `production_date` is null and `sweetness` is null and `carbonation` is null or `beverage_type` in ('MEAD','CIDER') and `abv` is not null and `abv` between 0 and 100 and `production_date` is not null and `sweetness` is not null and `carbonation` is not null and `ibu` is null and `ebc` is null and `brew_date` is null)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+CREATE TABLE `competition_result_publications` (
+  `id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `competition_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `published_at` datetime(6) NOT NULL,
+  `unscored_entries` int(11) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `competition_id` (`competition_id`),
+  CONSTRAINT `fk_result_publication_competition` FOREIGN KEY (`competition_id`) REFERENCES `competitions` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+CREATE TABLE `competition_result_rows` (
+  `id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `publication_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `entry_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `brewer_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `placing` int(11) NOT NULL,
+  `entry_name` varchar(160) NOT NULL,
+  `brewery_name` varchar(255) DEFAULT NULL,
+  `disqualified` tinyint(1) NOT NULL DEFAULT 0,
+  `average_score` decimal(4,2) NOT NULL,
+  `review_count` int(11) NOT NULL,
+  `style_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `style_version_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `guideline_name` varchar(160) NOT NULL,
+  `version_label` varchar(80) NOT NULL,
+  `category_number` int(11) NOT NULL,
+  `category_name` varchar(160) NOT NULL,
+  `style_code` varchar(16) NOT NULL,
+  `style_name` varchar(160) NOT NULL,
+  `judging_stage` varchar(16) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_result_publication_entry` (`publication_id`,`entry_id`),
+  CONSTRAINT `fk_result_row_publication` FOREIGN KEY (`publication_id`) REFERENCES `competition_result_publications` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+CREATE TABLE `competition_result_reviews` (
+  `result_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `review_order` int(11) NOT NULL,
+  `score` int(11) NOT NULL,
+  `feedback` text DEFAULT NULL,
+  `round_name` varchar(160) DEFAULT NULL,
+  `sheet` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`sheet`)),
+  `review_date` date DEFAULT NULL,
+  PRIMARY KEY (`result_id`,`review_order`),
+  CONSTRAINT `fk_result_review_row` FOREIGN KEY (`result_id`) REFERENCES `competition_result_rows` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+CREATE TABLE `judging_sites` (
+  `id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `competition_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `version_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `category_number` int(11) NOT NULL,
+  `name` varchar(160) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_judging_site_category` (`competition_id`,`version_id`,`category_number`),
+  CONSTRAINT `fk_judging_site_competition` FOREIGN KEY (`competition_id`) REFERENCES `competitions` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+CREATE TABLE `judging_site_judges` (
+  `site_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `judge_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  PRIMARY KEY (`site_id`,`judge_id`),
+  KEY `fk_site_judge_user` (`judge_id`),
+  CONSTRAINT `fk_site_judge_site` FOREIGN KEY (`site_id`) REFERENCES `judging_sites` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_site_judge_user` FOREIGN KEY (`judge_id`) REFERENCES `app_users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+CREATE TABLE `judging_rounds` (
+  `id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `site_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `stage` varchar(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `name` varchar(160) NOT NULL,
+  `closed` tinyint(1) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `fk_judging_round_site` (`site_id`),
+  CONSTRAINT `fk_judging_round_site` FOREIGN KEY (`site_id`) REFERENCES `judging_sites` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `ck_judging_round_stage` CHECK (`stage` in ('PRELIMINARY','CATEGORY_FINAL','OVERALL_FINAL'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+CREATE TABLE `judging_round_entries` (
+  `round_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `entry_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  PRIMARY KEY (`round_id`,`entry_id`),
+  KEY `fk_round_entry_entry` (`entry_id`),
+  CONSTRAINT `fk_round_entry_entry` FOREIGN KEY (`entry_id`) REFERENCES `beer_entries` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_round_entry_round` FOREIGN KEY (`round_id`) REFERENCES `judging_rounds` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+CREATE TABLE `style_entry_fields` (
+  `style_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `field_order` int(11) NOT NULL,
+  `field_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `label` varchar(120) NOT NULL,
+  `field_type` varchar(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `is_required` tinyint(1) NOT NULL,
+  PRIMARY KEY (`style_id`,`field_order`),
+  UNIQUE KEY `uq_style_entry_field` (`style_id`,`field_id`),
+  CONSTRAINT `fk_style_entry_fields_style` FOREIGN KEY (`style_id`) REFERENCES `beer_styles` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `ck_style_entry_field_type` CHECK (`field_type` in ('TEXT','BASE_STYLE'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+CREATE TABLE `beer_entry_field_values` (
+  `entry_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `field_order` int(11) NOT NULL,
+  `field_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `label` varchar(120) NOT NULL,
+  `field_type` varchar(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `is_required` tinyint(1) NOT NULL,
+  `field_value` text DEFAULT NULL,
+  `display_value` varchar(400) DEFAULT NULL,
+  PRIMARY KEY (`entry_id`,`field_order`),
+  UNIQUE KEY `uq_entry_field_value` (`entry_id`,`field_id`),
+  CONSTRAINT `fk_entry_field_values_entry` FOREIGN KEY (`entry_id`) REFERENCES `beer_entries` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `ck_entry_field_value_type` CHECK (`field_type` in ('TEXT','BASE_STYLE'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+CREATE TABLE `judging_assignments` (
+  `id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `entry_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `judge_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `score` int(11) DEFAULT NULL,
+  `feedback` text DEFAULT NULL,
+  `round_id` char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `sheet` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`sheet`)),
+  `review_date` date DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_judging_round_entry_judge` (`round_id`,`entry_id`,`judge_id`),
+  KEY `fk_judging_judge` (`judge_id`),
+  KEY `idx_judging_assignment_entry` (`entry_id`),
+  CONSTRAINT `fk_judging_assignment_round_entry` FOREIGN KEY (`round_id`, `entry_id`) REFERENCES `judging_round_entries` (`round_id`, `entry_id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_judging_entry` FOREIGN KEY (`entry_id`) REFERENCES `beer_entries` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_judging_judge` FOREIGN KEY (`judge_id`) REFERENCES `app_users` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `ck_judging_score` CHECK (`score` between 0 and 50)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+INSERT INTO registration_state (id, first_user_created)
+VALUES ('00000000-0000-0000-0000-000000000001', FALSE);

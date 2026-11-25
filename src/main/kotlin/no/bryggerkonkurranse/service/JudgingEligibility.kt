@@ -1,0 +1,30 @@
+package no.bryggerkonkurranse.service
+
+import no.bryggerkonkurranse.entity.BeerEntry
+import no.bryggerkonkurranse.entity.RegisteredBeerStyle
+import no.bryggerkonkurranse.model.JudgingRound
+import no.bryggerkonkurranse.model.JudgingStage
+import java.util.UUID
+
+internal data class JudgingCategory(val versionId: UUID, val number: Int)
+
+internal fun RegisteredBeerStyle.category() = JudgingCategory(versionId, categoryNumber)
+
+internal class JudgingEligibility(entries: List<BeerEntry>, rounds: List<JudgingRound>) {
+    private val categoriesByEntry = entries.associate { it.id to it.style.category() }
+    private val entrantsByCategory = entries.groupBy { it.style.category() }
+        .mapValues { (_, entrants) -> entrants.map { checkNotNull(it.brewer.id) }.toSet() }
+    private val overallCategories = rounds.filter { it.stage == JudgingStage.OVERALL_FINAL }
+        .associate { round -> round.id to round.entryIds.mapNotNull(categoriesByEntry::get).toSet() }
+
+    fun categoriesFor(entryId: UUID, roundId: UUID?): Set<JudgingCategory> =
+        overallCategories[roundId] ?: setOfNotNull(categoriesByEntry[entryId])
+
+    fun ineligibleForCategory(category: JudgingCategory): Set<UUID> = entrantsByCategory[category].orEmpty()
+
+    fun ineligibleForOverallRound(roundId: UUID): Set<UUID> =
+        overallCategories[roundId].orEmpty().flatMap(::ineligibleForCategory).toSet()
+
+    fun ineligibleForAssignment(entryId: UUID, roundId: UUID?, judgeId: UUID): Boolean =
+        categoriesFor(entryId, roundId).any { judgeId in ineligibleForCategory(it) }
+}

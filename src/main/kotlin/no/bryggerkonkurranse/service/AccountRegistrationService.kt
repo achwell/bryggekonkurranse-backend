@@ -1,0 +1,55 @@
+package no.bryggerkonkurranse.service
+
+import no.bryggerkonkurranse.entity.LocalAccount
+import no.bryggerkonkurranse.entity.User
+import no.bryggerkonkurranse.model.ProfileFields
+import no.bryggerkonkurranse.model.Registration
+import no.bryggerkonkurranse.model.Role
+import no.bryggerkonkurranse.repository.LocalAccountRepository
+import no.bryggerkonkurranse.repository.UserRepository
+import no.bryggerkonkurranse.resource.toEntity
+import org.springframework.dao.DataIntegrityViolationException
+import org.springframework.http.HttpStatus
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.security.crypto.password.PasswordEncoder
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+import org.springframework.web.server.ResponseStatusException
+
+@Service
+class AccountRegistrationService(
+    private val accounts: LocalAccountRepository,
+    private val users: UserRepository,
+    private val passwords: PasswordEncoder,
+    private val jdbc: JdbcTemplate,
+) {
+    @Transactional
+    fun create(registration: Registration) {
+        val profile = registration.profile.normalized()
+        val user = User(profile.fullName().take(255), profile = profile.toEntity())
+        val passwordHash = checkNotNull(passwords.encode(registration.password))
+        val firstUser = jdbc.update(
+            "UPDATE registration_state SET first_user_created = TRUE WHERE first_user_created = FALSE",
+        ) == 1
+        user.roles.add(if (firstUser) Role.ADMIN else Role.BREWER)
+        saveWithUniqueEmail { accounts.saveAndFlush(LocalAccount(passwordHash, user)) }
+    }
+
+    fun updateProfile(user: User, fields: ProfileFields) {
+        val profile = fields.normalized()
+        if (user.profile?.email != profile.email) {
+            accounts.findByUserId(checkNotNull(user.id))?.clearPasswordReset()
+        }
+        user.profile = profile.toEntity()
+        user.displayName = profile.fullName().take(255)
+        saveWithUniqueEmail { users.flush() }
+    }
+
+    private fun saveWithUniqueEmail(save: () -> Unit) {
+        try {
+            save()
+        } catch (exception: DataIntegrityViolationException) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "E-postadressen er allerede i bruk.", exception)
+        }
+    }
+}

@@ -1,0 +1,85 @@
+package no.bryggerkonkurranse.resource
+
+import io.swagger.v3.oas.annotations.media.Content
+import io.swagger.v3.oas.annotations.media.Schema
+import io.swagger.v3.oas.annotations.responses.ApiResponse
+import no.bryggerkonkurranse.configuration.AUTH_VERSION
+import no.bryggerkonkurranse.configuration.COMPETITIONS_API_PATH
+import no.bryggerkonkurranse.configuration.SessionUser
+import no.bryggerkonkurranse.model.CompetitionResultsPreview
+import no.bryggerkonkurranse.model.PublishedCompetitionResults
+import no.bryggerkonkurranse.service.CompetitionResultsService
+import org.springframework.http.CacheControl
+import org.springframework.http.ContentDisposition
+import org.springframework.http.HttpHeaders
+import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
+import org.springframework.http.ResponseEntity
+import org.springframework.security.core.Authentication
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.ResponseStatus
+import org.springframework.web.bind.annotation.RestController
+import java.util.UUID
+
+@RestController
+@RequestMapping("$COMPETITIONS_API_PATH/{competitionId}/results", version = AUTH_VERSION)
+class CompetitionResultsResource(private val results: CompetitionResultsService) {
+    @GetMapping
+    fun getCompetitionResults(
+        @PathVariable competitionId: UUID,
+        authentication: Authentication,
+    ): ResponseEntity<PublishedCompetitionResults> =
+        ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(results.getPublished(competitionId, authentication.userId))
+
+    @GetMapping("/{entryId}/judge-sheets.pdf", produces = [MediaType.APPLICATION_PDF_VALUE])
+    @ApiResponse(
+        responseCode = "200",
+        description = "Published judge sheets",
+        content = [Content(mediaType = MediaType.APPLICATION_PDF_VALUE, schema = Schema(type = "string", format = "binary"))],
+    )
+    fun downloadJudgeSheets(
+        @PathVariable competitionId: UUID,
+        @PathVariable entryId: UUID,
+        authentication: Authentication,
+    ): ResponseEntity<ByteArray> = pdfAttachment(
+        results.downloadJudgeSheets(competitionId, entryId, authentication.userId), "dommerskjema-$entryId.pdf",
+    )
+
+    @GetMapping("/judge-sheets.pdf", produces = [MediaType.APPLICATION_PDF_VALUE])
+    @ApiResponse(
+        responseCode = "200",
+        description = "Published judge sheets for the competition",
+        content = [Content(mediaType = MediaType.APPLICATION_PDF_VALUE, schema = Schema(type = "string", format = "binary"))],
+    )
+    fun downloadCompetitionJudgeSheets(
+        @PathVariable competitionId: UUID,
+        authentication: Authentication,
+    ): ResponseEntity<ByteArray> = pdfAttachment(
+        results.downloadCompetitionJudgeSheets(competitionId, authentication.userId), "dommerskjema-konkurranse-$competitionId.pdf",
+    )
+
+    private fun pdfAttachment(pdf: ByteArray, filename: String): ResponseEntity<ByteArray> =
+        ResponseEntity.ok()
+            .contentType(MediaType.APPLICATION_PDF)
+            .cacheControl(CacheControl.noStore())
+            .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(filename).build().toString())
+            .body(pdf)
+
+    @GetMapping("/preview")
+    fun previewCompetitionResults(
+        @PathVariable competitionId: UUID,
+        authentication: Authentication,
+    ): ResponseEntity<CompetitionResultsPreview> =
+        ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(results.preview(competitionId, authentication.userId))
+
+    @PostMapping("/publish")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun publishCompetitionResults(@PathVariable competitionId: UUID, authentication: Authentication) =
+        results.publish(competitionId, authentication.userId)
+
+    private val Authentication.userId: UUID
+        get() = (principal as SessionUser).userId
+}

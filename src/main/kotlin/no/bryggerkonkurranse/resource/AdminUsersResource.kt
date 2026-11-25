@@ -1,0 +1,96 @@
+package no.bryggerkonkurranse.resource
+
+import no.bryggerkonkurranse.configuration.ADMIN_USERS_API_PATH
+import no.bryggerkonkurranse.configuration.AUTH_VERSION
+import no.bryggerkonkurranse.configuration.SessionUser
+import no.bryggerkonkurranse.model.AdminUser
+import no.bryggerkonkurranse.model.AdminUserUpdate
+import no.bryggerkonkurranse.model.CompleteProfile
+import no.bryggerkonkurranse.model.ProfileFields
+import no.bryggerkonkurranse.model.Registration
+import no.bryggerkonkurranse.model.Role
+import no.bryggerkonkurranse.repository.LocalAccountRepository
+import no.bryggerkonkurranse.repository.UserRepository
+import no.bryggerkonkurranse.service.AccountRegistrationService
+import org.springframework.http.CacheControl
+import org.springframework.http.HttpStatus
+import org.springframework.http.ResponseEntity
+import org.springframework.security.core.Authentication
+import org.springframework.transaction.annotation.Transactional
+import org.springframework.validation.annotation.Validated
+import org.springframework.web.bind.annotation.DeleteMapping
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.ResponseStatus
+import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.server.ResponseStatusException
+import java.util.UUID
+
+@RestController
+@RequestMapping(ADMIN_USERS_API_PATH, version = AUTH_VERSION)
+class AdminUsersResource(
+    private val accounts: LocalAccountRepository,
+    private val users: UserRepository,
+    private val registrations: AccountRegistrationService,
+) {
+    @GetMapping
+    @Transactional(readOnly = true)
+    fun listUsers(): ResponseEntity<List<AdminUser>> {
+        val entries = accounts.findAllByOrderByUserDisplayNameAsc().map { account ->
+            val user = account.user
+            val profile = user.profile?.toModel() ?: ProfileFields()
+            AdminUser(
+                checkNotNull(user.id), profile.fullName().ifBlank { user.displayName },
+                profile, user.roles.sorted(),
+            )
+        }
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(entries)
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    fun createUser(@Validated(CompleteProfile::class) @RequestBody registration: Registration) {
+        registrations.create(registration)
+    }
+
+    @PutMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
+    fun updateUser(
+        @PathVariable id: UUID,
+        @Validated(CompleteProfile::class) @RequestBody body: AdminUserUpdate,
+        authentication: Authentication,
+    ) {
+        val roles = validRoles(body.roles)
+        if (id == (authentication.principal as SessionUser).userId && Role.ADMIN !in roles) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "Cannot remove your own admin role")
+        }
+        val user = users.lockById(id) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        user.roles.retainAll(roles)
+        user.roles.addAll(roles)
+        registrations.updateProfile(user, body.profile)
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
+    fun deleteUser(@PathVariable id: UUID, authentication: Authentication) {
+        if (id == (authentication.principal as SessionUser).userId) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "Cannot delete your own account")
+        }
+        val user = users.lockById(id) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        val account = accounts.findByUserId(id) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        accounts.delete(account)
+        accounts.flush()
+        users.delete(user)
+    }
+
+    private fun validRoles(roles: Set<Role?>): Set<Role> =
+        roles.mapTo(mutableSetOf()) { role ->
+            role ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Roles must not contain null")
+        }
+}

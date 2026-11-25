@@ -1,0 +1,38 @@
+spring:
+  application:
+    name: bryggerkonkurranse
+  servlet:
+    multipart:
+      max-file-size: 2MB
+      max-request-size: 3MB
+  mail:
+    properties:
+      "[mail.smtp.connectiontimeout]": 5000
+      "[mail.smtp.timeout]": 5000
+      "[mail.smtp.writetimeout]": 5000
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+  mvc:
+    apiversion:
+      use:
+        path-segment: 1
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+server:
+  servlet:
+    session:
+      tracking-modes: cookie
+      cookie:
+        http-only: true
+        same-site: lax
+        secure: ${SESSION_COOKIE_SECURE:false}
+app:
+  public-url: ${PUBLIC_APP_URL:}
+  password-reset:
+    from: ${PASSWORD_RESET_FROM:}

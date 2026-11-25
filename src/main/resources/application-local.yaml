@@ -1,0 +1,3 @@
+DB_URL: jdbc:mariadb://localhost:3306/bryggerkonkurranse
+DB_USER: bryggerkonkurranse
+DB_PASSWORD: bryggerkonkurranse
