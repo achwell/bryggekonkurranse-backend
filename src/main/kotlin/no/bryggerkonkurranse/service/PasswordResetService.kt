@@ -1,6 +1,8 @@
 package no.bryggerkonkurranse.service
 
+import no.bryggerkonkurranse.configuration.backendText
 import no.bryggerkonkurranse.model.PasswordResetConfirmation
+import no.bryggerkonkurranse.configuration.Messages
 import no.bryggerkonkurranse.model.normalizeEmail
 import no.bryggerkonkurranse.repository.LocalAccountRepository
 import no.bryggerkonkurranse.repository.UserRepository
@@ -31,6 +33,7 @@ import java.time.Duration
 import java.time.Instant
 import java.util.Base64
 import java.util.HexFormat
+import java.util.Locale
 import java.util.concurrent.ThreadPoolExecutor
 
 internal fun credentialDigest(value: String): String =
@@ -63,7 +66,7 @@ class PasswordResetService(
 
     @Async("passwordResetExecutor")
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun request(address: String) {
+    fun request(address: String, locale: Locale) {
         val email = normalizeEmail(address)
         val userId = accounts.findUserIdByEmail(email) ?: return
         val user = users.lockById(userId) ?: return
@@ -76,7 +79,7 @@ class PasswordResetService(
         account.resetTokenHash = credentialDigest(token)
         account.resetRequestedAt = now
         account.resetEmail = email
-        events.publishEvent(PasswordResetEmail(email, token))
+        events.publishEvent(PasswordResetEmail(email, token, locale))
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -93,14 +96,15 @@ class PasswordResetService(
         account.clearPasswordReset()
     }
 
-    private fun invalidToken() = ResponseStatusException(HttpStatus.BAD_REQUEST, "Lenken er ugyldig eller utløpt.")
+    private fun invalidToken() = ResponseStatusException(HttpStatus.BAD_REQUEST, backendText("backendInvalidResetLink"))
 }
 
-internal class PasswordResetEmail(val address: String, val token: String)
+internal class PasswordResetEmail(val address: String, val token: String, val locale: Locale)
 
 @Component
 class PasswordResetMailer(
     private val smtp: ObjectProvider<JavaMailSender>,
+    private val messages: Messages,
     @Value("\${app.password-reset.from:}") private val from: String,
     @Value("\${app.public-url:}") publicUrl: String,
 ) {
@@ -124,15 +128,12 @@ class PasswordResetMailer(
         val message = SimpleMailMessage().apply {
             from = from
             setTo(event.address)
-            subject = "Tilbakestill passordet ditt"
-            text = """
-                Bruk lenken under for å velge et nytt passord til Bryggerkonkurranse.
-                Lenken er gyldig i 30 minutter og kan brukes én gang.
-
-                $url/tilbakestill-passord#token=${event.token}
-
-                Hvis du ikke ba om et nytt passord, kan du se bort fra denne e-posten.
-            """.trimIndent()
+            subject = messages.text(event.locale, "backendPasswordResetEmailSubject")
+            text = messages.text(
+                event.locale,
+                "backendPasswordResetEmailBody",
+                mapOf("url" to "$url/tilbakestill-passord#token=${event.token}"),
+            )
         }
         try {
             sender.send(message)

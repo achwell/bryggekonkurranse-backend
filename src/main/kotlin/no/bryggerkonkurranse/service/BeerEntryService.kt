@@ -1,5 +1,6 @@
 package no.bryggerkonkurranse.service
 
+import no.bryggerkonkurranse.configuration.backendText
 import no.bryggerkonkurranse.entity.BeerEntry
 import no.bryggerkonkurranse.entity.Competition
 import no.bryggerkonkurranse.entity.EntryMeasurements
@@ -82,7 +83,7 @@ class BeerEntryService(
         if (rounds.any { it.stage != competition.stages().first() } ||
             (rounds.isNotEmpty() && competition.stages().first() != JudgingStage.PRELIMINARY)
         ) {
-            throw ResponseStatusException(HttpStatus.CONFLICT, "Påmeldingen er stengt fordi finalene har startet.")
+            throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendEntriesClosed"))
         }
         val option = resolveStyle(competition, body.styleId)
         val style = option.toRegisteredStyle()
@@ -102,10 +103,10 @@ class BeerEntryService(
         val entry = ownEntry(competitionId, brewerId, entryId)
         if (entry.style.styleId != body.styleId) {
             if (judgingPlan.entryIsScheduled(entryId)) {
-                throw ResponseStatusException(HttpStatus.CONFLICT, "Stilen kan ikke endres etter at bidraget er satt opp i en runde.")
+                throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendStyleLockedAfterScheduled"))
             }
             if (competition.stages().first() != JudgingStage.PRELIMINARY && judgingPlan.rounds(competitionId).isNotEmpty()) {
-                throw ResponseStatusException(HttpStatus.CONFLICT, "Stilen kan ikke endres etter at finalen har startet.")
+                throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendStyleLockedAfterFinal"))
             }
             val option = resolveStyle(competition, body.styleId)
             val style = option.toRegisteredStyle()
@@ -159,23 +160,23 @@ class BeerEntryService(
     ): List<RecordedEntryField> {
         val values = submitted.orEmpty()
         if (!fields.map { it.id }.toSet().containsAll(values.keys)) {
-            throw invalidFields("Påmeldingen inneholder felt som ikke hører til stilen.")
+            throw invalidFields(backendText("backendEntryFieldsWrongStyle"))
         }
         val choices by lazy { styles.baseStyles(versionId).associateBy { it.id } }
         val previousById = previous.associateBy { it.field.id }
         return fields.map { field ->
             val value = values[field.id]?.trim()?.takeIf { it.isNotEmpty() }
-            if (value == null && field.required) throw invalidFields("Fyll ut «${field.label}».")
-            if (value != null && value.length > 4000) throw invalidFields("«${field.label}» kan ha maks 4000 tegn.")
+            if (value == null && field.required) throw invalidFields(backendText("backendEntryFieldRequired", "field" to field.label))
+            if (value != null && value.length > 4000) throw invalidFields(backendText("backendEntryFieldTooLong", "field" to field.label))
             if (value == null || field.type == StyleEntryFieldType.TEXT) {
                 RecordedEntryField(field, value)
             } else {
                 val id = runCatching { UUID.fromString(value) }.getOrNull()
                     ?.takeIf { it.toString().equals(value, ignoreCase = true) }
-                    ?: throw invalidFields("Velg en gyldig stil for «${field.label}».")
+                    ?: throw invalidFields(backendText("backendEntryFieldStyleInvalid", "field" to field.label))
                 val savedLabel = previousById[field.id]?.takeIf { it.value == id.toString() }?.displayValue
                 val label = savedLabel ?: choices[id]?.displayLabel()
-                ?: throw invalidFields("Velg en stil fra samme typedefinisjonssamling for «${field.label}».")
+                ?: throw invalidFields(backendText("backendEntryFieldStyleCollection", "field" to field.label))
                 RecordedEntryField(field, id.toString(), label)
             }
         }
@@ -192,7 +193,7 @@ class BeerEntryService(
 
         val eligibility = JudgingEligibility(entries.findAllByCompetitionIdOrderByNameAscIdAsc(competitionId), rounds)
         if (judgeAssignments.any { category in eligibility.categoriesFor(checkNotNull(it.entry.id), it.roundId) }) {
-            throw ResponseStatusException(HttpStatus.CONFLICT, "Du har allerede et dommeroppdrag i denne kategorien.")
+            throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendJudgeAlreadyInCategory"))
         }
     }
 
@@ -214,7 +215,7 @@ class BeerEntryService(
         val versions = versionIds(competition)
         val option = if (versions.isEmpty()) null else styles.findForVersions(styleId, versions)
         return option ?: throw ResponseStatusException(
-            HttpStatus.UNPROCESSABLE_CONTENT, "Velg en stil fra konkurransens typedefinisjoner.",
+            HttpStatus.UNPROCESSABLE_CONTENT, backendText("backendChooseCompetitionStyle"),
         )
     }
 
@@ -224,18 +225,18 @@ class BeerEntryService(
         if (!required && !supplied) return null
         if (type == BeverageType.BEER) {
             if (productionDate != null || sweetness != null || carbonation != null) {
-                throw invalidFields("Bruk bryggedato for øl. Produksjonsdato, sødme og karbonering gjelder mjød og sider.")
+                throw invalidFields(backendText("backendBeerDateOnly"))
             }
             if (abv == null || ibu == null || ebc == null || brewDate == null) {
-                throw invalidFields("Fyll ut ABV, IBU, EBC og bryggedato for øl.")
+                throw invalidFields(backendText("backendBeerMeasurementsRequired"))
             }
             return EntryMeasurements(abv, ibu = ibu, ebc = ebc, brewDate = brewDate)
         }
         if (ibu != null || ebc != null || brewDate != null) {
-            throw invalidFields("IBU, EBC og bryggedato gjelder bare øl.")
+            throw invalidFields(backendText("backendBeerMeasurementsOnly"))
         }
         if (abv == null || productionDate == null || sweetness == null || carbonation == null) {
-            throw invalidFields("Fyll ut ABV, produksjonsdato, sødme og karbonering for mjød og sider.")
+            throw invalidFields(backendText("backendMeadMeasurementsRequired"))
         }
         return EntryMeasurements(abv, productionDate = productionDate, sweetness = sweetness, carbonation = carbonation)
     }

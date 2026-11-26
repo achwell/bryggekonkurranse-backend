@@ -1,5 +1,6 @@
 package no.bryggerkonkurranse.service
 
+import no.bryggerkonkurranse.configuration.backendText
 import no.bryggerkonkurranse.entity.BeerEntry
 import no.bryggerkonkurranse.entity.BeerStyle
 import no.bryggerkonkurranse.entity.JudgingAssignment
@@ -94,16 +95,16 @@ class JudgingService(
         val site = plan.sites(competitionId).first { it.id == round.siteId }
         if (round.closed) throw closed()
         if (body.entryId !in round.entryIds || body.judgeId !in site.judgeIds) {
-            throw ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, "Bidraget må delta i runden, og dommeren må være knyttet til dømmestedet.")
+            throw ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, backendText("backendAssignmentNeedsRoundSite"))
         }
         val judge = users.findById(body.judgeId).orElse(null)
         if (judge == null || Role.JUDGE !in judge.roles) {
-            throw ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, "Velg en bruker med rollen JUDGE.")
+            throw ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, backendText("backendSelectJudgeRole"))
         }
         val eligibility = eligibility(competitionId, rounds)
         if (eligibility.ineligibleForAssignment(body.entryId, round.id, body.judgeId)) throw conflictOfInterest()
         if (assignments.existsByRoundIdAndEntryIdAndJudgeId(round.id, body.entryId, body.judgeId)) {
-            throw ResponseStatusException(HttpStatus.CONFLICT, "Dommeren er allerede tildelt dette bidraget.")
+            throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendJudgeAlreadyAssigned"))
         }
         return assignments.saveAndFlush(JudgingAssignment(entry, judge, round.id))
             .toOrganizerAssignment(JudgingRoundInfo(round.id, round.name, site.name, round.stage, round.closed), false)
@@ -144,7 +145,7 @@ class JudgingService(
         val assignment = assignments.findByIdAndEntryCompetitionIdAndJudgeId(assignmentId, competitionId, judgeId)
             ?: throw notFound()
         if (assignment.entry.disqualificationComment != null) {
-            throw ResponseStatusException(HttpStatus.CONFLICT, "Bidraget er diskvalifisert.")
+            throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendEntryDisqualified"))
         }
         val rounds = plan.rounds(competitionId)
         val round = roundInfo(plan.sites(competitionId), rounds)[assignment.roundId]
@@ -155,18 +156,18 @@ class JudgingService(
         val date = body.date ?: assignment.sheet?.date ?: assignment.reviewDate ?: LocalDate.now(ZoneId.of("Europe/Oslo"))
         val sheet = body.sheet
         if (assignment.entry.beverageType == BeverageType.BEER) {
-            if (sheet == null || body.score != null) throw invalidSheet("Fyll ut dommerskjemaet for øl.")
+            if (sheet == null || body.score != null) throw invalidSheet(backendText("backendCompleteBeerSheet"))
             if (sheet.qualification !in judge.effectiveJudgeQualifications()) {
-                throw invalidSheet("Velg en dommerkvalifikasjon fra profilen din.")
+                throw invalidSheet(backendText("backendSelectProfileQualification"))
             }
             assignment.score = criterionScore(sheet.aroma, 15, "aroma") +
-                    criterionScore(sheet.appearance, 5, "utseende", requiresDeduction = false) +
-                    criterionScore(sheet.flavor, 25, "smak") +
-                    criterionScore(sheet.mouthfeel, 5, "munnfølelse", requiresDeduction = false)
+                    criterionScore(sheet.appearance, 5, "appearance", requiresDeduction = false) +
+                    criterionScore(sheet.flavor, 25, "flavor") +
+                    criterionScore(sheet.mouthfeel, 5, "mouthfeel", requiresDeduction = false)
             assignment.sheet = CompletedJudgeSheet(sheet, date)
         } else {
-            if (sheet != null) throw invalidSheet("Dommerskjemaet gjelder øl.")
-            assignment.score = body.score?.intValueExact() ?: throw invalidSheet("Oppgi poeng.")
+            if (sheet != null) throw invalidSheet(backendText("backendSheetOnlyForBeer"))
+            assignment.score = body.score?.intValueExact() ?: throw invalidSheet(backendText("backendEnterScore"))
             assignment.reviewDate = date
         }
         assignment.feedback = body.feedback?.trim()?.takeIf { it.isNotEmpty() }
@@ -190,10 +191,10 @@ class JudgingService(
             throw conflictOfInterest()
         }
         if (assignment.entry.disqualificationComment != null) {
-            throw ResponseStatusException(HttpStatus.CONFLICT, "Bidraget er allerede diskvalifisert.")
+            throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendEntryAlreadyDisqualified"))
         }
         val comment = body.comment.trim()
-        if (comment.isEmpty()) throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Oppgi en begrunnelse for diskvalifiseringen.")
+        if (comment.isEmpty()) throw ResponseStatusException(HttpStatus.BAD_REQUEST, backendText("backendDisqualificationReasonRequired"))
         assignment.entry.disqualificationComment = comment
         publications.findByCompetitionId(competitionId)?.rows
             ?.firstOrNull { it.entryId == assignment.entry.id }?.disqualified = true
@@ -202,13 +203,17 @@ class JudgingService(
     private fun criterionScore(
         criterion: JudgeCriterion,
         maximum: Int,
-        label: String,
+        labelKey: String,
         requiresDeduction: Boolean = true,
     ): Int {
-        val score = criterion.score?.intValueExact() ?: throw invalidSheet("Oppgi poeng for $label.")
-        if (score !in 0..maximum) throw invalidSheet("Gi mellom 0 og $maximum poeng for $label.")
+        val label = backendText(labelKey).lowercase(java.util.Locale.ROOT)
+        val score = criterion.score?.intValueExact()
+            ?: throw invalidSheet(backendText("backendCriterionScoreRequired", "criterion" to label))
+        if (score !in 0..maximum) throw invalidSheet(
+            backendText("backendCriterionScoreRange", "maximum" to maximum.toString(), "criterion" to label),
+        )
         if (requiresDeduction && score < maximum && criterion.deduction.isNullOrBlank()) {
-            throw invalidSheet("Begrunn poengtrekket for $label.")
+            throw invalidSheet(backendText("backendCriterionDeduction", "criterion" to label))
         }
         return score
     }
@@ -284,9 +289,9 @@ class JudgingService(
         JudgingEligibility(entries.findAllByCompetitionIdOrderByNameAscIdAsc(competitionId), rounds)
 
     private fun conflictOfInterest() =
-        ResponseStatusException(HttpStatus.CONFLICT, "Dommeren deltar i en kategori som bedømmes.")
+        ResponseStatusException(HttpStatus.CONFLICT, backendText("backendJudgeConflict"))
 
-    private fun closed() = ResponseStatusException(HttpStatus.CONFLICT, "Runden er lukket.")
+    private fun closed() = ResponseStatusException(HttpStatus.CONFLICT, backendText("backendRoundClosed"))
 
     private fun notFound() = ResponseStatusException(HttpStatus.NOT_FOUND)
 }

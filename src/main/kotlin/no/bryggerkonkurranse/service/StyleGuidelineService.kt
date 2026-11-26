@@ -1,5 +1,6 @@
 package no.bryggerkonkurranse.service
 
+import no.bryggerkonkurranse.configuration.backendText
 import no.bryggerkonkurranse.entity.StyleGuideline
 import no.bryggerkonkurranse.entity.StyleGuidelineVersion
 import no.bryggerkonkurranse.model.BeverageType
@@ -114,7 +115,7 @@ class StyleGuidelineService(
         if (ifMatch != null) {
             val tag = versionTag(version.toDetails())
             if (ifMatch.split(',').none { it.trim() == tag || it.trim() == "*" }) {
-                throw ResponseStatusException(HttpStatus.PRECONDITION_FAILED, "Versjonen er endret. Last den inn på nytt.")
+                throw ResponseStatusException(HttpStatus.PRECONDITION_FAILED, backendText("backendVersionChanged"))
             }
         }
         val label = body.label.trim()
@@ -143,7 +144,7 @@ class StyleGuidelineService(
         try {
             delete()
         } catch (exception: DataIntegrityViolationException) {
-            throw ResponseStatusException(HttpStatus.CONFLICT, "En versjon er i bruk av en konkurranse.", exception)
+            throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendVersionUsedByCompetition"), exception)
         }
     }
 
@@ -151,7 +152,7 @@ class StyleGuidelineService(
         try {
             guidelines.saveAndFlush(guideline).toSummary(settings.defaultGuidelineId())
         } catch (exception: DataIntegrityViolationException) {
-            throw ResponseStatusException(HttpStatus.CONFLICT, "Navnet er allerede i bruk.", exception)
+            throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendNameInUse"), exception)
         }
 
     private fun lockGuideline(id: UUID): StyleGuideline = guidelines.lockById(id) ?: throw notFound()
@@ -160,22 +161,22 @@ class StyleGuidelineService(
         versions.findByGuidelineIdAndId(guidelineId, versionId) ?: throw notFound()
 
     private fun validateCategories(body: StyleVersionWrite): List<StyleCategoryData> {
-        val categories = body.categories.map { it ?: throw invalid("En kategori mangler innhold.") }
+        val categories = body.categories.map { it ?: throw invalid(backendText("backendCategoryMissing")) }
         if (categories.distinctBy { it.number }.size != categories.size) {
-            throw invalid("Kategorinumrene må være unike innenfor en versjon.")
+            throw invalid(backendText("backendCategoryNumbersUnique"))
         }
         for (category in categories) {
-            val styles = category.styles.map { it ?: throw invalid("En stil mangler innhold.") }
+            val styles = category.styles.map { it ?: throw invalid(backendText("backendStyleMissing")) }
             if (styles.distinctBy { it.code }.size != styles.size) {
-                throw invalid("Stilkodene må være unike innenfor en kategori.")
+                throw invalid(backendText("backendStyleCodesUnique"))
             }
             for (style in styles) {
-                val entryFields = style.entryFields.map { it ?: throw invalid("Et påmeldingsfelt mangler innhold.") }
+                val entryFields = style.entryFields.map { it ?: throw invalid(backendText("backendEntryFieldMissing")) }
                 if (entryFields.distinctBy { it.id }.size != entryFields.size) {
-                    throw invalid("Påmeldingsfeltene må ha unike ID-er innenfor en stil.")
+                    throw invalid(backendText("backendEntryFieldIdsUnique"))
                 }
                 if (style.vitals?.hasReversedRange() == true) {
-                    throw invalid("Minimum kan ikke være større enn maksimum for stil ${category.number}${style.code}.")
+                    throw invalid(backendText("backendStyleRangeInvalid", "style" to "${category.number}${style.code}"))
                 }
             }
         }
@@ -186,7 +187,7 @@ class StyleGuidelineService(
         listOf(ogMin to ogMax, fgMin to fgMax, abvMin to abvMax, ibuMin to ibuMax, ebcMin to ebcMax)
             .any { (min, max) -> min != null && max != null && min > max }
 
-    private fun duplicateVersion() = ResponseStatusException(HttpStatus.CONFLICT, "Versjonen finnes allerede.")
+    private fun duplicateVersion() = ResponseStatusException(HttpStatus.CONFLICT, backendText("backendVersionExists"))
     private fun notFound() = ResponseStatusException(HttpStatus.NOT_FOUND)
     private fun invalid(message: String) = ResponseStatusException(HttpStatus.BAD_REQUEST, message)
 }

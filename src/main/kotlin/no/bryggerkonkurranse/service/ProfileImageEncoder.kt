@@ -1,5 +1,6 @@
 package no.bryggerkonkurranse.service
 
+import no.bryggerkonkurranse.configuration.backendText
 import org.springframework.http.HttpStatus
 import org.springframework.web.multipart.MultipartFile
 import org.springframework.web.server.ResponseStatusException
@@ -18,7 +19,7 @@ private const val AVATAR_SIZE = 512
 internal fun normalizeProfilePicture(file: MultipartFile): ByteArray {
     if (file.isEmpty) throw invalidImage()
     if (file.size > MAX_FILE_BYTES) {
-        throw ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "Bildet kan være maksimalt 2 MB")
+        throw ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, backendText("backendImageTooLarge"))
     }
 
     val picture = try {
@@ -27,13 +28,13 @@ internal fun normalizeProfilePicture(file: MultipartFile): ByteArray {
                 val reader = ImageIO.getImageReaders(input).asSequence().firstOrNull() ?: throw invalidImage()
                 try {
                     if (reader.formatName.lowercase() !in setOf("png", "jpeg")) {
-                        throw ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Bruk et PNG- eller JPEG-bilde")
+                        throw ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, backendText("backendImageFormat"))
                     }
                     reader.setInput(input, true, true)
                     val width = reader.getWidth(0)
                     val height = reader.getHeight(0)
                     if (width <= 0 || height <= 0 || width.toLong() * height > MAX_IMAGE_PIXELS) {
-                        throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Bildet kan være maksimalt 16 megapiksler")
+                        throw ResponseStatusException(HttpStatus.BAD_REQUEST, backendText("backendImageDimensions"))
                     }
                     val subsampling = (maxOf(width, height) / (AVATAR_SIZE * 2)).coerceAtLeast(1)
                     val readParameters = reader.defaultReadParam.apply {
@@ -72,4 +73,4 @@ internal fun normalizeProfilePicture(file: MultipartFile): ByteArray {
 }
 
 private fun invalidImage(cause: Throwable? = null): ResponseStatusException =
-    ResponseStatusException(HttpStatus.BAD_REQUEST, "Ugyldig bildefil", cause)
+    ResponseStatusException(HttpStatus.BAD_REQUEST, backendText("backendInvalidImage"), cause)

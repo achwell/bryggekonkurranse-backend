@@ -1,5 +1,6 @@
 package no.bryggerkonkurranse.service
 
+import no.bryggerkonkurranse.configuration.backendText
 import no.bryggerkonkurranse.entity.LocalAccount
 import no.bryggerkonkurranse.entity.User
 import no.bryggerkonkurranse.model.ProfileFields
@@ -49,7 +50,7 @@ class AccountRegistrationService(
         try {
             save()
         } catch (exception: DataIntegrityViolationException) {
-            throw ResponseStatusException(HttpStatus.CONFLICT, "E-postadressen er allerede i bruk.", exception)
+            throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendEmailInUse"), exception)
         }
     }
 }

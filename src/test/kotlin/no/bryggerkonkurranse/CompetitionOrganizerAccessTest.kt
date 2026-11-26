@@ -7,6 +7,20 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import no.bryggerkonkurranse.model.JudgingRoundWrite
 import no.bryggerkonkurranse.model.JudgingStage
+import no.bryggerkonkurranse.model.CompletedJudgeSheet
+import no.bryggerkonkurranse.model.JudgeCriterion
+import no.bryggerkonkurranse.model.JudgeQualification
+import no.bryggerkonkurranse.model.JudgeSheet
+import no.bryggerkonkurranse.model.SampleBody
+import no.bryggerkonkurranse.model.SampleCarbonation
+import no.bryggerkonkurranse.model.SampleClarity
+import no.bryggerkonkurranse.model.SampleColor
+import no.bryggerkonkurranse.model.SampleContainer
+import no.bryggerkonkurranse.model.SampleFill
+import org.apache.pdfbox.Loader
+import org.apache.pdfbox.text.PDFTextStripper
+import java.math.BigDecimal
+import java.time.LocalDate
 import no.bryggerkonkurranse.repository.BeerEntryRepository
 import no.bryggerkonkurranse.repository.CompetitionResultRepository
 import no.bryggerkonkurranse.repository.JudgingAssignmentRepository
@@ -158,6 +172,13 @@ class CompetitionOrganizerAccessTest {
             assertEquals(entryId, data.required("entries").get(0).required("id").asString())
             assertEquals(roundId, data.required("rounds").get(0).required("id").asString())
             assertEquals(otherId, data.required("judges").get(0).required("id").asString())
+            fun invalidSite(language: String) = mvc.perform(
+                put("$base/judging/sites/$siteId").session(assigned).header("X-CSRF-TOKEN", csrf(assigned))
+                    .header("Accept-Language", language).contentType("application/json")
+                    .content("""{"name":"Changed","judgeIds":["${UUID.randomUUID()}"]}"""),
+            ).andReturn().response
+            assertEquals("Select users with the JUDGE role.", invalidSite("en-GB").errorMessage)
+            assertEquals("Velg brukere med rollen JUDGE.", invalidSite("nb-NO").errorMessage)
             assertEquals(200, write(assigned, "/judging/sites/$siteId", """{"name":"Changed","judgeIds":["$otherId"]}"""))
             assertEquals(403, write(other, "/judging/sites/$siteId", """{"name":"Denied","judgeIds":[]}"""))
             assertEquals(403, getStatus(assigned, "/organizers"))
@@ -327,10 +348,38 @@ class CompetitionOrganizerAccessTest {
                 .contentType("application/json").content(profile)).andReturn().response.status)
             val updatedProfile = mapper.readTree(mvc.perform(get("$auth/me").session(brewer)).andReturn().response.contentAsByteArray)
             assertEquals("Mitt bryggeri", updatedProfile.required("profile").required("brewery_name").asString())
+            val sheetAssignment = UUID.randomUUID()
             jdbc.update("INSERT INTO judging_assignments (id, entry_id, judge_id, score) VALUES (?, ?, ?, ?)",
-                UUID.randomUUID().toString(), disqualifiedEntry.toString(), otherId, 45)
+                sheetAssignment.toString(), disqualifiedEntry.toString(), otherId, 45)
+            val criterion = JudgeCriterion(BigDecimal("5"), "Test comment")
+            transaction.executeWithoutResult {
+                val assignment = context.getBean(JudgingAssignmentRepository::class.java).findById(sheetAssignment).orElseThrow()
+                assignment.sheet = CompletedJudgeSheet(
+                    JudgeSheet(JudgeQualification.BJCP, SampleContainer.CAN, SampleFill.NORMAL, null,
+                        criterion, criterion, SampleColor.AMBER, SampleClarity.CLEAR, false,
+                        criterion, criterion, SampleBody.MEDIUM, SampleCarbonation.HIGH),
+                    LocalDate.of(2026, 11, 25),
+                )
+            }
             assertEquals(204, mvc.perform(post("$disqualificationBase/results/publish").session(owner)
                 .header("X-CSRF-TOKEN", csrf(owner))).andReturn().response.status)
+            fun pdfText(path: String, session: MockHttpSession, language: String, header: String): String {
+                val response = mvc.perform(get(path).session(session).param("lang", language)
+                    .header("Accept-Language", header)).andReturn().response
+                assertEquals(200, response.status)
+                assertEquals("application/pdf", response.contentType)
+                return Loader.loadPDF(response.contentAsByteArray).use { PDFTextStripper().getText(it) }
+            }
+            val ownPdf = "$disqualificationBase/results/$disqualifiedEntry/judge-sheets.pdf"
+            val allPdf = "$disqualificationBase/results/judge-sheets.pdf"
+            assertEquals(true, pdfText(ownPdf, brewer, "en", "nb-NO").contains("Judging sheet"))
+            assertEquals(true, pdfText(allPdf, owner, "en", "nb-NO").contains("Judging sheet"))
+            assertEquals(true, pdfText(ownPdf, brewer, "nb", "en-GB").contains("25.11.2026"))
+            val headerPdf = mvc.perform(get(ownPdf).session(brewer).header("Accept-Language", "en-GB")).andReturn().response
+            assertEquals(200, headerPdf.status)
+            assertEquals(true, Loader.loadPDF(headerPdf.contentAsByteArray).use { PDFTextStripper().getText(it) }.contains("Judging sheet"))
+            assertEquals(403, mvc.perform(get(allPdf).session(brewer).param("lang", "en")).andReturn().response.status)
+            assertEquals(400, mvc.perform(get(ownPdf).session(brewer).param("lang", "fr")).andReturn().response.status)
             fun publishedResults() = mapper.readTree(
                 mvc.perform(get("$disqualificationBase/results").session(brewer)).andReturn().response.contentAsByteArray,
             ).required("results")

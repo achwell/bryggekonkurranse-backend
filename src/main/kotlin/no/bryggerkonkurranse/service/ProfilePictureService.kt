@@ -1,5 +1,6 @@
 package no.bryggerkonkurranse.service
 
+import no.bryggerkonkurranse.configuration.backendText
 import no.bryggerkonkurranse.configuration.AUTH_V1_PATH
 import no.bryggerkonkurranse.entity.User
 import no.bryggerkonkurranse.model.ProfilePictureSource
@@ -51,7 +52,7 @@ class ProfilePictureService(
     fun select(userId: UUID, source: ProfilePictureSource) {
         val user = lockUser(userId)
         if (source == ProfilePictureSource.CUSTOM && pictures.revision(userId) == null) {
-            throw ResponseStatusException(HttpStatus.CONFLICT, "Last opp et profilbilde først")
+            throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendUploadPictureFirst"))
         }
         user.profilePictureSource = source
     }

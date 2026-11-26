@@ -1,5 +1,6 @@
 package no.bryggerkonkurranse.resource
 
+import no.bryggerkonkurranse.configuration.backendText
 import no.bryggerkonkurranse.configuration.ADMIN_USERS_API_PATH
 import no.bryggerkonkurranse.configuration.AUTH_VERSION
 import no.bryggerkonkurranse.configuration.SessionUser
@@ -67,7 +68,7 @@ class AdminUsersResource(
     ) {
         val roles = validRoles(body.roles)
         if (id == (authentication.principal as SessionUser).userId && Role.ADMIN !in roles) {
-            throw ResponseStatusException(HttpStatus.CONFLICT, "Cannot remove your own admin role")
+            throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendOwnAdminRole"))
         }
         val user = users.lockById(id) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
         user.roles.retainAll(roles)
@@ -80,7 +81,7 @@ class AdminUsersResource(
     @Transactional
     fun deleteUser(@PathVariable id: UUID, authentication: Authentication) {
         if (id == (authentication.principal as SessionUser).userId) {
-            throw ResponseStatusException(HttpStatus.CONFLICT, "Cannot delete your own account")
+            throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendOwnAccountDelete"))
         }
         val user = users.lockById(id) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
         val account = accounts.findByUserId(id) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
@@ -91,6 +92,6 @@ class AdminUsersResource(
 
     private fun validRoles(roles: Set<Role?>): Set<Role> =
         roles.mapTo(mutableSetOf()) { role ->
-            role ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Roles must not contain null")
+            role ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, backendText("backendNullRoles"))
         }
 }

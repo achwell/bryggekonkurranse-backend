@@ -1,5 +1,6 @@
 package no.bryggerkonkurranse.resource
 
+import no.bryggerkonkurranse.configuration.backendText
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import jakarta.validation.Valid
@@ -96,10 +97,10 @@ class AuthResource(
         if (Role.JUDGE in user.roles) {
             fields.judgeQualifications?.let { qualifications ->
                 if (qualifications.isEmpty() || qualifications.any { it == null } || qualifications.distinct().size != qualifications.size) {
-                    throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Velg minst én dommerkvalifikasjon.")
+                    throw ResponseStatusException(HttpStatus.BAD_REQUEST, backendText("backendQualificationRequired"))
                 }
                 if (JudgeQualification.NOT_CERTIFIED in qualifications && qualifications.size > 1) {
-                    throw ResponseStatusException(HttpStatus.BAD_REQUEST, "«Ikke eksaminert» kan bare velges alene.")
+                    throw ResponseStatusException(HttpStatus.BAD_REQUEST, backendText("backendQualificationExclusive"))
                 }
                 val selected = qualifications.filterNotNull().toSet()
                 user.judgeQualifications.retainAll(selected)

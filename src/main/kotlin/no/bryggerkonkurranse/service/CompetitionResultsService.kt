@@ -1,5 +1,6 @@
 package no.bryggerkonkurranse.service
 
+import no.bryggerkonkurranse.configuration.backendText
 import no.bryggerkonkurranse.entity.BeerEntry
 import no.bryggerkonkurranse.entity.CompetitionResultPublication
 import no.bryggerkonkurranse.entity.CompetitionResultRow
@@ -24,6 +25,7 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.Instant
 import java.util.UUID
+import java.util.Locale
 
 @Service
 @Transactional(readOnly = true)
@@ -47,7 +49,7 @@ class CompetitionResultsService(
         return publication.toModel(actorId.takeIf { isBrewer })
     }
 
-    fun downloadJudgeSheets(competitionId: UUID, entryId: UUID, actorId: UUID): ByteArray {
+    fun downloadJudgeSheets(competitionId: UUID, entryId: UUID, actorId: UUID, locale: Locale): ByteArray {
         val actor = users.findById(actorId).orElseThrow { ResponseStatusException(HttpStatus.UNAUTHORIZED) }
         if (Role.BREWER !in actor.roles) throw ResponseStatusException(HttpStatus.NOT_FOUND)
         val publication = publications.findByCompetitionId(competitionId) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
@@ -55,10 +57,10 @@ class CompetitionResultsService(
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
         val reviews = row.reviews.filter { it.sheet != null }
         if (reviews.isEmpty()) throw ResponseStatusException(HttpStatus.NOT_FOUND)
-        return judgeSheetPdf.render(publication.competition.name, listOf(JudgeSheetGroup(entryId, row.style, reviews)))
+        return judgeSheetPdf.render(publication.competition.name, listOf(JudgeSheetGroup(entryId, row.style, reviews)), locale)
     }
 
-    fun downloadCompetitionJudgeSheets(competitionId: UUID, actorId: UUID): ByteArray {
+    fun downloadCompetitionJudgeSheets(competitionId: UUID, actorId: UUID, locale: Locale): ByteArray {
         val competition = competitionService.manageableCompetition(competitionId, actorId, lock = false)
         val publication = publications.findByCompetitionId(competitionId) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
         val groups = publication.rows.filterNot { it.disqualified }.sortedWith(compareBy({ it.placing }, { it.entryId })).mapNotNull { row ->
@@ -66,7 +68,7 @@ class CompetitionResultsService(
             if (reviews.isEmpty()) null else JudgeSheetGroup(row.entryId, row.style, reviews)
         }
         if (groups.isEmpty()) throw ResponseStatusException(HttpStatus.NOT_FOUND)
-        return judgeSheetPdf.render(competition.name, groups)
+        return judgeSheetPdf.render(competition.name, groups, locale)
     }
 
     fun preview(competitionId: UUID, actorId: UUID): CompetitionResultsPreview {
@@ -80,7 +82,7 @@ class CompetitionResultsService(
         val competition = competitionService.manageableCompetition(competitionId, actorId)
         val ranking = rank(competitionId)
         if (ranking.ranked.isEmpty()) {
-            throw ResponseStatusException(HttpStatus.CONFLICT, "Minst én bedømming må være ferdig før publisering.")
+            throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendCompletedReviewRequired"))
         }
 
         val now = Instant.now()

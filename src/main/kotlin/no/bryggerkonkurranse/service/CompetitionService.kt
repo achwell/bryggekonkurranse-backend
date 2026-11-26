@@ -1,5 +1,6 @@
 package no.bryggerkonkurranse.service
 
+import no.bryggerkonkurranse.configuration.backendText
 import no.bryggerkonkurranse.entity.Competition
 import no.bryggerkonkurranse.entity.StyleGuidelineVersion
 import no.bryggerkonkurranse.entity.User
@@ -70,12 +71,12 @@ class CompetitionService(
         if ((oldStages != competition.judgingStages || oldPreliminary != competition.preliminaryAdvances ||
                 oldCategoryFinal != competition.categoryFinalAdvances) && judgingPlan.rounds(id).isNotEmpty()
         ) {
-            throw ResponseStatusException(HttpStatus.CONFLICT, "Rundeoppsettet kan ikke endres etter at en runde er opprettet.")
+            throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendStagesLocked"))
         }
         val selected = body.styleVersionIds?.let(::selectedVersions) ?: competition.styleVersions.toList()
         val selectedIds = selected.map { it.id }.toSet()
         if (!selectedIds.containsAll(entries.findUsedVersionIds(id))) {
-            throw ResponseStatusException(HttpStatus.CONFLICT, "En av versjonene er i bruk av en påmelding.")
+            throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendVersionUsedByEntry"))
         }
         competition.name = body.name.trim()
         competition.eventDate = body.eventDate
@@ -89,7 +90,7 @@ class CompetitionService(
     fun delete(id: UUID, actorId: UUID) {
         val competition = manageableCompetition(id, actorId)
         if (entries.existsByCompetitionId(id)) {
-            throw ResponseStatusException(HttpStatus.CONFLICT, "Konkurransen har påmeldinger.")
+            throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendCompetitionHasEntries"))
         }
         competitions.delete(competition)
     }
@@ -111,12 +112,12 @@ class CompetitionService(
         val competition = organizerManagementCompetition(id, actorId)
         val ids = body.organizerIds.toSet()
         if (ids.size != body.organizerIds.size || competition.organizer?.id in ids) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Ugyldig liste over organisatorer.")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, backendText("backendInvalidOrganizers"))
         }
         val selected = users.findAllById(ids)
         val existing = competition.coOrganizers.map { it.id }.toSet()
         if (selected.size != ids.size || selected.any { Role.ORGANIZER !in it.roles && it.id !in existing }) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Velg brukere med rollen ORGANIZER.")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, backendText("backendSelectOrganizers"))
         }
         competition.coOrganizers.retainAll(selected.toSet())
         competition.coOrganizers.addAll(selected)
@@ -162,15 +163,15 @@ class CompetitionService(
     private fun selectedVersions(versionIds: List<UUID?>): List<StyleGuidelineVersion> {
         val ids = versionIds.filterNotNull().toSet()
         if (ids.size != versionIds.size) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Velg hver versjon høyst én gang.")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, backendText("backendVersionsUnique"))
         }
 
         val selected = versions.findAllById(ids)
         if (selected.size != ids.size) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "En av de valgte versjonene finnes ikke.")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, backendText("backendSelectedVersionMissing"))
         }
         if (selected.distinctBy { it.guideline.id }.size != selected.size) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Velg høyst én versjon per samling.")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, backendText("backendOneVersionPerGuideline"))
         }
         return selected
     }
@@ -179,7 +180,7 @@ class CompetitionService(
         body.judgingStages?.let { stages ->
             val selected = stages.filterNotNull()
             if (selected.isEmpty() || selected.size != stages.size || selected != selected.distinct().sorted()) {
-                throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Velg minst én fase i riktig rekkefølge.")
+                throw ResponseStatusException(HttpStatus.BAD_REQUEST, backendText("backendInvalidStages"))
             }
             competition.judgingStages = selected.joinToString(",") { it.name }
         }
@@ -191,7 +192,7 @@ class CompetitionService(
         try {
             competitions.saveAndFlush(competition).toDetails().also { judgingPlan.syncSites(it.id) }
         } catch (exception: DataIntegrityViolationException) {
-            throw ResponseStatusException(HttpStatus.CONFLICT, "De valgte versjonene er endret.", exception)
+            throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendSelectedVersionsChanged"), exception)
         }
 
     private fun Competition.toDetails(defaultId: UUID? = guidelineSettings.defaultGuidelineId()) = CompetitionDetails(
