@@ -4,6 +4,7 @@ import jakarta.servlet.Filter
 import java.util.UUID
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.springframework.boot.SpringApplication
 import org.springframework.jdbc.core.JdbcTemplate
@@ -40,6 +41,19 @@ class AdminUsersAccessTest {
             jdbc.execute("CREATE TABLE registration_state (id CHAR(36) PRIMARY KEY, first_user_created BOOLEAN NOT NULL)")
             jdbc.update("INSERT INTO registration_state VALUES ('00000000-0000-0000-0000-000000000001', FALSE)")
             val mapper = context.getBean(ObjectMapper::class.java)
+            for ((language, expected) in listOf(
+                "en" to "Sign in", "en-GB" to "Sign in", "EN_us" to "Sign in",
+                "nb" to "Logg inn", "nb-NO" to "Logg inn", "no" to "Logg inn",
+                "nn-NO" to "Logg inn", "fr" to "Logg inn", "enough" to "Logg inn",
+                "en--GB" to "Logg inn",
+            )) {
+                val response = mvc.perform(get("/api/v1/messages/$language")).andReturn().response
+                assertEquals(200, response.status)
+                val catalog = mapper.readTree(response.contentAsByteArray)
+                assertEquals(expected, catalog.required("common").required("signIn").asString())
+                assertTrue(catalog.required("backend").required("pdf").isObject)
+            }
+            assertEquals(400, mvc.perform(get("/api/v2/messages/en")).andReturn().response.status)
             val auth = "/api/v1/auth"
             val users = "/api/v1/admin/users"
             fun profile(email: String) = """

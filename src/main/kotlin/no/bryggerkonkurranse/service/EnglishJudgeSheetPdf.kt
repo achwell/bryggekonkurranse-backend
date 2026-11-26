@@ -93,7 +93,7 @@ class EnglishJudgeSheetPdf(private val messages: Messages) {
             y = 750f
         }
         val wrapper = PdfTextWrap(font)
-        try {
+        stream.use {
             newPage()
             sections.forEach { (name, value) ->
                 if (y < 82f) newPage()
@@ -106,8 +106,6 @@ class EnglishJudgeSheetPdf(private val messages: Messages) {
                 }
                 y -= 7f
             }
-        } finally {
-            stream?.close()
         }
     }
 }

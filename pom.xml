@@ -102,16 +102,6 @@
     <build>
         <sourceDirectory>${project.basedir}/src/main/kotlin</sourceDirectory>
         <testSourceDirectory>${project.basedir}/src/test/kotlin</testSourceDirectory>
-        <resources>
-            <resource>
-                <directory>src/main/resources</directory>
-            </resource>
-            <resource>
-                <directory>${project.basedir}/../frontend/src/i18n/catalog</directory>
-                <targetPath>i18n</targetPath>
-                <includes><include>*.json</include></includes>
-            </resource>
-        </resources>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -182,37 +172,6 @@
                                 <classpath/>
                                 <argument>no.bryggerkonkurranse.OpenApiExport</argument>
                                 <argument>${project.build.directory}/openapi.json</argument>
-                            </arguments>
-                        </configuration>
-                    </execution>
-                    <execution>
-                        <id>install-frontend-dependencies</id>
-                        <phase>prepare-package</phase>
-                        <goals><goal>exec</goal></goals>
-                        <configuration>
-                            <executable>npm</executable>
-                            <workingDirectory>${project.basedir}/../frontend</workingDirectory>
-                            <arguments>
-                                <argument>ci</argument>
-                                <argument>--prefer-offline</argument>
-                                <argument>--no-audit</argument>
-                                <argument>--no-fund</argument>
-                            </arguments>
-                        </configuration>
-                    </execution>
-                    <execution>
-                        <id>generate-typescript-client</id>
-                        <phase>prepare-package</phase>
-                        <goals><goal>exec</goal></goals>
-                        <configuration>
-                            <executable>npm</executable>
-                            <workingDirectory>${project.basedir}/../frontend</workingDirectory>
-                            <environmentVariables>
-                                <OPENAPI_FILE>${project.build.directory}/openapi.json</OPENAPI_FILE>
-                            </environmentVariables>
-                            <arguments>
-                                <argument>run</argument>
-                                <argument>generate:api</argument>
                             </arguments>
                         </configuration>
                     </execution>

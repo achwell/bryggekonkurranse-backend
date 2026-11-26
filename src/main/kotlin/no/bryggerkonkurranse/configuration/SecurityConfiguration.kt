@@ -64,6 +64,8 @@ class SecurityConfiguration(private val accounts: LocalAccountRepository) {
                     "$AUTH_API_PATH/password-reset/request", "$AUTH_API_PATH/password-reset/confirm",
                     "/v3/api-docs", "/v3/api-docs/**", "/v3/api-docs.yaml", "/swagger-ui.html", "/swagger-ui/**",
                 ).permitAll()
+                .requestMatchers(HttpMethod.GET, "$MESSAGES_API_PATH/{language}").permitAll()
+                .requestMatchers(HttpMethod.HEAD, "$MESSAGES_API_PATH/{language}").permitAll()
                 .requestMatchers(HttpMethod.GET, STYLE_GUIDELINES_API_PATH, "$STYLE_GUIDELINES_API_PATH/**")
                 .access { authentication, _ -> authorize(authentication.get()) }
                 .requestMatchers(HttpMethod.HEAD, STYLE_GUIDELINES_API_PATH, "$STYLE_GUIDELINES_API_PATH/**")

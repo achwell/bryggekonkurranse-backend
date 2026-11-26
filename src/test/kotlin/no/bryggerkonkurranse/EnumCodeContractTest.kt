@@ -80,16 +80,16 @@ class EnumCodeContractTest {
         assertEquals(roleCodes.values.toList(), schemas.at("/Role/enum").toList().map { it.asString() })
         assertEquals(pictureCodes.values.toList(), schemas.at("/ProfilePictureSource/enum").toList().map { it.asString() })
         assertEquals("array", schemas.at("/Profile/properties/roles/type").asString())
-        assertEquals("#/components/schemas/Role", schemas.at("/Profile/properties/roles/items/\$ref").asString())
+        assertEquals("#/components/schemas/Role", schemas.at($$"/Profile/properties/roles/items/$ref").asString())
         assertEquals(
             "#/components/schemas/ProfilePictureSource",
-            schemas.at("/Profile/properties/pictureSource/\$ref").asString(),
+            schemas.at($$"/Profile/properties/pictureSource/$ref").asString(),
         )
         val preference = schemas.at("/ProfilePicturePreference/properties/source")
         val pictureSourceRef = "#/components/schemas/ProfilePictureSource"
         assertTrue(
-            preference.path("\$ref").asString() == pictureSourceRef ||
-                preference.path("oneOf").any { it.path("\$ref").asString() == pictureSourceRef },
+            preference.path($$"$ref").asString() == pictureSourceRef ||
+                preference.path("oneOf").any { it.path($$"$ref").asString() == pictureSourceRef },
         )
         assertTrue(schemas.at("/Profile/required").toList().map { it.asString() }.containsAll(listOf("roles", "pictureSource")))
         assertTrue(schemas.at("/ProfilePicturePreference/required").any { it.asString() == "source" })
@@ -102,7 +102,7 @@ class EnumCodeContractTest {
         val transactions = TransactionTemplate(context.getBean(PlatformTransactionManager::class.java))
 
         pictureCodes.forEach { (source, code) ->
-            val user = User("Enum contract " + code)
+            val user = User("Enum contract $code")
             user.roles.addAll(roleCodes.keys)
             user.profilePictureSource = source
             val id = checkNotNull(users.saveAndFlush(user).id)
@@ -129,7 +129,7 @@ class EnumCodeContractTest {
         roleCodes.forEach { (role, code) ->
             val user = User("Authority contract")
             user.roles.add(role)
-            assertEquals(listOf("ROLE_" + code), user.roleAuthorities().map { it.authority })
+            assertEquals(listOf("ROLE_$code"), user.roleAuthorities().map { it.authority })
         }
     }
 

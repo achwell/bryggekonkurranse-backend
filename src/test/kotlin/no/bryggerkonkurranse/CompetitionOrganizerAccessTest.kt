@@ -296,7 +296,7 @@ class CompetitionOrganizerAccessTest {
                     }
                     val created = transaction.execute {
                         service.createRound(comp, ownerUuid, JudgingRoundWrite(site, stage, stage.name, chosen))
-                    }!!
+                    }
                     chosen.forEach { entry ->
                         jdbc.update("INSERT INTO judging_assignments (id, entry_id, judge_id, round_id, score) VALUES (?, ?, ?, ?, ?)",
                             UUID.randomUUID().toString(), entry.toString(), otherId, created.id.toString(), 40)
@@ -423,7 +423,7 @@ class CompetitionOrganizerAccessTest {
             val created = transaction.execute {
                 service.createRound(disqualificationCompetition, ownerUuid,
                     JudgingRoundWrite(disqualificationSite, JudgingStage.CATEGORY_FINAL, "Final", listOf(disqualifiedEntry)))
-            }!!
+            }
             assertEquals(409, putDisqualification(owner, "For sent"))
             transaction.executeWithoutResult { service.deleteRound(disqualificationCompetition, ownerUuid, created.id) }
             assertEquals(409, putDisqualification(owner, "Fortsatt for sent"))
@@ -444,7 +444,7 @@ class CompetitionOrganizerAccessTest {
             val judgeRound = transaction.execute {
                 service.createRound(judgeDisqualificationCompetition, ownerUuid,
                     JudgingRoundWrite(judgeDisqualificationSite, JudgingStage.PRELIMINARY, "Preliminary", listOf(judgeDisqualificationEntry)))
-            }!!
+            }
             jdbc.update("INSERT INTO judging_assignments (id, entry_id, judge_id, round_id) VALUES (?, ?, ?, ?)",
                 judgeDisqualificationAssignment.toString(), judgeDisqualificationEntry.toString(), otherId, judgeRound.id.toString())
             val judgeDisqualificationBase = "/api/v1/competitions/$judgeDisqualificationCompetition"

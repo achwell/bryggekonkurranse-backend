@@ -105,8 +105,8 @@ internal class PasswordResetEmail(val address: String, val token: String, val lo
 class PasswordResetMailer(
     private val smtp: ObjectProvider<JavaMailSender>,
     private val messages: Messages,
-    @Value("\${app.password-reset.from:}") private val from: String,
-    @Value("\${app.public-url:}") publicUrl: String,
+    @Value($$"${app.password-reset.from:}") private val from: String,
+    @Value($$"${app.public-url:}") publicUrl: String,
 ) {
     private val logger = LoggerFactory.getLogger(javaClass)
     private val appUrl = publicUrl.trim().trimEnd('/').takeIf { value ->

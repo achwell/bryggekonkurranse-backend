@@ -165,8 +165,8 @@ class StyleGuidelineService(
         if (categories.distinctBy { it.number }.size != categories.size) {
             throw invalid(backendText("backendCategoryNumbersUnique"))
         }
-        for (category in categories) {
-            val styles = category.styles.map { it ?: throw invalid(backendText("backendStyleMissing")) }
+        for ((number, _, styles1) in categories) {
+            val styles = styles1.map { it ?: throw invalid(backendText("backendStyleMissing")) }
             if (styles.distinctBy { it.code }.size != styles.size) {
                 throw invalid(backendText("backendStyleCodesUnique"))
             }
@@ -176,7 +176,7 @@ class StyleGuidelineService(
                     throw invalid(backendText("backendEntryFieldIdsUnique"))
                 }
                 if (style.vitals?.hasReversedRange() == true) {
-                    throw invalid(backendText("backendStyleRangeInvalid", "style" to "${category.number}${style.code}"))
+                    throw invalid(backendText("backendStyleRangeInvalid", "style" to "$number${style.code}"))
                 }
             }
         }

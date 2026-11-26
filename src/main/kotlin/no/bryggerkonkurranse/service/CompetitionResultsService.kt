@@ -39,10 +39,7 @@ class CompetitionResultsService(
 ) {
     fun getPublished(competitionId: UUID, actorId: UUID): PublishedCompetitionResults {
         competitionService.visibleCompetition(competitionId, actorId)
-        val publication = publications.findByCompetitionId(competitionId)
-        if (publication == null) {
-            return PublishedCompetitionResults(null, emptyList(), 0, emptyList())
-        }
+        val publication = publications.findByCompetitionId(competitionId) ?: return PublishedCompetitionResults(null, emptyList(), 0, emptyList())
 
         val isBrewer = users.findById(actorId).orElseThrow { ResponseStatusException(HttpStatus.UNAUTHORIZED) }
             .roles.contains(Role.BREWER)

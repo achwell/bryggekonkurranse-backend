@@ -9,11 +9,11 @@ class StyleGuidelineSettingsRepository(private val jdbc: JdbcTemplate) {
     fun defaultGuidelineId(): UUID? = jdbc.query(
         "SELECT default_guideline_id FROM style_guideline_settings WHERE id = ?",
         { row, _ -> row.getString("default_guideline_id")?.let(UUID::fromString) },
-        settingsId,
+        SETTINGS_ID,
     ).singleOrNull()
 
     fun setDefaultGuideline(id: UUID) {
-        jdbc.update("UPDATE style_guideline_settings SET default_guideline_id = ? WHERE id = ?", id.toString(), settingsId)
+        jdbc.update("UPDATE style_guideline_settings SET default_guideline_id = ? WHERE id = ?", id.toString(), SETTINGS_ID)
     }
 
     fun defaultVersionId(guidelineId: UUID): UUID? = jdbc.query(
@@ -33,6 +33,6 @@ class StyleGuidelineSettingsRepository(private val jdbc: JdbcTemplate) {
     }
 
     companion object {
-        private const val settingsId = "00000000-0000-0000-0000-000000000001"
+        private const val SETTINGS_ID = "00000000-0000-0000-0000-000000000001"
     }
 }

@@ -22,6 +22,7 @@ internal const val AUTH_API_PATH = "/api/v{version:[0-9][0-9.]*}/auth"
 internal const val COMPETITIONS_API_PATH = "/api/v{version:[0-9][0-9.]*}/competitions"
 internal const val STYLE_GUIDELINES_API_PATH = "/api/v{version:[0-9][0-9.]*}/style-guidelines"
 internal const val ADMIN_USERS_API_PATH = "/api/v{version:[0-9][0-9.]*}/admin/users"
+internal const val MESSAGES_API_PATH = "/api/v{version:[0-9][0-9.]*}/messages"
 internal const val LOGIN_PATH = "$AUTH_API_PATH/login"
 internal const val LOGOUT_PATH = "$AUTH_API_PATH/logout"
 
