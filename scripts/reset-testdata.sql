@@ -19,7 +19,7 @@ BEGIN
 
     INSERT INTO bryggetest_reset_users (id)
     SELECT CONCAT('e1000000-0000-4000-8000-', LPAD(seq, 12, '0'))
-    FROM seq_1_to_20;
+    FROM seq_1_to_21;
 
     START TRANSACTION;
 
@@ -44,11 +44,13 @@ BEGIN
                         JOIN beer_entries e ON e.id = a.entry_id
                WHERE e.competition_id <> test_competition) OR EXISTS (SELECT 1
                                                                       FROM judging_panels p
-                                                                               JOIN bryggetest_reset_users u ON FIND_IN_SET(u.id, p.judge_ids) > 0
+                                                                               JOIN judging_panel_members m ON m.panel_id = p.id
+                                                                               JOIN bryggetest_reset_users u ON u.id = m.judge_id
                                                                       WHERE p.competition_id <> test_competition) OR EXISTS (SELECT 1
                                                                                                                              FROM judging_rounds r
                                                                                                                                       JOIN judging_sites s ON s.id = r.site_id
-                                                                                                                                      JOIN bryggetest_reset_users u ON FIND_IN_SET(u.id, r.panel_judge_ids) > 0
+                                                                                                                                      JOIN judging_round_panel_members m ON m.round_id = r.id
+                                                                                                                                      JOIN bryggetest_reset_users u ON u.id = m.judge_id
                                                                                                                              WHERE s.competition_id <> test_competition) OR EXISTS (SELECT 1
                                                                                                                                                                                     FROM competition_result_rows r
                                                                                                                                                                                              JOIN bryggetest_reset_users u ON u.id = r.brewer_id

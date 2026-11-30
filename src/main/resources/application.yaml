@@ -16,6 +16,7 @@ spring:
     password: ${DB_PASSWORD}
   liquibase:
     change-log: classpath:db/changelog/db.changelog-master.yaml
+    drop-first: false
   mvc:
     apiversion:
       use:
@@ -36,3 +37,13 @@ app:
   public-url: ${PUBLIC_APP_URL}
   password-reset:
     from: ${PASSWORD_RESET_FROM}
+---
+spring:
+  config:
+    activate:
+      on-profile: local
+  datasource:
+    hikari:
+      connection-init-sql: SET SESSION lock_wait_timeout = 5
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-local.yaml

@@ -13,17 +13,26 @@ SET @test_final_ready = (SELECT COUNT(*) = 6 AND COUNT(*) = SUM(r.closed)
                          WHERE s.competition_id = @test_competition
                            AND r.stage = 'PRELIMINARY');
 
-INSERT INTO judging_rounds (id, site_id, stage, name, panel_id, panel_judge_ids)
+INSERT INTO judging_rounds (id, site_id, stage, name, panel_id, panel_managed)
 SELECT CONCAT('e8000000-0000-4000-8000-', LPAD(s.category_number, 12, '0')),
        s.id,
        'CATEGORY_FINAL',
        CONCAT('Kategorifinale – ', s.name),
        p.id,
-       p.judge_ids
+       TRUE
 FROM judging_sites s
          JOIN judging_panels p ON p.id = CASE WHEN MOD(s.category_number, 2) = 1 THEN 'e6000000-0000-4000-8000-000000000001' ELSE 'e6000000-0000-4000-8000-000000000002' END
 WHERE s.competition_id = @test_competition
   AND @test_final_ready;
+
+INSERT INTO judging_round_panel_members (round_id, judge_id, member_position)
+SELECT r.id, m.judge_id, m.member_position
+FROM judging_rounds r
+         JOIN judging_sites s ON s.id = r.site_id
+         JOIN judging_panel_members m ON m.panel_id = r.panel_id
+WHERE s.competition_id = @test_competition
+  AND @test_final_ready
+  AND r.stage = 'CATEGORY_FINAL';
 
 -- Bruk de beste poengsnittene i hver kategori på tvers av de innledende flightene.
 INSERT INTO judging_round_entries (round_id, entry_id)
@@ -68,8 +77,7 @@ SELECT UUID(),
        CURRENT_DATE
 FROM judging_rounds final_round
          JOIN judging_round_entries re ON re.round_id = final_round.id
-         JOIN judging_site_judges sj ON sj.site_id = final_round.site_id
-    AND FIND_IN_SET(sj.judge_id, final_round.panel_judge_ids) > 0
+         JOIN judging_round_panel_members sj ON sj.round_id = final_round.id
          JOIN (SELECT a.entry_id,
                       a.score,
                       a.sheet,
@@ -99,10 +107,10 @@ WHERE @test_final_ready
                   WHERE re.round_id = r.id
                     AND 3 <> (SELECT COUNT(*)
                               FROM judging_assignments a
+                                       JOIN judging_round_panel_members m ON m.round_id = a.round_id AND m.judge_id = a.judge_id
                               WHERE a.round_id = r.id
                                 AND a.entry_id = re.entry_id
                                 AND a.score IS NOT NULL
-                                AND a.sheet IS NOT NULL
-                                AND FIND_IN_SET(a.judge_id, r.panel_judge_ids) > 0));
+                                AND a.sheet IS NOT NULL));
 
 COMMIT;

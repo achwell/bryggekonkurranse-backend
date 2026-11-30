@@ -8,3 +8,4 @@
 *.DS_Store
 .env
 src/main/resources/application-local.yaml
+/scripts/.local-testdata/

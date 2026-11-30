@@ -22,14 +22,12 @@ CREATE TABLE `app_users` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
 
 CREATE TABLE `local_accounts` (
-  `id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `password_hash` varchar(255) NOT NULL,
   `user_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `reset_token_hash` varchar(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
   `reset_requested_at` timestamp(6) NULL DEFAULT NULL,
   `reset_email` varchar(254) DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_local_accounts_user` (`user_id`),
+  PRIMARY KEY (`user_id`),
   UNIQUE KEY `uq_local_accounts_reset_token` (`reset_token_hash`),
   CONSTRAINT `fk_local_accounts_user` FOREIGN KEY (`user_id`) REFERENCES `app_users` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
@@ -199,7 +197,8 @@ CREATE TABLE competition_style_categories
     version_id      CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
     category_number INT                                            NOT NULL,
     PRIMARY KEY (competition_id, version_id, category_number),
-    CONSTRAINT fk_competition_category_competition FOREIGN KEY (competition_id) REFERENCES competitions (id) ON DELETE CASCADE,
+    CONSTRAINT fk_competition_category_version FOREIGN KEY (competition_id, version_id)
+        REFERENCES competition_style_versions (competition_id, version_id) ON DELETE CASCADE,
     CONSTRAINT fk_competition_category_catalog FOREIGN KEY (version_id, category_number)
         REFERENCES style_categories (version_id, category_number)
 ) ENGINE = InnoDB
@@ -330,8 +329,20 @@ CREATE TABLE judging_panels
     id             CHAR(36) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
     competition_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
     name           VARCHAR(160)                                   NOT NULL,
-    judge_ids      TEXT                                           NOT NULL,
     CONSTRAINT fk_judging_panel_competition FOREIGN KEY (competition_id) REFERENCES competitions (id) ON DELETE CASCADE
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4
+  COLLATE = utf8mb4_uca1400_ai_ci;
+
+CREATE TABLE judging_panel_members
+(
+    panel_id        CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    judge_id        CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    member_position INT                                            NOT NULL,
+    PRIMARY KEY (panel_id, judge_id),
+    UNIQUE KEY uq_panel_member_position (panel_id, member_position),
+    CONSTRAINT fk_panel_member_parent FOREIGN KEY (panel_id) REFERENCES judging_panels (id) ON DELETE CASCADE,
+    CONSTRAINT fk_panel_member_judge FOREIGN KEY (judge_id) REFERENCES app_users (id) ON DELETE CASCADE
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4
   COLLATE = utf8mb4_uca1400_ai_ci;
@@ -342,7 +353,7 @@ CREATE TABLE `judging_rounds` (
   `stage` varchar(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `name` varchar(160) NOT NULL,
   `closed` tinyint(1) NOT NULL DEFAULT 0,
-  `panel_judge_ids` text                                           DEFAULT NULL,
+  `panel_managed` boolean NOT NULL DEFAULT FALSE,
   `panel_id`        char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `fk_judging_round_site` (`site_id`),
@@ -350,6 +361,19 @@ CREATE TABLE `judging_rounds` (
   CONSTRAINT `fk_judging_round_site` FOREIGN KEY (`site_id`) REFERENCES `judging_sites` (`id`) ON DELETE CASCADE,
   CONSTRAINT `ck_judging_round_stage` CHECK (`stage` in ('PRELIMINARY','CATEGORY_FINAL','OVERALL_FINAL'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+-- Preserve the assigned judge IDs even if a panel or user is later removed.
+CREATE TABLE judging_round_panel_members
+(
+    round_id        CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    judge_id        CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    member_position INT                                            NOT NULL,
+    PRIMARY KEY (round_id, judge_id),
+    UNIQUE KEY uq_round_panel_member_position (round_id, member_position),
+    CONSTRAINT fk_round_panel_member_parent FOREIGN KEY (round_id) REFERENCES judging_rounds (id) ON DELETE CASCADE
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4
+  COLLATE = utf8mb4_uca1400_ai_ci;
 
 CREATE TABLE `judging_round_entries` (
   `round_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,

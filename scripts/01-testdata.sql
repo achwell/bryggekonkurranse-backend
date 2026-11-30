@@ -1,5 +1,6 @@
 -- Kjør én gang i en utviklingsdatabase etter at Liquibase har importert Norbrygg.
 -- Innlogging: brygger01–10, dommer01–06 og arrangor01–04, alle med @bryggetest.example.
+-- Axel Wulff (axelwulff@mac.com) har også en bryggerkonto for testing.
 -- Felles testpassord: BryggeTest-2026!
 -- Arrangør 01 eier konkurransen. Arrangør 02–04 er medarrangører.
 -- Kjør 02-testdata-judging.sql etterpå for å fylle ut dommerskjemaene og lukke flightene.
@@ -24,16 +25,18 @@ FROM (SELECT seq,
              LPAD(CASE WHEN seq <= 10 THEN seq WHEN seq <= 16 THEN seq - 10 ELSE seq - 16 END, 2, '0') AS person_number
       FROM seq_1_to_20) AS people;
 
-INSERT INTO local_accounts (id, password_hash, user_id)
-SELECT CONCAT('e2000000-0000-4000-8000-', LPAD(seq, 12, '0')),
-       @test_password_hash,
+INSERT INTO app_users (id, display_name, first_name, last_name, email)
+VALUES ('e1000000-0000-4000-8000-000000000021', 'Axel Wulff', 'Axel', 'Wulff', 'axelwulff@mac.com');
+
+INSERT INTO local_accounts (password_hash, user_id)
+SELECT @test_password_hash,
        CONCAT('e1000000-0000-4000-8000-', LPAD(seq, 12, '0'))
-FROM seq_1_to_20;
+FROM seq_1_to_21;
 
 INSERT INTO user_roles (user_id, role)
 SELECT CONCAT('e1000000-0000-4000-8000-', LPAD(seq, 12, '0')),
-       CASE WHEN seq <= 10 THEN 'BREWER' WHEN seq <= 16 THEN 'JUDGE' ELSE 'ORGANIZER' END
-FROM seq_1_to_20;
+       CASE WHEN seq <= 10 OR seq = 21 THEN 'BREWER' WHEN seq <= 16 THEN 'JUDGE' ELSE 'ORGANIZER' END
+FROM seq_1_to_21;
 
 INSERT INTO user_judge_qualifications (user_id, qualification)
 SELECT CONCAT('e1000000-0000-4000-8000-', LPAD(seq, 12, '0')), 'NORBRYGG'
@@ -103,26 +106,35 @@ FROM judging_sites s
 WHERE s.competition_id = @test_competition;
 
 -- Seks åpne kvalifiseringsflights: fem bidrag per flight og to flights per stilkategori.
-INSERT INTO judging_panels (id, competition_id, name, judge_ids)
-SELECT CONCAT('e6000000-0000-4000-8000-', LPAD(panel.number, 12, '0')),
-       @test_competition,
-       panel.name,
-       GROUP_CONCAT(CONCAT('e1000000-0000-4000-8000-', LPAD(seq, 12, '0')) ORDER BY seq)
-FROM (SELECT 1 AS number, 'Panel Nord' AS name UNION ALL SELECT 2, 'Panel Sør') AS panel
-         JOIN seq_11_to_16 ON seq BETWEEN 8 + panel.number * 3 AND 10 + panel.number * 3
-GROUP BY panel.number, panel.name;
+INSERT INTO judging_panels (id, competition_id, name)
+VALUES ('e6000000-0000-4000-8000-000000000001', @test_competition, 'Panel Nord'),
+       ('e6000000-0000-4000-8000-000000000002', @test_competition, 'Panel Sør');
 
-INSERT INTO judging_rounds (id, site_id, stage, name, panel_id, panel_judge_ids)
+INSERT INTO judging_panel_members (panel_id, judge_id, member_position)
+SELECT CONCAT('e6000000-0000-4000-8000-', LPAD(1 + (seq - 11) DIV 3, 12, '0')),
+       CONCAT('e1000000-0000-4000-8000-', LPAD(seq, 12, '0')),
+       1 + MOD(seq - 11, 3)
+FROM seq_11_to_16;
+
+INSERT INTO judging_rounds (id, site_id, stage, name, panel_id, panel_managed)
 SELECT CONCAT('e7000000-0000-4000-8000-', LPAD(s.category_number * 10 + seq, 12, '0')),
        s.id,
        'PRELIMINARY',
        CONCAT(s.name, ' – flight ', seq),
        p.id,
-       p.judge_ids
+       TRUE
 FROM judging_sites s
          CROSS JOIN seq_1_to_2
          JOIN judging_panels p ON p.id = CONCAT('e6000000-0000-4000-8000-', LPAD(seq, 12, '0'))
 WHERE s.competition_id = @test_competition;
+
+INSERT INTO judging_round_panel_members (round_id, judge_id, member_position)
+SELECT r.id, m.judge_id, m.member_position
+FROM judging_rounds r
+         JOIN judging_sites s ON s.id = r.site_id
+         JOIN judging_panel_members m ON m.panel_id = r.panel_id
+WHERE s.competition_id = @test_competition
+  AND r.stage = 'PRELIMINARY';
 
 INSERT INTO judging_round_entries (round_id, entry_id)
 SELECT CONCAT('e7000000-0000-4000-8000-',
@@ -145,7 +157,7 @@ SELECT UUID(), r.id, re.entry_id, sj.judge_id
 FROM judging_rounds r
          JOIN judging_round_entries re ON re.round_id = r.id
          JOIN judging_sites s ON s.id = r.site_id
-         JOIN judging_site_judges sj ON sj.site_id = s.id AND FIND_IN_SET(sj.judge_id, r.panel_judge_ids) > 0
+         JOIN judging_round_panel_members sj ON sj.round_id = r.id
 WHERE s.competition_id = @test_competition;
 
 UPDATE competitions

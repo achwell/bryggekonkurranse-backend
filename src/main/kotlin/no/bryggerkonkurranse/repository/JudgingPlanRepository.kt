@@ -65,21 +65,35 @@ class JudgingPlanRepository(private val jdbc: JdbcTemplate) {
         )
     }
 
-    fun panels(competitionId: UUID): List<JudgingPanel> = jdbc.query(
-        "SELECT id, name, judge_ids FROM judging_panels WHERE competition_id = ? ORDER BY name, id",
-        { row, _ ->
-            JudgingPanel(
-                UUID.fromString(row.getString("id")), row.getString("name"),
-                row.getString("judge_ids").split(",").map(UUID::fromString),
-            )
-        },
-        competitionId.toString(),
-    )
+    fun panels(competitionId: UUID): List<JudgingPanel> {
+        val members = jdbc.query(
+            """
+            SELECT m.panel_id, m.judge_id
+            FROM judging_panel_members m JOIN judging_panels p ON p.id = m.panel_id
+            WHERE p.competition_id = ?
+            ORDER BY m.panel_id, m.member_position
+            """.trimIndent(),
+            { row, _ -> UUID.fromString(row.getString("panel_id")) to UUID.fromString(row.getString("judge_id")) },
+            competitionId.toString(),
+        ).groupBy({ it.first }, { it.second })
+        return jdbc.query(
+            "SELECT id, name FROM judging_panels WHERE competition_id = ? ORDER BY name, id",
+            { row, _ ->
+                val id = UUID.fromString(row.getString("id"))
+                JudgingPanel(id, row.getString("name"), members[id].orEmpty())
+            },
+            competitionId.toString(),
+        )
+    }
 
     fun insertPanel(competitionId: UUID, panel: JudgingPanel) {
         jdbc.update(
-            "INSERT INTO judging_panels (id, competition_id, name, judge_ids) VALUES (?, ?, ?, ?)",
-            panel.id.toString(), competitionId.toString(), panel.name, panel.judgeIds.joinToString(","),
+            "INSERT INTO judging_panels (id, competition_id, name) VALUES (?, ?, ?)",
+            panel.id.toString(), competitionId.toString(), panel.name,
+        )
+        jdbc.batchUpdate(
+            "INSERT INTO judging_panel_members (panel_id, judge_id, member_position) VALUES (?, ?, ?)",
+            panel.judgeIds.mapIndexed { index, id -> arrayOf<Any>(panel.id.toString(), id.toString(), index + 1) },
         )
     }
 
@@ -95,6 +109,18 @@ class JudgingPlanRepository(private val jdbc: JdbcTemplate) {
             { row, _ -> UUID.fromString(row.getString("round_id")) to UUID.fromString(row.getString("entry_id")) },
             competitionId.toString(),
         ).groupBy({ it.first }, { it.second })
+        val panelMembers = jdbc.query(
+            """
+            SELECT m.round_id, m.judge_id
+            FROM judging_round_panel_members m
+            JOIN judging_rounds r ON r.id = m.round_id
+            JOIN judging_sites s ON s.id = r.site_id
+            WHERE s.competition_id = ?
+            ORDER BY m.round_id, m.member_position
+            """.trimIndent(),
+            { row, _ -> UUID.fromString(row.getString("round_id")) to UUID.fromString(row.getString("judge_id")) },
+            competitionId.toString(),
+        ).groupBy({ it.first }, { it.second })
         return jdbc.query(
             """
             SELECT r.* FROM judging_rounds r JOIN judging_sites s ON s.id = r.site_id
@@ -106,9 +132,7 @@ class JudgingPlanRepository(private val jdbc: JdbcTemplate) {
                 JudgingRound(
                     id, UUID.fromString(row.getString("site_id")), JudgingStage.valueOf(row.getString("stage")),
                     row.getString("name"), row.getBoolean("closed"), entries[id].orEmpty(),
-                    panelJudgeIds = row.getString("panel_judge_ids")?.let { ids ->
-                        if (ids.isEmpty()) emptyList() else ids.split(",").map(UUID::fromString)
-                    },
+                    panelJudgeIds = if (row.getBoolean("panel_managed")) panelMembers[id].orEmpty() else null,
                     panelId = row.getString("panel_id")?.let(UUID::fromString),
                 )
             },
@@ -161,8 +185,8 @@ class JudgingPlanRepository(private val jdbc: JdbcTemplate) {
 
     fun insertRound(round: JudgingRound) {
         jdbc.update(
-            "INSERT INTO judging_rounds (id, site_id, stage, name, panel_judge_ids) VALUES (?, ?, ?, ?, ?)",
-            round.id.toString(), round.siteId.toString(), round.stage.name, round.name, round.panelJudgeIds?.joinToString(","),
+            "INSERT INTO judging_rounds (id, site_id, stage, name, panel_managed) VALUES (?, ?, ?, ?, ?)",
+            round.id.toString(), round.siteId.toString(), round.stage.name, round.name, round.panelJudgeIds != null,
         )
         jdbc.batchUpdate(
             "INSERT INTO judging_round_entries (round_id, entry_id) VALUES (?, ?)",
@@ -172,8 +196,13 @@ class JudgingPlanRepository(private val jdbc: JdbcTemplate) {
 
     fun assignPanel(roundId: UUID, panel: JudgingPanel) {
         jdbc.update(
-            "UPDATE judging_rounds SET panel_id = ?, panel_judge_ids = ? WHERE id = ?",
-            panel.id.toString(), panel.judgeIds.joinToString(","), roundId.toString(),
+            "UPDATE judging_rounds SET panel_id = ?, panel_managed = TRUE WHERE id = ?",
+            panel.id.toString(), roundId.toString(),
+        )
+        jdbc.update("DELETE FROM judging_round_panel_members WHERE round_id = ?", roundId.toString())
+        jdbc.batchUpdate(
+            "INSERT INTO judging_round_panel_members (round_id, judge_id, member_position) VALUES (?, ?, ?)",
+            panel.judgeIds.mapIndexed { index, id -> arrayOf<Any>(roundId.toString(), id.toString(), index + 1) },
         )
     }
 

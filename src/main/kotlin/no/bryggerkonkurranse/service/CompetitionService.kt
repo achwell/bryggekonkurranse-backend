@@ -68,7 +68,9 @@ class CompetitionService(
         )
         val selected = body.styleVersionIds?.let(::selectedVersions) ?: listOfNotNull(defaultVersion())
         competition.styleVersions.addAll(selected)
-        competition.styleCategories.addAll(categoryRestrictions(body.styleCategorySelections.orEmpty(), selected))
+        val restrictions = categoryRestrictions(body.styleCategorySelections.orEmpty(), selected)
+        if (restrictions.isNotEmpty()) persist(competition)
+        competition.styleCategories.addAll(restrictions)
         return save(competition)
     }
 
@@ -115,9 +117,16 @@ class CompetitionService(
         body.showJudgeNames?.let { competition.showJudgeNames = it }
         competition.description = body.description?.trim()
         competition.styleCategories.retainAll(restrictions)
+        val versions = selected.toSet()
+        if (competition.styleVersions != versions) {
+            // Flush removed category rows before deleting their parent selections.
+            if (removedVersions.isNotEmpty()) persist(competition)
+            competition.styleVersions.retainAll(versions)
+            competition.styleVersions.addAll(versions)
+            // Insert the parent selections before adding their categories.
+            persist(competition)
+        }
         competition.styleCategories.addAll(restrictions)
-        competition.styleVersions.retainAll(selected.toSet())
-        competition.styleVersions.addAll(selected)
         return save(competition)
     }
 
@@ -238,8 +247,13 @@ class CompetitionService(
         }
 
     private fun save(competition: Competition): CompetitionDetails =
+        persist(competition, syncSites = true).toDetails()
+
+    private fun persist(competition: Competition, syncSites: Boolean = false): Competition =
         try {
-            competitions.saveAndFlush(competition).toDetails().also { judgingPlan.syncSites(it.id) }
+            competitions.saveAndFlush(competition).also {
+                if (syncSites) judgingPlan.syncSites(checkNotNull(it.id))
+            }
         } catch (exception: DataIntegrityViolationException) {
             throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendSelectedVersionsChanged"), exception)
         }

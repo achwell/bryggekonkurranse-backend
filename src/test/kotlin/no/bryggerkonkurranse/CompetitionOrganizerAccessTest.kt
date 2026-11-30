@@ -60,8 +60,20 @@ class CompetitionOrganizerAccessTest {
             jdbc.execute("CREATE TABLE profile_pictures (user_id CHAR(36) PRIMARY KEY, revision CHAR(36), content BLOB)")
             jdbc.execute("CREATE TABLE judging_sites (id CHAR(36) PRIMARY KEY, competition_id CHAR(36), version_id CHAR(36), category_number INT, name VARCHAR(160))")
             jdbc.execute("CREATE TABLE judging_site_judges (site_id CHAR(36), judge_id CHAR(36))")
-            jdbc.execute("CREATE TABLE judging_rounds (id CHAR(36) PRIMARY KEY, site_id CHAR(36), stage VARCHAR(20), name VARCHAR(160), closed BOOLEAN DEFAULT FALSE, panel_judge_ids TEXT, panel_id CHAR(36))")
-            jdbc.execute("CREATE TABLE judging_panels (id CHAR(36) PRIMARY KEY, competition_id CHAR(36), name VARCHAR(160), judge_ids TEXT)")
+            jdbc.execute("CREATE TABLE judging_rounds (id CHAR(36) PRIMARY KEY, site_id CHAR(36), stage VARCHAR(20), name VARCHAR(160), closed BOOLEAN DEFAULT FALSE, panel_managed BOOLEAN DEFAULT FALSE NOT NULL, panel_id CHAR(36))")
+            jdbc.execute("CREATE TABLE judging_panels (id CHAR(36) PRIMARY KEY, competition_id CHAR(36), name VARCHAR(160))")
+            jdbc.execute(
+                """CREATE TABLE judging_panel_members (
+                panel_id CHAR(36) REFERENCES judging_panels(id) ON DELETE CASCADE, judge_id CHAR(36), member_position INT,
+                PRIMARY KEY (panel_id, judge_id)
+            )"""
+            )
+            jdbc.execute(
+                """CREATE TABLE judging_round_panel_members (
+                round_id CHAR(36) REFERENCES judging_rounds(id) ON DELETE CASCADE, judge_id CHAR(36), member_position INT,
+                PRIMARY KEY (round_id, judge_id)
+            )"""
+            )
             jdbc.execute("CREATE TABLE judging_round_entries (round_id CHAR(36), entry_id CHAR(36))")
             jdbc.execute(
                 """CREATE TABLE competition_judge_numbers (
@@ -420,7 +432,14 @@ class CompetitionOrganizerAccessTest {
                     assertEquals(204, updatePanel(owner, panelId))
                     val updated = plan.rounds(comp).single { it.id == created.id }
                     assertEquals(panelId, updated.panelId)
-                    assertEquals(panelJudgeIds.toSet(), updated.panelJudgeIds?.toSet())
+                    assertEquals(panelJudgeIds, updated.panelJudgeIds)
+                    jdbc.update("DELETE FROM judging_panel_members WHERE panel_id = ? AND judge_id = ?", panelId.toString(), otherId)
+                    assertEquals(panelJudgeIds.drop(1), plan.panels(comp).single().judgeIds)
+                    assertEquals(panelJudgeIds, plan.rounds(comp).single { it.id == created.id }.panelJudgeIds)
+                    jdbc.update(
+                        "INSERT INTO judging_panel_members (panel_id, judge_id, member_position) VALUES (?, ?, 1)",
+                        panelId.toString(), otherId,
+                    )
                     assertEquals(mapOf(panelJudgeIds.first() to 1, panelJudgeIds.last() to 2), plan.judgeNumbers(comp))
                     assertEquals(
                         chosen.size * panelJudgeIds.size, jdbc.queryForObject(
@@ -510,9 +529,11 @@ class CompetitionOrganizerAccessTest {
                 return Loader.loadPDF(response.contentAsByteArray).use { PDFTextStripper().getText(it) }
             }
             val roundPdf = "$disqualificationBase/results/rounds/$resultsRound/$disqualifiedEntry/judge-sheets.pdf"
-            fun closedResults(session: MockHttpSession) = mapper.readTree(
+            fun resultPayload(session: MockHttpSession) = mapper.readTree(
                 mvc.perform(get("$disqualificationBase/results").session(session)).andReturn().response.contentAsByteArray,
-            ).required("closedRounds")
+            )
+
+            fun closedResults(session: MockHttpSession) = resultPayload(session).required("closedRounds")
             jdbc.update("UPDATE judging_rounds SET closed = FALSE WHERE id = ?", resultsRound.toString())
             assertEquals(0, closedResults(brewer).size())
             assertEquals(404, mvc.perform(get(roundPdf).session(brewer)).andReturn().response.status)
@@ -537,13 +558,19 @@ class CompetitionOrganizerAccessTest {
                         .header("X-CSRF-TOKEN", csrf(owner))
                 ).andReturn().response.status
             )
-            val publishedFlight = mapper.readTree(
-                mvc.perform(get("$disqualificationBase/results").session(brewer)).andReturn().response.contentAsByteArray,
-            ).required("publishedRounds").get(0)
+            val published = resultPayload(brewer)
+            assertEquals(false, published.has("myResults"))
+            assertEquals(false, published.has("categoryReviews"))
+            assertEquals(listOf(disqualifiedEntry.toString()), published.required("ownEntryIds").toList().map { it.asString() })
+            assertEquals(0, published.required("closedRounds").size())
+            val publishedFlight = published.required("publishedRounds").get(0)
             assertEquals(resultsRound.toString(), publishedFlight.required("id").asString())
             assertEquals(1, publishedFlight.required("results").get(0).required("rank").asInt())
             assertEquals(45.0, publishedFlight.required("results").get(0).required("averageScore").asDouble())
             assertEquals(1, publishedFlight.required("myResults").get(0).required("reviews").size())
+            jdbc.update("UPDATE judging_assignments SET score = 42 WHERE id = ?", sheetAssignment.toString())
+            assertEquals(publishedFlight, resultPayload(brewer).required("publishedRounds").get(0))
+            jdbc.update("UPDATE judging_assignments SET score = 45 WHERE id = ?", sheetAssignment.toString())
             val ownPdf = "$disqualificationBase/results/$disqualifiedEntry/judge-sheets.pdf"
             val publishedRoundPdf = "$ownPdf?roundId=$resultsRound"
             assertEquals(true, pdfText(publishedRoundPdf, brewer, "en", "nb-NO").contains("Judging sheet"))
@@ -571,9 +598,7 @@ class CompetitionOrganizerAccessTest {
             """, qualifyingRound.toString(), disqualifiedEntry.toString(), resultsRound.toString()
             )
             val qualifyingPdf = "$ownPdf?roundId=$qualifyingRound"
-            fun publishedRounds(session: MockHttpSession) = mapper.readTree(
-                mvc.perform(get("$disqualificationBase/results").session(session)).andReturn().response.contentAsByteArray,
-            ).required("publishedRounds").toList()
+            fun publishedRounds(session: MockHttpSession) = resultPayload(session).required("publishedRounds").toList()
 
             fun ranks(rounds: List<JsonNode>) = rounds.associate { round ->
                 round.required("id").asString() to round.required("results").toList().map { it.required("rank").asInt() }
@@ -606,7 +631,7 @@ class CompetitionOrganizerAccessTest {
                     else assertEquals(404, mvc.perform(get(path).session(assigned)).andReturn().response.status)
                     assertEquals(404, mvc.perform(get(path).session(other)).andReturn().response.status)
                 }
-                assertEquals(if (sharing) 1 else 0, closedResults(assigned).get(0).required("categoryReviews").size())
+                assertEquals(0, closedResults(assigned).size())
                 for (path in listOf(roundPdf, ownPdf)) {
                     if (sharing) assertEquals(true, pdfText(path, assigned, "en", "nb-NO").contains("Judging sheet"))
                     else assertEquals(404, mvc.perform(get(path).session(assigned)).andReturn().response.status)
@@ -627,7 +652,7 @@ class CompetitionOrganizerAccessTest {
             fun publishedJudgeLabel() = mapper.readTree(
                 mvc.perform(get("$disqualificationBase/results").session(brewer).header("Accept-Language", "nb-NO"))
                     .andReturn().response.contentAsByteArray,
-            ).required("myResults").get(0).required("reviews").get(0).required("judgeLabel").asString()
+            ).required("publishedRounds").get(0).required("myResults").get(0).required("reviews").get(0).required("judgeLabel").asString()
             assertEquals("Anonymisert nr. 001", publishedJudgeLabel())
             jdbc.update("UPDATE competitions SET show_judge_names = TRUE WHERE id = ?", disqualificationCompetition.toString())
             assertEquals(expectedJudge, publishedJudgeLabel())

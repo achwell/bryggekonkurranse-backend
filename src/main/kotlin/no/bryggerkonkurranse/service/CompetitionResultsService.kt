@@ -49,9 +49,12 @@ class CompetitionResultsService(
         val categories = brewerId?.let { entrantCategories(competitionId, it) }.orEmpty()
         val sharedCategories = categories.takeIf { competition.shareCategoryReviews }.orEmpty()
         val published = publication?.toModel(brewerId, sharedCategories)
-            ?: PublishedCompetitionResults(null, emptyList(), 0, emptyList())
+            ?: PublishedCompetitionResults(null, emptyList(), 0)
         return if (brewerId == null || categories.isEmpty()) published else published.copy(
-            closedRounds = closedRoundResults(competitionId, brewerId, categories, competition.shareCategoryReviews, competition.showJudgeNames),
+            closedRounds = closedRoundResults(
+                competitionId, brewerId, categories, competition.shareCategoryReviews, competition.showJudgeNames,
+                published.publishedRounds.map { it.id }.toSet(),
+            ),
         )
     }
 
@@ -61,17 +64,18 @@ class CompetitionResultsService(
 
     private fun closedRoundResults(
         competitionId: UUID, brewerId: UUID, categories: Set<JudgingCategory>,
-        shareCategoryReviews: Boolean, showJudgeNames: Boolean,
+        shareCategoryReviews: Boolean, showJudgeNames: Boolean, publishedRoundIds: Set<String>,
     ): List<ClosedRoundResults> {
         val rounds = judgingPlan.rounds(competitionId)
-        if (rounds.none { it.closed }) return emptyList()
+        val unpublishedClosedRounds = rounds.filter { it.closed && it.id.toString() !in publishedRoundIds }
+        if (unpublishedClosedRounds.isEmpty()) return emptyList()
         val beers = entries.findAllForResultsByCompetitionId(competitionId)
         val eligibility = JudgingEligibility(beers, rounds)
         val activeBeers = beers.filter { it.disqualificationComment == null }
         val visibleBeers = activeBeers.filter { it.catalogStyle.category() in categories }
         val judgeNumbers = judgingPlan.judgeNumbers(competitionId)
 
-        return rounds.filter { it.closed }.mapNotNull { round ->
+        return unpublishedClosedRounds.mapNotNull { round ->
             val eligibleBeers = if (round.stage == JudgingStage.OVERALL_FINAL) activeBeers else visibleBeers
             val ranked = rankedBeers(scoreRound(round, eligibleBeers, eligibility, judgeNumbers))
             if (ranked.isEmpty()) return@mapNotNull null
@@ -252,16 +256,10 @@ class CompetitionResultsService(
             if (index == 0 || ordered[index - 1].placing != row.placing) placing = index + 1
             row.toModel().copy(rank = placing)
         }
-        val resultsById = results.associateBy { it.entryId }
-        fun withReviews(row: CompetitionResultRow) =
-            OwnBeerResult(resultsById.getValue(row.entryId), row.reviews.mapIndexed { index, review ->
-                review.toModel(competition.showJudgeNames, index + 1)
-            })
         return PublishedCompetitionResults(
             publishedAt, results, unscoredEntries,
-            ordered.filter { it.brewerId == brewerId }.map(::withReviews),
+            ownEntryIds = ordered.filter { it.brewerId == brewerId }.map { it.entryId },
             hasJudgeSheets = ordered.any { row -> row.reviews.any { it.sheet != null } },
-            categoryReviews = ordered.filter { it.brewerId != brewerId && it.category() in sharedCategories }.map(::withReviews),
             publishedRounds = publishedRoundResults(ordered, brewerId, sharedCategories, competition.showJudgeNames),
         )
     }

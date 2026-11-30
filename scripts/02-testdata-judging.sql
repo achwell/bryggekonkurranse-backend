@@ -84,9 +84,9 @@ WHERE s.competition_id = @test_competition
                     AND e.disqualification_comment IS NULL
                     AND 3 <> (SELECT COUNT(*)
                               FROM judging_assignments a
+                                       JOIN judging_round_panel_members m ON m.round_id = a.round_id AND m.judge_id = a.judge_id
                               WHERE a.round_id = r.id
                                 AND a.entry_id = e.id
-                                AND a.score IS NOT NULL
-                                AND FIND_IN_SET(a.judge_id, r.panel_judge_ids) > 0));
+                                AND a.score IS NOT NULL));
 
 COMMIT;

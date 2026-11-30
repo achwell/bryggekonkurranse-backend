@@ -35,6 +35,12 @@ mvn spring-boot:run
 
 Liquibase oppretter hele UUID-skjemaet fra `001-create-schema.sql` ved første oppstart mot en tom database. SQL-skriptene `002` til `006` importerer hver sin stilsamling med versjoner, kategorier og stiler, og `007` konfigurerer Norbrygg som standardsamling. Changesettene er slått sammen og støtter ikke oppgradering av tidligere databaser: bruk en ny, tom database. Hvis du bare har slettet radene i en tidligere database, må du også bruke en ny database eller fjerne det gamle skjemaet før oppstart.
 
+Med Spring-profilen `local` kjører Liquibase også de fem Bryggetest-skriptene i rekkefølge etter skjema og stildata. Start med `mvn spring-boot:run -Dspring-boot.run.profiles=local` eller velg `local`
+i IDE-en. Når `spring.liquibase.drop-first: true` er satt lokalt, slettes tabellene i den konfigurerte databasen og Bryggetest opprettes og publiseres på nytt ved hver oppstart.
+
+Med `local` venter databasetilkoblingene i opptil fem sekunder på en metadata-lås. Hvis Liquibase får `Lock wait timeout exceeded` ved oppstart, avslutt transaksjonen som holder låsen og start appen
+på nytt.
+
 ## Kontoer, roller og Swagger UI
 
 E-postadressen i profilen brukes til innlogging og lagres med små bokstaver. Passord lagres som saltede PBKDF2-hasher. Ved oppgradering til e-postinnlogging må hver eksisterende konto ha en unik e-postadresse i profilen. Hvis en adresse mangler eller er delt av flere brukere, må profiladressene korrigeres før migreringen kan kjøres.
@@ -106,6 +112,8 @@ mvn -f backend/pom.xml -Dtest=BryggetestEndToEndIT test
 ```
 
 Testen genererer TypeScript-klienten fra backendens OpenAPI, bygger frontenden og starter en midlertidig MariaDB på localhost. Appen kjører Liquibase mot den tomme databasen, og testen fyller den med `setup-testdata.sh`. En nettleser uten vindu logger inn som Brygger 01 og kontrollerer flightene, plasseringene, PDF-innholdet og tilgangen med deling på og av. Angi `CHROME_BIN` med stien til nettleseren hvis den ikke kan startes med kommandoen `chromium`.
+
+Den samme CI-jobben starter også appen med `local`-profilen mot en egen tom MariaDB og kontrollerer at Bryggetest publiseres automatisk og bekreftes i oppstartsloggen.
 
 GitHub Actions kjører testen ved pull requests i begge repoene. Hver jobb tester endringen sammen med standardgrenen i det andre repoet. Legg backendens workflow og felles handling på standardgrenen før du aktiverer frontendens workflow.
 

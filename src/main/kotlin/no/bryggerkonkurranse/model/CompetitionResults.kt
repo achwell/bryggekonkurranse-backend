@@ -34,10 +34,9 @@ data class PublishedCompetitionResults(
     val publishedAt: Instant?,
     val results: List<RankedBeerResult>,
     val unscoredEntries: Int,
-    val myResults: List<OwnBeerResult>,
+    val ownEntryIds: List<UUID> = emptyList(),
     val hasJudgeSheets: Boolean = false,
     val closedRounds: List<ClosedRoundResults> = emptyList(),
-    val categoryReviews: List<OwnBeerResult> = emptyList(),
     val publishedRounds: List<PublishedRoundResults> = emptyList(),
 )
 
