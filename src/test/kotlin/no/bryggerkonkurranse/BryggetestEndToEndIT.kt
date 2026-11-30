@@ -27,6 +27,9 @@ class BryggetestEndToEndIT {
     fun `Brygger 01 sees the same published rankings with and without review sharing`() {
         val backend = Path.of("").toAbsolutePath()
         val frontend = backend.resolveSibling("frontend")
+        val openApi = temp.resolve("openapi.json")
+        OpenApiExport.main(arrayOf(openApi.toString()))
+        runCommand(frontend, "npm", "run", "generate:api", env = mapOf("OPENAPI_FILE" to openApi.toString()))
         runCommand(frontend, "npm", "run", "build")
         val socket = temp.resolve("db.sock")
         val data = temp.resolve("data")
