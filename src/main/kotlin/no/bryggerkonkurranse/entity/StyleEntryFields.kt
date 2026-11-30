@@ -2,7 +2,6 @@ package no.bryggerkonkurranse.entity
 
 import jakarta.persistence.Column
 import jakarta.persistence.Embeddable
-import jakarta.persistence.Embedded
 import jakarta.persistence.EnumType
 import jakarta.persistence.Enumerated
 import no.bryggerkonkurranse.model.StyleEntryFieldType
@@ -28,14 +27,3 @@ data class StyleFieldDefinition(
     val required: Boolean,
 )
 
-@Embeddable
-data class RecordedEntryField(
-    @field:Embedded
-    val field: StyleFieldDefinition,
-
-    @field:Column(name = "field_value", columnDefinition = "TEXT")
-    val value: String?,
-
-    @field:Column(length = 400)
-    val displayValue: String? = null,
-)

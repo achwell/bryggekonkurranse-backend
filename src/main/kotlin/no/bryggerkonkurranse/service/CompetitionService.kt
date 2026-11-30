@@ -2,14 +2,17 @@ package no.bryggerkonkurranse.service
 
 import no.bryggerkonkurranse.configuration.backendText
 import no.bryggerkonkurranse.entity.Competition
+import no.bryggerkonkurranse.entity.CompetitionStyleCategory
 import no.bryggerkonkurranse.entity.StyleGuidelineVersion
 import no.bryggerkonkurranse.entity.User
+import no.bryggerkonkurranse.model.CompetitionCategorySelection
 import no.bryggerkonkurranse.model.CompetitionDetails
-import no.bryggerkonkurranse.model.CompetitionStyleVersion
-import no.bryggerkonkurranse.model.CompetitionWrite
 import no.bryggerkonkurranse.model.CompetitionOrganizer
 import no.bryggerkonkurranse.model.CompetitionOrganizers
 import no.bryggerkonkurranse.model.CompetitionOrganizersWrite
+import no.bryggerkonkurranse.model.CompetitionStyleVersion
+import no.bryggerkonkurranse.model.CompetitionWrite
+import no.bryggerkonkurranse.model.JudgingStage
 import no.bryggerkonkurranse.model.Role
 import no.bryggerkonkurranse.repository.BeerEntryRepository
 import no.bryggerkonkurranse.repository.CompetitionRepository
@@ -54,33 +57,65 @@ class CompetitionService(
     @Transactional
     fun create(actorId: UUID, body: CompetitionWrite): CompetitionDetails {
         val actor = organizer(actorId)
-        val competition = Competition(actor, body.name.trim(), body.eventDate, body.description?.trim())
-        configureRounds(competition, body)
+        val competition = Competition(
+            actor, body.name.trim(), body.eventDate, body.description?.trim(), body.registrationDeadline,
+            body.shareCategoryReviews ?: false, body.showJudgeNames ?: false,
+        )
+        competition.configureStages(
+            requestedStages(body) ?: JudgingStage.entries,
+            body.preliminaryAdvances ?: 1,
+            body.categoryFinalAdvances ?: 1,
+        )
         val selected = body.styleVersionIds?.let(::selectedVersions) ?: listOfNotNull(defaultVersion())
         competition.styleVersions.addAll(selected)
+        competition.styleCategories.addAll(categoryRestrictions(body.styleCategorySelections.orEmpty(), selected))
         return save(competition)
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun update(id: UUID, actorId: UUID, body: CompetitionWrite): CompetitionDetails {
         val competition = manageableCompetition(id, actorId)
-        val oldStages = competition.judgingStages
-        val oldPreliminary = competition.preliminaryAdvances
-        val oldCategoryFinal = competition.categoryFinalAdvances
-        configureRounds(competition, body)
-        if ((oldStages != competition.judgingStages || oldPreliminary != competition.preliminaryAdvances ||
-                oldCategoryFinal != competition.categoryFinalAdvances) && judgingPlan.rounds(id).isNotEmpty()
-        ) {
-            throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendStagesLocked"))
+        val oldStages = competition.stages()
+        val oldPreliminary = competition.advances(JudgingStage.PRELIMINARY)
+        val oldCategoryFinal = competition.advances(JudgingStage.CATEGORY_FINAL)
+        val stages = requestedStages(body) ?: oldStages
+        val preliminary = body.preliminaryAdvances ?: oldPreliminary
+        val categoryFinal = body.categoryFinalAdvances ?: oldCategoryFinal
+        if (stages != oldStages || preliminary != oldPreliminary || categoryFinal != oldCategoryFinal) {
+            if (judgingPlan.rounds(id).isNotEmpty()) {
+                throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendStagesLocked"))
+            }
+            competition.configureStages(stages, preliminary, categoryFinal)
         }
         val selected = body.styleVersionIds?.let(::selectedVersions) ?: competition.styleVersions.toList()
         val selectedIds = selected.map { it.id }.toSet()
         if (!selectedIds.containsAll(entries.findUsedVersionIds(id))) {
             throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendVersionUsedByEntry"))
         }
+        val restrictions = body.styleCategorySelections?.let { categoryRestrictions(it, selected) }
+            ?: competition.styleCategories.filter { it.versionId in selectedIds }.toSet()
+        val restrictedVersions = restrictions.map { it.versionId }.toSet()
+        if (restrictedVersions.isNotEmpty() && entries.findUsedCategories(id).any {
+                it.versionId in restrictedVersions && it !in restrictions
+            }
+        ) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendCategoryUsedByEntry"))
+        }
+        val removedVersions = competition.styleVersions.mapNotNull { it.id }.filterNot { it in selectedIds }
+        if (removedVersions.isNotEmpty()) {
+            val sitesWithRounds = judgingPlan.rounds(id).map { it.siteId }.toSet()
+            if (judgingPlan.sites(id).any { it.versionId in removedVersions && it.id in sitesWithRounds }) {
+                throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendVersionUsedByCompetition"))
+            }
+        }
         competition.name = body.name.trim()
         competition.eventDate = body.eventDate
+        competition.registrationDeadline = body.registrationDeadline
+        body.shareCategoryReviews?.let { competition.shareCategoryReviews = it }
+        body.showJudgeNames?.let { competition.showJudgeNames = it }
         competition.description = body.description?.trim()
+        competition.styleCategories.retainAll(restrictions)
+        competition.styleCategories.addAll(restrictions)
         competition.styleVersions.retainAll(selected.toSet())
         competition.styleVersions.addAll(selected)
         return save(competition)
@@ -176,17 +211,31 @@ class CompetitionService(
         return selected
     }
 
-    private fun configureRounds(competition: Competition, body: CompetitionWrite) {
+    private fun categoryRestrictions(
+        selections: List<CompetitionCategorySelection?>, versions: List<StyleGuidelineVersion>,
+    ): Set<CompetitionStyleCategory> {
+        val invalid = { ResponseStatusException(HttpStatus.BAD_REQUEST, backendText("backendInvalidCompetitionCategories")) }
+        val selected = selections.filterNotNull()
+        if (selected.size != selections.size || selected.distinctBy { it.versionId }.size != selected.size) throw invalid()
+        val versionsById = versions.associateBy { it.id }
+        return selected.flatMap { selection ->
+            val version = versionsById[selection.versionId] ?: throw invalid()
+            val numbers = selection.categoryNumbers.filterNotNull().toSet()
+            if (numbers.isEmpty() || numbers.size != selection.categoryNumbers.size ||
+                !version.categories.map { it.number }.containsAll(numbers)
+            ) throw invalid()
+            numbers.map { CompetitionStyleCategory(selection.versionId, it) }
+        }.toSet()
+    }
+
+    private fun requestedStages(body: CompetitionWrite): List<JudgingStage>? =
         body.judgingStages?.let { stages ->
             val selected = stages.filterNotNull()
             if (selected.isEmpty() || selected.size != stages.size || selected != selected.distinct().sorted()) {
                 throw ResponseStatusException(HttpStatus.BAD_REQUEST, backendText("backendInvalidStages"))
             }
-            competition.judgingStages = selected.joinToString(",") { it.name }
+            selected
         }
-        body.preliminaryAdvances?.let { competition.preliminaryAdvances = it }
-        body.categoryFinalAdvances?.let { competition.categoryFinalAdvances = it }
-    }
 
     private fun save(competition: Competition): CompetitionDetails =
         try {
@@ -197,11 +246,17 @@ class CompetitionService(
 
     private fun Competition.toDetails(defaultId: UUID? = guidelineSettings.defaultGuidelineId()) = CompetitionDetails(
         checkNotNull(id), organizer?.id, name, eventDate, description,
-        styleVersions.map {
-            CompetitionStyleVersion(checkNotNull(it.guideline.id), it.guideline.name, checkNotNull(it.id), it.label)
+        styleVersions.map { version ->
+            val versionId = checkNotNull(version.id)
+            val categories = styleCategories.filter { it.versionId == versionId }.map { it.categoryNumber }.sorted()
+            CompetitionStyleVersion(
+                checkNotNull(version.guideline.id), version.guideline.name, versionId, version.label,
+                categories.takeIf { it.isNotEmpty() },
+            )
         }.sortedWith(compareBy({ it.guidelineId != defaultId }, { it.guidelineName })),
         coOrganizers.map { checkNotNull(it.id) }.sorted(),
-        stages(), preliminaryAdvances, categoryFinalAdvances,
+        stages(), advances(JudgingStage.PRELIMINARY), advances(JudgingStage.CATEGORY_FINAL), registrationDeadline,
+        shareCategoryReviews, showJudgeNames,
     )
 
     private fun notFound() = ResponseStatusException(HttpStatus.NOT_FOUND)

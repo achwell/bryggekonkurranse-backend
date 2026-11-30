@@ -6,7 +6,6 @@ import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Positive
 import jakarta.validation.constraints.Size
-import java.math.BigDecimal
 import java.time.LocalDate
 import java.util.UUID
 
@@ -57,16 +56,16 @@ data class BeerStyleData(
 )
 
 data class StyleVitalsData(
-    @field:Digits(integer = 5, fraction = 3) val ogMin: BigDecimal? = null,
-    @field:Digits(integer = 5, fraction = 3) val ogMax: BigDecimal? = null,
-    @field:Digits(integer = 5, fraction = 3) val fgMin: BigDecimal? = null,
-    @field:Digits(integer = 5, fraction = 3) val fgMax: BigDecimal? = null,
-    @field:Digits(integer = 5, fraction = 3) val abvMin: BigDecimal? = null,
-    @field:Digits(integer = 5, fraction = 3) val abvMax: BigDecimal? = null,
-    @field:Digits(integer = 5, fraction = 3) val ibuMin: BigDecimal? = null,
-    @field:Digits(integer = 5, fraction = 3) val ibuMax: BigDecimal? = null,
-    @field:Digits(integer = 5, fraction = 3) val ebcMin: BigDecimal? = null,
-    @field:Digits(integer = 5, fraction = 3) val ebcMax: BigDecimal? = null,
+    @field:Digits(integer = 5, fraction = 3) val ogMin: Double? = null,
+    @field:Digits(integer = 5, fraction = 3) val ogMax: Double? = null,
+    @field:Digits(integer = 5, fraction = 3) val fgMin: Double? = null,
+    @field:Digits(integer = 5, fraction = 3) val fgMax: Double? = null,
+    @field:Digits(integer = 5, fraction = 3) val abvMin: Double? = null,
+    @field:Digits(integer = 5, fraction = 3) val abvMax: Double? = null,
+    @field:Digits(integer = 5, fraction = 3) val ibuMin: Double? = null,
+    @field:Digits(integer = 5, fraction = 3) val ibuMax: Double? = null,
+    @field:Digits(integer = 5, fraction = 3) val ebcMin: Double? = null,
+    @field:Digits(integer = 5, fraction = 3) val ebcMax: Double? = null,
 )
 
 data class StyleProfileData(

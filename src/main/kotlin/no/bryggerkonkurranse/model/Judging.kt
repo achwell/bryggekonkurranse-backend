@@ -5,14 +5,13 @@ import jakarta.validation.constraints.Digits
 import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
 import jakarta.validation.constraints.Size
-import java.math.BigDecimal
 import java.time.LocalDate
 import java.util.UUID
 
 data class AssignJudge(val entryId: UUID, val judgeId: UUID, val roundId: UUID)
 
 data class JudgeReviewWrite(
-    @field:Min(0) @field:Max(50) @field:Digits(integer = 2, fraction = 0) val score: BigDecimal? = null,
+    @field:Min(0) @field:Max(50) @field:Digits(integer = 2, fraction = 0) val score: Double? = null,
     @field:Size(max = 8000) val feedback: String? = null,
     @field:Valid val sheet: JudgeSheet? = null,
     val date: LocalDate? = null,
@@ -25,9 +24,10 @@ data class JudgingWorkspace(
     val rounds: List<JudgingRound>,
     val historicalSites: List<JudgingSite>,
     val disqualificationAllowed: Boolean,
+    val panels: List<JudgingPanel>,
 )
 
-data class JudgingJudge(val id: UUID, val name: String)
+data class JudgingJudge(val id: UUID, val name: String, val judgeNumber: Int? = null)
 
 data class JudgingEntry(
     val id: UUID,
@@ -63,9 +63,9 @@ data class JudgeAssignment(
 )
 
 data class EntryMeasurementsData(
-    val abv: BigDecimal?,
-    val ibu: BigDecimal?,
-    val ebc: BigDecimal?,
+    val abv: Double?,
+    val ibu: Double?,
+    val ebc: Double?,
     val brewDate: LocalDate?,
     val productionDate: LocalDate?,
     val sweetness: Sweetness?,

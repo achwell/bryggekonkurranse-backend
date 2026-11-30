@@ -1,8 +1,11 @@
 package no.bryggerkonkurranse.service
 
 import no.bryggerkonkurranse.configuration.backendText
-import no.bryggerkonkurranse.model.JudgingRound
+import no.bryggerkonkurranse.entity.JudgingAssignment
 import no.bryggerkonkurranse.model.DisqualificationWrite
+import no.bryggerkonkurranse.model.JudgingPanel
+import no.bryggerkonkurranse.model.JudgingPanelWrite
+import no.bryggerkonkurranse.model.JudgingRound
 import no.bryggerkonkurranse.model.JudgingRoundWrite
 import no.bryggerkonkurranse.model.JudgingSite
 import no.bryggerkonkurranse.model.JudgingSiteWrite
@@ -88,8 +91,8 @@ class JudgingPlanService(
         val alreadyScheduled = current.flatMap { it.entryIds }.toSet()
         if (chosen.any { it in alreadyScheduled }) throw invalid(backendText("backendEntryAlreadyScheduled"))
         if (body.stage != JudgingStage.OVERALL_FINAL && chosen.any { id ->
-                val style = competitionEntries.getValue(id).style
-                style.versionId != site.versionId || style.categoryNumber != site.categoryNumber
+                val style = competitionEntries.getValue(id).catalogStyle.category()
+                style.versionId != site.versionId || style.number != site.categoryNumber
             }
         ) {
             throw invalid(backendText("backendSelectSiteCategory"))
@@ -98,7 +101,7 @@ class JudgingPlanService(
         if (stageIndex == 0 && body.stage != JudgingStage.PRELIMINARY) {
             val required = competitionEntries.filterValues { entry ->
                 body.stage == JudgingStage.OVERALL_FINAL ||
-                    (entry.style.versionId == site.versionId && entry.style.categoryNumber == site.categoryNumber)
+                        entry.catalogStyle.category() == JudgingCategory(site.versionId, site.categoryNumber)
             }.keys
             if (chosen != required) throw invalid(backendText("backendFirstFinalNeedsAllEntries"))
         } else if (stageIndex > 0) {
@@ -127,8 +130,58 @@ class JudgingPlanService(
             if (!scored.containsAll(eligible)) throw conflict(backendText("backendPreviousScoresRequired"))
         }
         competition.judgingStarted = true
-        return JudgingRound(UUID.randomUUID(), site.id, body.stage, body.name.trim(), false, chosen.toList())
+        return JudgingRound(UUID.randomUUID(), site.id, body.stage, body.name.trim(), false, chosen.toList(), panelJudgeIds = emptyList())
             .also(plan::insertRound)
+    }
+
+    fun createPanel(competitionId: UUID, actorId: UUID, body: JudgingPanelWrite): JudgingPanel {
+        competitionService.manageableCompetition(competitionId, actorId)
+        val judgeIds = distinctIds(body.judgeIds)
+        val name = body.name.trim()
+        val available = users.findAllWithRole(Role.JUDGE).map { it.id }.toSet()
+        if (judgeIds.size < 2 || !available.containsAll(judgeIds)) {
+            throw invalid(backendText("backendSelectJudgesRole"))
+        }
+        if (plan.panels(competitionId).any { it.name.equals(name, ignoreCase = true) }) {
+            throw conflict(backendText("backendPanelNameTaken"))
+        }
+        return JudgingPanel(UUID.randomUUID(), name, judgeIds.toList()).also { plan.insertPanel(competitionId, it) }
+    }
+
+    fun assignPanel(competitionId: UUID, actorId: UUID, roundId: UUID, panelId: UUID) {
+        competitionService.manageableCompetition(competitionId, actorId)
+        val rounds = plan.rounds(competitionId)
+        val round = rounds.firstOrNull { it.id == roundId } ?: throw notFound()
+        if (round.closed) throw conflict(backendText("backendRoundClosed"))
+
+        val panel = plan.panels(competitionId).firstOrNull { it.id == panelId } ?: throw notFound()
+        val judgeIds = panel.judgeIds.toSet()
+        val site = plan.sites(competitionId).first { it.id == round.siteId }
+        val judges = users.findAllWithRole(Role.JUDGE).filter { it.id in judgeIds }
+        if (judgeIds.size < 2 || judges.size != judgeIds.size || !site.judgeIds.containsAll(judgeIds)) {
+            throw invalid(backendText("backendPanelNeedsTwoSiteJudges"))
+        }
+
+        val allEntries = entries.findAllByCompetitionIdOrderByNameAscIdAsc(competitionId)
+        val participants = allEntries.filter { it.id in round.entryIds && it.disqualificationComment == null }
+        val eligibility = JudgingEligibility(allEntries, rounds)
+        if (participants.any { entry ->
+                judgeIds.any { eligibility.ineligibleForAssignment(checkNotNull(entry.id), roundId, it) }
+            }
+        ) {
+            throw conflict(backendText("backendJudgeConflict"))
+        }
+
+        val current = assignments.findAllByEntryCompetitionId(competitionId).filter { it.roundId == roundId }
+        val removed = current.filter { it.judge.id !in judgeIds }
+        if (removed.any { it.score != null }) throw conflict(backendText("backendPanelHasReviews"))
+        val existing = current.groupBy { it.entry.id }.mapValues { (_, reviews) -> reviews.map { it.judge.id }.toSet() }
+        assignments.deleteAll(removed)
+        assignments.saveAll(participants.flatMap { entry ->
+            judges.filter { it.id !in existing[entry.id].orEmpty() }.map { JudgingAssignment(entry, it, roundId) }
+        })
+        plan.registerJudgeNumbers(competitionId, panel.judgeIds)
+        plan.assignPanel(roundId, panel)
     }
 
     fun deleteRound(competitionId: UUID, actorId: UUID, roundId: UUID) {
@@ -155,6 +208,16 @@ class JudgingPlanService(
         val activeReviews = reviews.filter { it.entry.disqualificationComment == null }
         if (activeReviews.any { it.score == null } || !activeReviews.map { it.entry.id }.toSet().containsAll(activeEntryIds)) {
             throw conflict(backendText("backendRoundNeedsCompletedAssignments"))
+        }
+        if (round.panelJudgeIds != null && activeEntryIds.isNotEmpty()) {
+            val judgesByEntry = activeReviews.groupBy { it.entry.id }
+            val panel = round.panelJudgeIds.toSet()
+            if (panel.size < 2 || activeEntryIds.any { id ->
+                    judgesByEntry[id].orEmpty().map { it.judge.id }.toSet() != panel
+                }
+            ) {
+                throw conflict(backendText("backendRoundNeedsCompletedAssignments"))
+            }
         }
         val eligibility = JudgingEligibility(entries.findAllByCompetitionIdOrderByNameAscIdAsc(competitionId), rounds)
         if (activeReviews.any { eligibility.ineligibleForAssignment(checkNotNull(it.entry.id), roundId, checkNotNull(it.judge.id)) }) {

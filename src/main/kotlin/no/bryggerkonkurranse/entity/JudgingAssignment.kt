@@ -30,7 +30,7 @@ class JudgingAssignment(
     @field:OnDelete(action = OnDeleteAction.CASCADE) val judge: User,
 
     @field:JdbcTypeCode(SqlTypes.CHAR)
-    @field:Column(length = 36) val roundId: UUID? = null,
+    @field:Column(nullable = false, length = 36) val roundId: UUID,
 ) {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)

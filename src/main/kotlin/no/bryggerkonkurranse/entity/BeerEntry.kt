@@ -3,11 +3,8 @@ package no.bryggerkonkurranse.entity
 import jakarta.persistence.CollectionTable
 import jakarta.persistence.Column
 import jakarta.persistence.ElementCollection
-import jakarta.persistence.Embeddable
 import jakarta.persistence.Embedded
 import jakarta.persistence.Entity
-import jakarta.persistence.EnumType
-import jakarta.persistence.Enumerated
 import jakarta.persistence.FetchType
 import jakarta.persistence.GeneratedValue
 import jakarta.persistence.GenerationType
@@ -15,18 +12,14 @@ import jakarta.persistence.Id
 import jakarta.persistence.JoinColumn
 import jakarta.persistence.ManyToOne
 import jakarta.persistence.OneToMany
-import jakarta.persistence.OrderColumn
 import jakarta.persistence.Table
 import no.bryggerkonkurranse.model.BeverageType
-import no.bryggerkonkurranse.model.Carbonation
-import no.bryggerkonkurranse.model.Sweetness
+import org.hibernate.annotations.Bag
 import org.hibernate.annotations.BatchSize
 import org.hibernate.annotations.JdbcTypeCode
 import org.hibernate.annotations.OnDelete
 import org.hibernate.annotations.OnDeleteAction
 import org.hibernate.type.SqlTypes
-import java.math.BigDecimal
-import java.time.LocalDate
 import java.util.UUID
 
 @Entity
@@ -43,11 +36,7 @@ class BeerEntry(
 
     @field:Column(columnDefinition = "TEXT") var description: String?,
 
-    @field:Embedded var style: RegisteredBeerStyle,
-
-    @field:Enumerated(EnumType.STRING)
-    @field:JdbcTypeCode(SqlTypes.VARCHAR)
-    @field:Column(nullable = false, length = 8) var beverageType: BeverageType,
+    catalogStyle: BeerStyle,
 
     @field:Embedded var measurements: EntryMeasurements? = null,
 ) {
@@ -63,64 +52,38 @@ class BeerEntry(
 
     @ElementCollection
     @CollectionTable(name = "beer_entry_field_values", joinColumns = [JoinColumn(name = "entry_id")])
-    @OrderColumn(name = "field_order")
+    @Bag
     @BatchSize(size = 32)
     val fieldValues: MutableList<RecordedEntryField> = mutableListOf()
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "style_id", nullable = false)
+    var catalogStyle: BeerStyle = catalogStyle
+        protected set
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "style_version_id", nullable = false)
+    var styleVersion: StyleGuidelineVersion = catalogStyle.category.version
+        protected set
+
+    val beverageType: BeverageType get() = catalogStyle.category.version.guideline.beverageType
+
+    val style: RegisteredBeerStyle
+        get() {
+            val category = catalogStyle.category
+            val version = category.version
+            return RegisteredBeerStyle(
+                checkNotNull(catalogStyle.id), checkNotNull(version.id), version.guideline.name, version.label,
+                category.number, category.name, catalogStyle.code, catalogStyle.name,
+            )
+        }
+
+    fun changeStyle(style: BeerStyle) {
+        catalogStyle = style
+        styleVersion = style.category.version
+    }
 
     @OneToMany(mappedBy = "entry")
     val judgingAssignments: Set<JudgingAssignment> = emptySet()
 }
 
-@Embeddable
-data class RegisteredBeerStyle(
-    @field:JdbcTypeCode(SqlTypes.CHAR)
-    @field:Column(nullable = false, length = 36)
-    val styleId: UUID,
-
-    @field:JdbcTypeCode(SqlTypes.CHAR)
-    @field:Column(name = "style_version_id", nullable = false, length = 36)
-    val versionId: UUID,
-
-    @field:Column(nullable = false, length = 160)
-    val guidelineName: String,
-
-    @field:Column(nullable = false, length = 80)
-    val versionLabel: String,
-
-    @field:Column(nullable = false)
-    val categoryNumber: Int,
-
-    @field:Column(nullable = false, length = 160)
-    val categoryName: String,
-
-    @field:Column(name = "style_code", nullable = false, length = 16)
-    val code: String,
-
-    @field:Column(name = "style_name", nullable = false, length = 160)
-    val name: String,
-)
-
-@Embeddable
-data class EntryMeasurements(
-    @field:Column(precision = 6, scale = 3)
-    val abv: BigDecimal,
-
-    @field:Column(precision = 8, scale = 3)
-    val ibu: BigDecimal? = null,
-
-    @field:Column(precision = 8, scale = 3)
-    val ebc: BigDecimal? = null,
-
-    val brewDate: LocalDate? = null,
-    val productionDate: LocalDate? = null,
-
-    @field:Enumerated(EnumType.STRING)
-    @field:JdbcTypeCode(SqlTypes.VARCHAR)
-    @field:Column(length = 12)
-    val sweetness: Sweetness? = null,
-
-    @field:Enumerated(EnumType.STRING)
-    @field:JdbcTypeCode(SqlTypes.VARCHAR)
-    @field:Column(length = 12)
-    val carbonation: Carbonation? = null,
-)

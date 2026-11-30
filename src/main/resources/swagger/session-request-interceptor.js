@@ -1,4 +1,4 @@
-async function (request) {
+(async function (request) {
   const url = new URL(request.url, window.location.href);
   const versionedApi = /\/api\/v[0-9]+(?:\.[0-9]+){0,2}\//.exec(url.pathname);
   if (url.origin !== window.location.origin || !versionedApi) return request;
@@ -17,4 +17,4 @@ async function (request) {
   const { headerName, token } = await csrf.json();
   request.headers = { ...request.headers, [headerName]: token };
   return request;
-}
+})

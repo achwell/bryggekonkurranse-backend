@@ -7,7 +7,6 @@ import jakarta.validation.constraints.Min
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotNull
 import jakarta.validation.constraints.Size
-import java.math.BigDecimal
 import java.time.LocalDate
 
 @Schema(enumAsRef = true)
@@ -34,7 +33,7 @@ enum class SampleBody { LIGHT, MEDIUM, FULL }
 enum class SampleCarbonation { FLAT, LOW, MEDIUM, HIGH, OVERCARBONATED }
 
 data class JudgeCriterion(
-    @field:NotNull @field:Min(0) @field:Digits(integer = 2, fraction = 0) val score: BigDecimal?,
+    @field:NotNull @field:Min(0) @field:Digits(integer = 2, fraction = 0) val score: Double?,
     @field:NotBlank @field:Size(max = 8000) val description: String,
     @field:Size(max = 8000) val deduction: String? = null,
 )

@@ -13,4 +13,8 @@ interface StyleGuidelineRepository : JpaRepository<StyleGuideline, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select g from StyleGuideline g where g.id = :id")
     fun lockById(id: UUID): StyleGuideline?
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select g from StyleGuideline g where g.id = (select s.version.guideline.id from BeerStyle s where s.id = :styleId)")
+    fun lockByStyleId(styleId: UUID): StyleGuideline?
 }

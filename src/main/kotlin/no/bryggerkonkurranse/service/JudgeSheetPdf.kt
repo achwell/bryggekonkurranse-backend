@@ -1,8 +1,8 @@
 package no.bryggerkonkurranse.service
 
+import no.bryggerkonkurranse.configuration.Messages
 import no.bryggerkonkurranse.entity.PublishedReview
 import no.bryggerkonkurranse.entity.RegisteredBeerStyle
-import no.bryggerkonkurranse.configuration.Messages
 import org.apache.pdfbox.Loader
 import org.apache.pdfbox.pdmodel.PDDocument
 import org.apache.pdfbox.pdmodel.PDPage
@@ -14,13 +14,14 @@ import org.springframework.core.io.ClassPathResource
 import org.springframework.stereotype.Component
 import java.io.ByteArrayOutputStream
 import java.time.format.DateTimeFormatter
-import java.util.UUID
 import java.util.Locale
+import java.util.UUID
 
 internal data class JudgeSheetGroup(
     val entryId: UUID,
     val style: RegisteredBeerStyle,
     val reviews: List<PublishedReview>,
+    val showJudgeNames: Boolean = false,
 )
 
 @Component
@@ -40,14 +41,15 @@ class JudgeSheetPdf(private val englishPdf: EnglishJudgeSheetPdf, private val me
                     .inputStream.use { PDType0Font.load(document, it) }
                 val templatePage = source.getPage(0)
                 document.documentInformation.title = nb("backendPdfTitle", "competition" to competition)
-                groups.forEach { (entryId, style, reviews) ->
+                groups.forEach { (entryId, style, reviews, showJudgeNames) ->
                     val code = entryId.toString().replace("-", "").take(12).uppercase()
                     reviews.forEachIndexed { index, review ->
                         // Import a fresh copy of the original page for each published assessment.
                         val page = document.importPage(templatePage)
                         page.resources = templatePage.resources
                         val overflow = PDPageContentStream(document, page, AppendMode.APPEND, true, true).use { stream ->
-                            fill(SheetPage(stream, font, ::nb), competition, style, code, review)
+                            val judgeLabel = review.judgeLabel(showJudgeNames, index + 1) { nb("backendPdfAnonymous", "number" to it) }
+                            fill(SheetPage(stream, font, ::nb), competition, style, code, review, judgeLabel)
                         }
                         if (overflow.isNotEmpty()) {
                             addContinuation(document, font, code, review.roundName ?: nb("backendPdfReviewNumber", "number" to "${index + 1}"), overflow)
@@ -67,12 +69,13 @@ class JudgeSheetPdf(private val englishPdf: EnglishJudgeSheetPdf, private val me
         style: RegisteredBeerStyle,
         code: String,
         review: PublishedReview,
+        judgeLabel: String,
     ): List<Pair<String, List<String>>> = with(page) {
         val sheet = checkNotNull(review.sheet)
         val a = sheet.assessment
         field(nb("backendPdfCompetition"), competition, 237f, 772f, 134f, 1)
         field(nb("backendPdfCategory"), style.categoryName, 265f, 750f, 106f, 1)
-        text(nb("backendPdfAnonymous"), 243f, 728f)
+        field(nb("judge"), judgeLabel, 243f, 728f, 151f, 1)
         text(code, 448f, 772f)
         val styleCode = if (style.code.matches(Regex("[MC]\\d+[A-Z]"))) style.code else "${style.categoryNumber}${style.code}"
         field(nb("backendPdfStyle"), "$styleCode · ${style.name}", 417f, 750f, 135f, 1)
@@ -83,11 +86,11 @@ class JudgeSheetPdf(private val englishPdf: EnglishJudgeSheetPdf, private val me
         mark(listOf(233f, 284f, 334f)[a.container.ordinal], 656f)
         mark(listOf(233f, 261f, 301f, 331f)[a.fill.ordinal], 645f)
         field(nb("backendPdfContainerComment"), a.containerComment, 385f, 644f, 166f, 2)
-        text(checkNotNull(a.aroma.score).toPlainString(), 517f, 620f)
+        text(checkNotNull(a.aroma.score).toInt().toString(), 517f, 620f)
         field(nb("backendPdfAroma"), a.aroma.description, 179f, 592f, 373f, 3, 15f)
         field(nb("backendPdfAromaDeduction"), a.aroma.deduction, 179f, 531f, 373f, 2, 15f)
 
-        text(checkNotNull(a.appearance.score).toPlainString(), 517f, 498f)
+        text(checkNotNull(a.appearance.score).toInt().toString(), 517f, 498f)
         mark(
             listOf(214f, 268f, 311f, 360f, 408f, 466f, 214f, 276f, 376f, 448f, 481f, 514f)[a.color.ordinal],
             if (a.color.ordinal < 6) 484f else 473f,
@@ -96,11 +99,11 @@ class JudgeSheetPdf(private val englishPdf: EnglishJudgeSheetPdf, private val me
         if (a.particles) mark(456f, 462f)
         field(nb("backendPdfFoam"), a.appearance.description, 211f, 451f, 341f, 1)
 
-        text(checkNotNull(a.flavor.score).toPlainString(), 517f, 426f)
+        text(checkNotNull(a.flavor.score).toInt().toString(), 517f, 426f)
         field(nb("backendPdfFlavor"), a.flavor.description, 179f, 398f, 373f, 5, 15f)
         field(nb("backendPdfFlavorDeduction"), a.flavor.deduction, 179f, 307f, 373f, 2, 15f)
 
-        text(checkNotNull(a.mouthfeel.score).toPlainString(), 517f, 274f)
+        text(checkNotNull(a.mouthfeel.score).toInt().toString(), 517f, 274f)
         mark(listOf(233f, 262f, 306f)[a.body.ordinal], 260f)
         mark(listOf(233f, 262f, 290f, 332f, 233f)[a.carbonation.ordinal], if (a.carbonation.ordinal == 4) 238f else 249f)
         field(nb("backendPdfMouthfeel"), a.mouthfeel.description, 385f, 248f, 166f, 2)

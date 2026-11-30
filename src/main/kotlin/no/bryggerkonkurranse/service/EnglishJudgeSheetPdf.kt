@@ -21,9 +21,9 @@ class EnglishJudgeSheetPdf(private val messages: Messages) {
                 .inputStream.use { PDType0Font.load(document, it) }
             fun label(key: String) = messages.text(locale, key)
             document.documentInformation.title = "${label("judgingSheet")} – $competition"
-            groups.forEach { (entryId, style, reviews) ->
+            groups.forEach { (entryId, style, reviews, showJudgeNames) ->
                 val code = entryId.toString().replace("-", "").take(12).uppercase()
-                reviews.forEach { review ->
+                reviews.forEachIndexed { index, review ->
                     val sheet = checkNotNull(review.sheet)
                     val a = sheet.assessment
                     val sections = mutableListOf<Pair<String, String>>()
@@ -32,7 +32,7 @@ class EnglishJudgeSheetPdf(private val messages: Messages) {
                     }
                     fun option(value: Enum<*>, vararg keys: String) = label(keys[value.ordinal])
                     fun criterion(key: String, item: JudgeCriterion, maximum: Int) {
-                        add(key, "${checkNotNull(item.score).toPlainString()} / $maximum")
+                        add(key, "${checkNotNull(item.score).toInt().toString()} / $maximum")
                         add("feedback", item.description)
                         add("reasonForDeduction", item.deduction)
                     }
@@ -44,7 +44,9 @@ class EnglishJudgeSheetPdf(private val messages: Messages) {
                     add("roundName", review.roundName)
                     add("date", sheet.date.format(DateTimeFormatter.ofPattern("dd/MM/uuuu")))
                     add("judgeQualification", option(a.qualification, "norbrygg", "bjcp", "shbf", "other", "notCertified"))
-                    add("judge", label("backendPdfAnonymous"))
+                    add("judge", review.judgeLabel(showJudgeNames, index + 1) {
+                        messages.text(locale, "backendPdfAnonymous", mapOf("number" to it))
+                    })
                     add("container", option(a.container, "glassBottle", "petBottle", "can"))
                     add("fillLevel", option(a.fill, "lowLevel", "normal", "high", "filledToTheTop"))
                     add("feedback", a.containerComment)

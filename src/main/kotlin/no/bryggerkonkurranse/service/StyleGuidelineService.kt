@@ -11,6 +11,7 @@ import no.bryggerkonkurranse.model.StyleGuidelineWrite
 import no.bryggerkonkurranse.model.StyleVersionDetails
 import no.bryggerkonkurranse.model.StyleVersionWrite
 import no.bryggerkonkurranse.model.StyleVitalsData
+import no.bryggerkonkurranse.repository.BeerEntryRepository
 import no.bryggerkonkurranse.repository.StyleGuidelineRepository
 import no.bryggerkonkurranse.repository.StyleGuidelineSettingsRepository
 import no.bryggerkonkurranse.repository.StyleGuidelineVersionRepository
@@ -27,6 +28,7 @@ import java.util.UUID
 @Service
 @Transactional(readOnly = true)
 class StyleGuidelineService(
+    private val entries: BeerEntryRepository,
     private val guidelines: StyleGuidelineRepository,
     private val versions: StyleGuidelineVersionRepository,
     private val settings: StyleGuidelineSettingsRepository,
@@ -61,8 +63,13 @@ class StyleGuidelineService(
     @Transactional
     fun updateGuideline(id: UUID, body: StyleGuidelineWrite): StyleGuidelineSummary {
         val guideline = lockGuideline(id)
-        guideline.name = body.name.trim()
-        body.beverageType?.let { guideline.beverageType = it }
+        val name = body.name.trim()
+        val beverageType = body.beverageType ?: guideline.beverageType
+        if ((name != guideline.name || beverageType != guideline.beverageType) && entries.existsByStyleVersionGuidelineId(id)) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendVersionUsedByCompetition"))
+        }
+        guideline.name = name
+        guideline.beverageType = beverageType
         return saveGuideline(guideline)
     }
 
@@ -121,11 +128,23 @@ class StyleGuidelineService(
         val label = body.label.trim()
         if (versions.existsByGuidelineIdAndLabelAndIdNot(guidelineId, label, versionId)) throw duplicateVersion()
 
-        // Flush orphan removal before reusing category numbers in the same version.
-        version.categories.clear()
-        versions.flush()
+        val existingCategories = version.categories.associateBy { it.number }
+        val requestedNumbers = categories.map { it.number }.toSet()
+        version.categories.removeIf { it.number !in requestedNumbers }
+        version.categories.forEach { it.styles.clear() }
+        // Keep category references and delete old styles before reusing their codes.
+        deleteUnused { versions.flush() }
+
         version.label = label
-        version.categories.addAll(categories.map { it.toEntity(version) })
+        categories.forEach { data ->
+            val category = existingCategories[data.number]
+            if (category == null) {
+                version.categories.add(data.toEntity(version))
+            } else {
+                category.name = data.name.trim()
+                category.styles.addAll(data.styles.filterNotNull().map { it.toEntity(category) })
+            }
+        }
         versions.flush()
         return version.toDetails()
     }

@@ -1,12 +1,10 @@
 package no.bryggerkonkurranse
 
 import jakarta.servlet.Filter
-import java.util.UUID
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import org.springframework.boot.SpringApplication
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.mock.web.MockHttpSession
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
@@ -17,21 +15,12 @@ import org.springframework.test.web.servlet.setup.DefaultMockMvcBuilder
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import org.springframework.web.context.WebApplicationContext
 import tools.jackson.databind.ObjectMapper
+import java.util.UUID
 
 class AdminUsersAccessTest {
     @Test
     fun `user management requires a current admin account`() {
-        SpringApplication.run(
-            BryggerkonkurranseApplication::class.java,
-            "--spring.config.location=classpath:/application.yaml",
-            "--spring.datasource.url=jdbc:h2:mem:admin-users;MODE=MariaDB",
-            "--spring.datasource.driver-class-name=org.h2.Driver",
-            "--spring.datasource.username=sa",
-            "--spring.datasource.password=",
-            "--spring.jpa.hibernate.ddl-auto=create-drop",
-            "--spring.liquibase.enabled=false",
-            "--server.port=-1",
-        ).use { context ->
+        startTestApplication("admin-users").use { context ->
             val mvc = MockMvcBuilders.webAppContextSetup(context as WebApplicationContext)
                 .addFilter<DefaultMockMvcBuilder>(
                     context.getBean("springSecurityFilterChain", Filter::class.java), "/*",
@@ -39,6 +28,7 @@ class AdminUsersAccessTest {
                 .build()
             val jdbc = context.getBean(JdbcTemplate::class.java)
             jdbc.execute("CREATE TABLE registration_state (id CHAR(36) PRIMARY KEY, first_user_created BOOLEAN NOT NULL)")
+            jdbc.execute("CREATE TABLE profile_pictures (user_id CHAR(36) PRIMARY KEY, revision CHAR(36), content BLOB)")
             jdbc.update("INSERT INTO registration_state VALUES ('00000000-0000-0000-0000-000000000001', FALSE)")
             val mapper = context.getBean(ObjectMapper::class.java)
             for ((language, expected) in listOf(
@@ -141,6 +131,19 @@ class AdminUsersAccessTest {
             assertEquals(listOf("BREWER"), second.required("roles").toList().map { it.asString() })
             val id = UUID.fromString(second.required("id").asString())
             assertEquals(403, mvc.perform(get(users).session(brewer)).andReturn().response.status)
+            fun setQualifications(session: MockHttpSession, qualifications: String) = mvc.perform(
+                put("$users/$id").session(session).header("X-CSRF-TOKEN", csrf(session))
+                    .contentType("application/json")
+                    .content("""{"profile":${profile("brewer-test@example.test")},"roles":["BREWER","JUDGE"],"judgeQualifications":$qualifications}"""),
+            ).andReturn().response.status
+            assertEquals(403, setQualifications(brewer, """["NORBRYGG"]"""))
+            assertEquals(400, setQualifications(admin, """["NORBRYGG","NOT_CERTIFIED"]"""))
+            assertEquals(204, setQualifications(admin, """["NORBRYGG","BJCP"]"""))
+            val judge = mapper.readTree(mvc.perform(get(users).session(admin)).andReturn().response.contentAsByteArray)
+                .single { it.required("id").asString() == id.toString() }
+            assertEquals(setOf("NORBRYGG", "BJCP"), judge.required("judgeQualifications").toList().map { it.asString() }.toSet())
+            val judgeProfile = mapper.readTree(mvc.perform(get("/api/v1/auth/me").session(brewer)).andReturn().response.contentAsByteArray)
+            assertEquals(setOf("NORBRYGG", "BJCP"), judgeProfile.required("judgeQualifications").toList().map { it.asString() }.toSet())
             assertEquals(
                 400, mvc.perform(
                     put("$users/$id").session(admin).header("X-CSRF-TOKEN", csrf(admin))

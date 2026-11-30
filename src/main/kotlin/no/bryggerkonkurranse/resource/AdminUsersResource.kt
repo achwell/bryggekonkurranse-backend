@@ -1,9 +1,9 @@
 package no.bryggerkonkurranse.resource
 
-import no.bryggerkonkurranse.configuration.backendText
 import no.bryggerkonkurranse.configuration.ADMIN_USERS_API_PATH
 import no.bryggerkonkurranse.configuration.AUTH_VERSION
 import no.bryggerkonkurranse.configuration.SessionUser
+import no.bryggerkonkurranse.configuration.backendText
 import no.bryggerkonkurranse.model.AdminUser
 import no.bryggerkonkurranse.model.AdminUserUpdate
 import no.bryggerkonkurranse.model.CompleteProfile
@@ -47,6 +47,7 @@ class AdminUsersResource(
             AdminUser(
                 checkNotNull(user.id), profile.fullName().ifBlank { user.displayName },
                 profile, user.roles.sorted(),
+                if (Role.JUDGE in user.roles) user.effectiveJudgeQualifications() else emptyList(),
             )
         }
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(entries)
@@ -73,6 +74,9 @@ class AdminUsersResource(
         val user = users.lockById(id) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
         user.roles.retainAll(roles)
         user.roles.addAll(roles)
+        if (Role.JUDGE in roles) {
+            body.judgeQualifications?.let { registrations.updateJudgeQualifications(user, it) }
+        }
         registrations.updateProfile(user, body.profile)
     }
 

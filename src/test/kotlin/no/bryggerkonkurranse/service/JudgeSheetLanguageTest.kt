@@ -3,13 +3,21 @@ package no.bryggerkonkurranse.service
 import no.bryggerkonkurranse.configuration.Messages
 import no.bryggerkonkurranse.entity.PublishedReview
 import no.bryggerkonkurranse.entity.RegisteredBeerStyle
-import no.bryggerkonkurranse.model.*
+import no.bryggerkonkurranse.model.CompletedJudgeSheet
+import no.bryggerkonkurranse.model.JudgeCriterion
+import no.bryggerkonkurranse.model.JudgeQualification
+import no.bryggerkonkurranse.model.JudgeSheet
+import no.bryggerkonkurranse.model.SampleBody
+import no.bryggerkonkurranse.model.SampleCarbonation
+import no.bryggerkonkurranse.model.SampleClarity
+import no.bryggerkonkurranse.model.SampleColor
+import no.bryggerkonkurranse.model.SampleContainer
+import no.bryggerkonkurranse.model.SampleFill
 import org.apache.pdfbox.Loader
 import org.apache.pdfbox.text.PDFTextStripper
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import java.math.BigDecimal
 import java.time.LocalDate
 import java.util.Locale
 import java.util.UUID
@@ -17,7 +25,7 @@ import java.util.UUID
 class JudgeSheetLanguageTest {
     private val messages = Messages()
     private val renderer = JudgeSheetPdf(EnglishJudgeSheetPdf(messages), messages)
-    private val criterion = JudgeCriterion(BigDecimal("4"), "Detailed description", "Deduction reason")
+    private val criterion = JudgeCriterion(4.0, "Detailed description", "Deduction reason")
     private val assessment = JudgeSheet(
         JudgeQualification.BJCP, SampleContainer.CAN, SampleFill.NORMAL, "Container note",
         criterion, criterion, SampleColor.AMBER, SampleClarity.CLEAR, true,

@@ -3,6 +3,7 @@ package no.bryggerkonkurranse.service
 import no.bryggerkonkurranse.configuration.backendText
 import no.bryggerkonkurranse.entity.LocalAccount
 import no.bryggerkonkurranse.entity.User
+import no.bryggerkonkurranse.model.JudgeQualification
 import no.bryggerkonkurranse.model.ProfileFields
 import no.bryggerkonkurranse.model.Registration
 import no.bryggerkonkurranse.model.Role
@@ -44,6 +45,18 @@ class AccountRegistrationService(
         user.profile = profile.toEntity()
         user.displayName = profile.fullName().take(255)
         saveWithUniqueEmail { users.flush() }
+    }
+
+    fun updateJudgeQualifications(user: User, qualifications: List<JudgeQualification?>) {
+        val selected = qualifications.filterNotNull().toSet()
+        if (selected.isEmpty() || selected.size != qualifications.size) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, backendText("backendQualificationRequired"))
+        }
+        if (JudgeQualification.NOT_CERTIFIED in selected && selected.size > 1) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, backendText("backendQualificationExclusive"))
+        }
+        user.judgeQualifications.retainAll(selected)
+        user.judgeQualifications.addAll(selected)
     }
 
     private fun saveWithUniqueEmail(save: () -> Unit) {

@@ -1,8 +1,8 @@
 package no.bryggerkonkurranse.model
 
+import jakarta.validation.constraints.Min
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Size
-import jakarta.validation.constraints.Min
 import java.time.LocalDate
 import java.util.UUID
 
@@ -14,7 +14,13 @@ data class CompetitionWrite(
     val judgingStages: List<JudgingStage?>? = null,
     @field:Min(1) val preliminaryAdvances: Int? = null,
     @field:Min(1) val categoryFinalAdvances: Int? = null,
+    val registrationDeadline: LocalDate? = null,
+    val shareCategoryReviews: Boolean? = null,
+    val styleCategorySelections: List<CompetitionCategorySelection?>? = null,
+    val showJudgeNames: Boolean? = null,
 )
+
+data class CompetitionCategorySelection(val versionId: UUID, val categoryNumbers: List<Int?>)
 
 data class CompetitionDetails(
     val id: UUID,
@@ -27,6 +33,9 @@ data class CompetitionDetails(
     val judgingStages: List<JudgingStage>,
     val preliminaryAdvances: Int,
     val categoryFinalAdvances: Int,
+    val registrationDeadline: LocalDate?,
+    val shareCategoryReviews: Boolean,
+    val showJudgeNames: Boolean,
 )
 
 data class CompetitionOrganizer(val id: UUID, val name: String, val active: Boolean)
@@ -43,4 +52,5 @@ data class CompetitionStyleVersion(
     val guidelineName: String,
     val versionId: UUID,
     val versionLabel: String,
+    val categoryNumbers: List<Int>? = null,
 )

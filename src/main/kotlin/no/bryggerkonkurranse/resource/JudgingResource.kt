@@ -8,6 +8,9 @@ import no.bryggerkonkurranse.model.AssignJudge
 import no.bryggerkonkurranse.model.DisqualificationWrite
 import no.bryggerkonkurranse.model.JudgeAssignment
 import no.bryggerkonkurranse.model.JudgeReviewWrite
+import no.bryggerkonkurranse.model.JudgingPanel
+import no.bryggerkonkurranse.model.JudgingPanelAssignment
+import no.bryggerkonkurranse.model.JudgingPanelWrite
 import no.bryggerkonkurranse.model.JudgingRound
 import no.bryggerkonkurranse.model.JudgingRoundWrite
 import no.bryggerkonkurranse.model.JudgingSite
@@ -89,6 +92,23 @@ class JudgingResource(private val judging: JudgingService, private val plan: Jud
         authentication: Authentication,
         @Valid @RequestBody body: JudgingRoundWrite,
     ): JudgingRound = plan.createRound(competitionId, authentication.userId, body)
+
+    @PostMapping("/judging/panels")
+    @ResponseStatus(HttpStatus.CREATED)
+    fun createJudgingPanel(
+        @PathVariable competitionId: UUID,
+        authentication: Authentication,
+        @Valid @RequestBody body: JudgingPanelWrite,
+    ): JudgingPanel = plan.createPanel(competitionId, authentication.userId, body)
+
+    @PutMapping("/judging/rounds/{roundId}/panel")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun updateJudgingPanel(
+        @PathVariable competitionId: UUID,
+        @PathVariable roundId: UUID,
+        authentication: Authentication,
+        @Valid @RequestBody body: JudgingPanelAssignment,
+    ) = plan.assignPanel(competitionId, authentication.userId, roundId, body.panelId)
 
     @DeleteMapping("/judging/rounds/{roundId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)

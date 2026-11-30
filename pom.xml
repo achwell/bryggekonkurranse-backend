@@ -14,7 +14,7 @@
     <properties>
         <java.version>25</java.version>
         <springdoc-openapi-starter-webmvc-ui.version>3.2.1</springdoc-openapi-starter-webmvc-ui.version>
-        <exec-maven-plugin.version>3.7.0</exec-maven-plugin.version>
+        <exec-maven-plugin.version>3.8.0</exec-maven-plugin.version>
 
         <jackson-bom.version>3.3.0</jackson-bom.version>
         <!-- Jackson 3.3 requires annotations 2.23; Spring Boot manages an older version. -->
@@ -134,6 +134,8 @@
                 <groupId>org.jetbrains.kotlin</groupId>
                 <artifactId>kotlin-maven-plugin</artifactId>
                 <configuration>
+                    <!-- IntelliJ and Maven both compile into target/classes. Keep internal JVM names consistent. -->
+                    <moduleName>bryggekonkurranse</moduleName>
                     <compilerPlugins>
                         <plugin>spring</plugin>
                         <plugin>jpa</plugin>

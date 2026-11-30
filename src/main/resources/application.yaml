@@ -33,6 +33,6 @@ server:
         same-site: lax
         secure: ${SESSION_COOKIE_SECURE:false}
 app:
-  public-url: ${PUBLIC_APP_URL:}
+  public-url: ${PUBLIC_APP_URL}
   password-reset:
-    from: ${PASSWORD_RESET_FROM:}
+    from: ${PASSWORD_RESET_FROM}

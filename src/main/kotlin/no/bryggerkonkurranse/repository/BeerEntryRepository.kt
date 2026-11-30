@@ -1,6 +1,7 @@
 package no.bryggerkonkurranse.repository
 
 import no.bryggerkonkurranse.entity.BeerEntry
+import no.bryggerkonkurranse.entity.CompetitionStyleCategory
 import org.springframework.data.jpa.repository.EntityGraph
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
@@ -20,7 +21,17 @@ interface BeerEntryRepository : JpaRepository<BeerEntry, UUID> {
 
     fun existsByCompetitionId(competitionId: UUID): Boolean
 
-    @Query("select distinct e.style.versionId from BeerEntry e where e.competition.id = :competitionId")
+    @Query("select distinct e.styleVersion.id from BeerEntry e where e.competition.id = :competitionId")
     fun findUsedVersionIds(competitionId: UUID): Set<UUID>
+
+    @Query(
+        """
+        select distinct new no.bryggerkonkurranse.entity.CompetitionStyleCategory(e.styleVersion.id, c.number)
+        from BeerEntry e join e.catalogStyle s join s.category c where e.competition.id = :competitionId
+    """
+    )
+    fun findUsedCategories(competitionId: UUID): List<CompetitionStyleCategory>
+
+    fun existsByStyleVersionGuidelineId(guidelineId: UUID): Boolean
 }
 

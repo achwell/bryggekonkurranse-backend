@@ -1,0 +1,47 @@
+name: Run Bryggetest end-to-end
+description: Run the published-results regression test against a fresh MariaDB and headless Chromium
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: '25'
+        cache: maven
+        cache-dependency-path: backend/pom.xml
+
+    - uses: actions/setup-node@v7
+      with:
+        node-version: '24'
+        cache: npm
+        cache-dependency-path: frontend/package-lock.json
+
+    - name: Install MariaDB and Chromium
+      shell: bash
+      env:
+        PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/bryggetest-browsers
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y apparmor mariadb-server
+        npx --yes playwright@1.61.1 install --with-deps --no-shell chromium
+        browser=$(find "$PLAYWRIGHT_BROWSERS_PATH" -type f -name chrome -print -quit)
+        test -x "$browser"
+        # Allow Chromium's sandbox to create user namespaces on Ubuntu.
+        if [[ $(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null || true) == 1 ]]; then
+          sudo apparmor_parser -r <<PROFILE
+        abi <abi/4.0>,
+        include <tunables/global>
+        profile bryggetest-chromium "$browser" flags=(unconfined) {
+          userns,
+        }
+        PROFILE
+        fi
+        printf 'CHROME_BIN=%s\n' "$browser" >> "$GITHUB_ENV"
+
+    - name: Install frontend dependencies
+      shell: bash
+      run: npm ci --prefix frontend
+
+    - name: Run Bryggetest
+      shell: bash
+      run: mvn --batch-mode --no-transfer-progress -f backend/pom.xml -Dtest=BryggetestEndToEndIT test

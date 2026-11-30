@@ -10,7 +10,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
-import org.springframework.boot.SpringApplication
 import org.springframework.context.ConfigurableApplicationContext
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
@@ -37,20 +36,7 @@ class EnumCodeContractTest {
 
     @BeforeAll
     fun startApplication() {
-        context = SpringApplication.run(
-            BryggerkonkurranseApplication::class.java,
-            "--spring.config.location=classpath:/application.yaml",
-            "--spring.profiles.active=enum-contract-test",
-            "--spring.datasource.url=jdbc:h2:mem:enum-contract;MODE=MariaDB",
-            "--spring.datasource.driver-class-name=org.h2.Driver",
-            "--spring.datasource.username=sa",
-            "--spring.datasource.password=",
-            "--spring.jpa.hibernate.ddl-auto=create-drop",
-            "--spring.liquibase.enabled=false",
-            "--springdoc.api-docs.enabled=true",
-            "--springdoc.api-docs.path=/v3/api-docs",
-            "--server.port=-1",
-        )
+        context = startTestApplication("enum-contract", "create-drop", "--springdoc.api-docs.enabled=true", "--springdoc.api-docs.path=/v3/api-docs")
     }
 
     @AfterAll

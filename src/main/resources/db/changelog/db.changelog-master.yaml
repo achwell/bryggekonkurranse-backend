@@ -20,6 +20,3 @@ databaseChangeLog:
   - include:
       file: 007-default-style-guideline.sql
       relativeToChangelogFile: true
-  - include:
-      file: 009-norbrygg-specialty-entry-fields.sql
-      relativeToChangelogFile: true

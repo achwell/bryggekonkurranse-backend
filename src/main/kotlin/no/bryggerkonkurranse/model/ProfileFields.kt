@@ -38,8 +38,8 @@ data class ProfileFields(
     val address: String? = null,
 
     @field:NotBlank(groups = [CompleteProfile::class])
-    @field:Size(max = 20, groups = [CompleteProfile::class])
-    @field:Schema(description = "Postnummer, inkludert eventuelle innledende nuller", requiredMode = RequiredMode.REQUIRED)
+    @field:Pattern(regexp = "^[0-9]{4}$", groups = [CompleteProfile::class])
+    @field:Schema(description = "Postnummer med nøyaktig fire siffer, inkludert eventuelle innledende nuller", requiredMode = RequiredMode.REQUIRED)
     val zip: String? = null,
 
     @field:NotBlank(groups = [CompleteProfile::class])

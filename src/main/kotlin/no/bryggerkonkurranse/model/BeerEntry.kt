@@ -5,7 +5,6 @@ import jakarta.validation.constraints.DecimalMin
 import jakarta.validation.constraints.Digits
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Size
-import java.math.BigDecimal
 import java.time.LocalDate
 import java.util.UUID
 
@@ -14,11 +13,11 @@ data class BeerEntryWrite(
     @field:Size(max = 8000) val description: String? = null,
     val styleId: UUID,
     @field:DecimalMin("0") @field:DecimalMax("100") @field:Digits(integer = 3, fraction = 3)
-    val abv: BigDecimal? = null,
+    val abv: Double? = null,
     @field:DecimalMin("0") @field:Digits(integer = 5, fraction = 3)
-    val ibu: BigDecimal? = null,
+    val ibu: Double? = null,
     @field:DecimalMin("0") @field:Digits(integer = 5, fraction = 3)
-    val ebc: BigDecimal? = null,
+    val ebc: Double? = null,
     val brewDate: LocalDate? = null,
     val productionDate: LocalDate? = null,
     val sweetness: Sweetness? = null,
@@ -32,9 +31,9 @@ data class BeerEntryDetails(
     val description: String?,
     val style: BeerEntryStyle,
     val beverageType: BeverageType,
-    val abv: BigDecimal?,
-    val ibu: BigDecimal?,
-    val ebc: BigDecimal?,
+    val abv: Double?,
+    val ibu: Double?,
+    val ebc: Double?,
     val brewDate: LocalDate?,
     val productionDate: LocalDate?,
     val sweetness: Sweetness?,
@@ -69,10 +68,10 @@ data class EntryStyleOption(
     val code: String,
     val name: String,
     val beverageType: BeverageType,
-    val abvMin: BigDecimal?,
-    val abvMax: BigDecimal?,
-    val ibuMin: BigDecimal?,
-    val ibuMax: BigDecimal?,
-    val ebcMin: BigDecimal?,
-    val ebcMax: BigDecimal?,
+    val abvMin: Double?,
+    val abvMax: Double?,
+    val ibuMin: Double?,
+    val ibuMax: Double?,
+    val ebcMin: Double?,
+    val ebcMax: Double?,
 )

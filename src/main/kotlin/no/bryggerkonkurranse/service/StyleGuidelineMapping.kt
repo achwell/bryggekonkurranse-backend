@@ -36,7 +36,7 @@ internal fun StyleCategoryData.toEntity(version: StyleGuidelineVersion): StyleCa
     return category
 }
 
-private fun BeerStyleData.toEntity(category: StyleCategory) =
+internal fun BeerStyleData.toEntity(category: StyleCategory) =
     BeerStyle(category, code, name.trim(), updated, updatedNotes, notes, vitals?.toEntity(), profile?.toEntity()).apply {
         entryFields.addAll(this@toEntity.entryFields.filterNotNull().map { it.toEntity() })
     }

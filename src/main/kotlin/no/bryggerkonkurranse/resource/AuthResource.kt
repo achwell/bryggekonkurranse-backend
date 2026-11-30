@@ -1,6 +1,5 @@
 package no.bryggerkonkurranse.resource
 
-import no.bryggerkonkurranse.configuration.backendText
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import jakarta.validation.Valid
@@ -11,7 +10,6 @@ import no.bryggerkonkurranse.configuration.SessionUser
 import no.bryggerkonkurranse.entity.User
 import no.bryggerkonkurranse.model.CompleteProfile
 import no.bryggerkonkurranse.model.CsrfResponse
-import no.bryggerkonkurranse.model.JudgeQualification
 import no.bryggerkonkurranse.model.Profile
 import no.bryggerkonkurranse.model.ProfileFields
 import no.bryggerkonkurranse.model.ProfilePicturePreference
@@ -95,17 +93,7 @@ class AuthResource(
         val user = users.lockById(checkNotNull(currentUser(authentication).id))
             ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
         if (Role.JUDGE in user.roles) {
-            fields.judgeQualifications?.let { qualifications ->
-                if (qualifications.isEmpty() || qualifications.any { it == null } || qualifications.distinct().size != qualifications.size) {
-                    throw ResponseStatusException(HttpStatus.BAD_REQUEST, backendText("backendQualificationRequired"))
-                }
-                if (JudgeQualification.NOT_CERTIFIED in qualifications && qualifications.size > 1) {
-                    throw ResponseStatusException(HttpStatus.BAD_REQUEST, backendText("backendQualificationExclusive"))
-                }
-                val selected = qualifications.filterNotNull().toSet()
-                user.judgeQualifications.retainAll(selected)
-                user.judgeQualifications.addAll(selected)
-            }
+            fields.judgeQualifications?.let { registrations.updateJudgeQualifications(user, it) }
         }
         registrations.updateProfile(user, fields)
     }
