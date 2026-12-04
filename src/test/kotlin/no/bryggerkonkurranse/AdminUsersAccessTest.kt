@@ -48,7 +48,7 @@ class AdminUsersAccessTest {
             val users = "/api/v1/admin/users"
             fun profile(email: String) = """
                 {"first_name":"Ola","last_name":"Nordmann","address":"Gate 1","zip":"0001",
-                 "city":"Oslo","phone":"12345678","email":"$email"}
+                 "city":"Oslo","phone":"+47 12345678","email":"$email"}
             """.trimIndent()
 
             fun csrf(session: MockHttpSession): String {
@@ -72,8 +72,8 @@ class AdminUsersAccessTest {
 
             assertEquals(401, mvc.perform(get(users)).andReturn().response.status)
             val guest = MockHttpSession()
-            for (phone in listOf("1234567", "123456789", "1234abcd", "+4712345678")) {
-                val invalid = registration("invalid@example.test").replace("12345678", phone)
+            for (phone in listOf("1234567", "1234567890", "1234abcd", "+1234567")) {
+                val invalid = registration("invalid@example.test").replace("+47 12345678", phone)
                 assertEquals(
                     400, mvc.perform(
                         post("$auth/register").session(guest).header("X-CSRF-TOKEN", csrf(guest))
@@ -84,11 +84,21 @@ class AdminUsersAccessTest {
             assertEquals(
                 201, mvc.perform(
                     post("$auth/register").session(guest).header("X-CSRF-TOKEN", csrf(guest))
-                        .contentType("application/json").content(registration("Admin-Test@example.test")),
+                        .contentType("application/json").content(
+                            registration("Admin-Test@example.test").replace("+47 12345678", "+47 999 99 999"),
+                        ),
                 ).andReturn().response.status,
             )
             val admin = login("admin-test@example.test")
-            val invalidProfile = profile("admin-test@example.test").replace("12345678", "1234567")
+            val internationalProfile = profile("admin-test@example.test").replace("+47 12345678", "+1 2125551234")
+            assertEquals(
+                204,
+                mvc.perform(
+                    put("$auth/me").session(admin).header("X-CSRF-TOKEN", csrf(admin))
+                        .contentType("application/json").content(internationalProfile),
+                ).andReturn().response.status,
+            )
+            val invalidProfile = profile("admin-test@example.test").replace("+47 12345678", "1234567")
             assertEquals(
                 400, mvc.perform(
                     put("$auth/me").session(admin).header("X-CSRF-TOKEN", csrf(admin))
@@ -99,7 +109,7 @@ class AdminUsersAccessTest {
                 400, mvc.perform(
                     post(users).session(admin).header("X-CSRF-TOKEN", csrf(admin))
                         .contentType("application/json")
-                        .content(registration("invalid-admin@example.test").replace("12345678", "1234567")),
+                        .content(registration("invalid-admin@example.test").replace("+47 12345678", "1234567")),
                 ).andReturn().response.status,
             )
             val creation = registration("brewer-test@example.test")
@@ -116,7 +126,9 @@ class AdminUsersAccessTest {
             assertEquals(
                 409, mvc.perform(
                     post("$auth/register").session(guest).header("X-CSRF-TOKEN", csrf(guest))
-                        .contentType("application/json").content(registration("BREWER-TEST@example.test")),
+                        .contentType("application/json").content(
+                            registration("BREWER-TEST@example.test"),
+                        ),
                 ).andReturn().response.status,
             )
             val brewer = login("Brewer-Test@Example.test")
@@ -148,7 +160,7 @@ class AdminUsersAccessTest {
                 400, mvc.perform(
                     put("$users/$id").session(admin).header("X-CSRF-TOKEN", csrf(admin))
                         .contentType("application/json")
-                        .content("""{"profile":${profile("brewer-test@example.test").replace("12345678", "1234567")},"roles":["BREWER"]}"""),
+                        .content("""{"profile":${profile("brewer-test@example.test").replace("+47 12345678", "1234567")},"roles":["BREWER"]}"""),
                 ).andReturn().response.status,
             )
 

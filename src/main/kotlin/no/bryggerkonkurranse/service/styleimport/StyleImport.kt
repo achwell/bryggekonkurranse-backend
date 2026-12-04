@@ -1,0 +1,110 @@
+package no.bryggerkonkurranse.service.styleimport
+
+import no.bryggerkonkurranse.model.BeerStyleData
+import no.bryggerkonkurranse.model.BeverageType
+import no.bryggerkonkurranse.model.StyleCategoryData
+import no.bryggerkonkurranse.model.StyleProfileData
+import no.bryggerkonkurranse.model.StyleVersionWrite
+import no.bryggerkonkurranse.model.StyleVitalsData
+import org.apache.pdfbox.Loader
+import org.apache.pdfbox.text.PDFTextStripper
+import org.w3c.dom.Element
+import org.xml.sax.SAXParseException
+import org.xml.sax.helpers.DefaultHandler
+import java.io.StringWriter
+import java.time.LocalDate
+import javax.xml.XMLConstants
+import javax.xml.parsers.DocumentBuilderFactory
+
+internal data class ParsedStyleImport(val format: String, val version: StyleVersionWrite)
+
+internal object StyleImport {
+    fun read(file: ByteArray, beverage: BeverageType, edition: String?, defaultBjcpEdition: String? = null): ParsedStyleImport {
+        if (!file.startsWithPdf()) {
+            require(beverage == BeverageType.BEER && edition == null)
+            return ParsedStyleImport("Norbrygg XML", norbrygg(file))
+        }
+        return Loader.loadPDF(file).use { pdf ->
+            require(!pdf.isEncrypted && pdf.numberOfPages in 1..1500)
+            val stripper = PDFTextStripper().apply { endPage = 2 }
+            val cover = stripper.getText(pdf)
+            val isBa = "Brewers Association" in cover && Regex("""\d{4} Beer Style Guidelines""").containsMatchIn(cover)
+            val isBjcp = "styles.bjcp.org/" in cover && "Beer Judge Certification Program" in cover
+            require(isBa || isBjcp)
+            stripper.endPage = pdf.numberOfPages
+            stripper.sortByPosition = isBjcp
+            val output = object : StringWriter() {
+                override fun write(str: String, off: Int, len: Int) {
+                    require(buffer.length + len <= 5_000_000)
+                    super.write(str, off, len)
+                }
+
+                override fun write(str: String) = write(str, 0, str.length)
+            }
+            stripper.writeText(pdf, output)
+            if (isBjcp) ParsedStyleImport("BJCP PDF", bjcp(output.toString(), beverage, edition ?: defaultBjcpEdition))
+            else {
+                require(beverage == BeverageType.BEER && edition == null)
+                ParsedStyleImport("Brewers Association PDF", brewersAssociation(output.toString()))
+            }
+        }
+    }
+
+    private fun ByteArray.startsWithPdf() = size >= 5 && decodeToString(0, 5) == "%PDF-"
+
+    private fun norbrygg(file: ByteArray): StyleVersionWrite {
+        val factory = DocumentBuilderFactory.newInstance().apply {
+            isNamespaceAware = true
+            setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true)
+            setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+            setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "")
+            setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "")
+            isXIncludeAware = false
+        }
+        val parser = factory.newDocumentBuilder().apply {
+            setErrorHandler(object : DefaultHandler() {
+                override fun error(e: SAXParseException) = throw e
+                override fun fatalError(e: SAXParseException) = throw e
+            })
+        }
+        val root = file.inputStream().use { parser.parse(it).documentElement }
+        require(root.localName == "styles" && root.namespaceURI == NORBRYGG_NAMESPACE)
+        val label = LocalDate.parse(root.requiredText("version")).toString()
+        val categories = root.children("type").map { category ->
+            val styles = category.children("style").map { style ->
+                BeerStyleData(
+                    code = style.requiredText("style_letter"),
+                    name = style.requiredText("name"),
+                    updated = style.text("updated")?.let(LocalDate::parse),
+                    updatedNotes = style.text("updated_notes"),
+                    notes = style.text("notes"),
+                    vitals = style.children("vitals").singleOrNull()?.let { v ->
+                        fun number(name: String) = v.text(name)?.toDouble()
+                        StyleVitalsData(
+                            number("og_min"), number("og_max"), number("fg_min"), number("fg_max"),
+                            number("abv_min"), number("abv_max"), number("ibu_min"), number("ibu_max"),
+                            number("ebc_min"), number("ebc_max"),
+                        )
+                    },
+                    profile = style.children("profile").singleOrNull()?.let {
+                        StyleProfileData(it.text("aroma"), it.text("look"), it.text("flavor"), it.text("mouthfeel"), it.text("examples"))
+                    },
+                )
+            }
+            require(styles.isNotEmpty())
+            StyleCategoryData(category.requiredText("type_number").toInt(), category.requiredText("type_name"), styles)
+        }
+        require(categories.isNotEmpty())
+        return StyleVersionWrite(label, categories)
+    }
+
+    private fun Element.children(name: String): List<Element> =
+        (0 until childNodes.length).mapNotNull { childNodes.item(it) as? Element }
+            .filter { it.namespaceURI == NORBRYGG_NAMESPACE && it.localName == name }
+
+    private fun Element.text(name: String) = children(name).singleOrNull()?.textContent?.trim()?.takeIf { it.isNotEmpty() }
+
+    private fun Element.requiredText(name: String) = requireNotNull(text(name))
+
+    private const val NORBRYGG_NAMESPACE = "https://norbrygg.no/typedefinisjoner"
+}

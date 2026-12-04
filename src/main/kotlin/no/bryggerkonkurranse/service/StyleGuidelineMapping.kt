@@ -19,7 +19,8 @@ import java.util.UUID
 
 internal fun StyleGuideline.toSummary(defaultId: UUID?) = StyleGuidelineSummary(checkNotNull(id), name, beverageType, id == defaultId)
 
-internal fun StyleGuidelineVersion.toSummary(defaultId: UUID?) = StyleVersionSummary(checkNotNull(id), label, id == defaultId)
+internal fun StyleGuidelineVersion.toSummary(defaultId: UUID?, originals: Set<UUID>) =
+    StyleVersionSummary(checkNotNull(id), label, id == defaultId, id in originals)
 
 internal fun StyleGuidelineVersion.toDetails() =
     StyleVersionDetails(checkNotNull(id), label, categories.sortedBy { it.number }.map { it.toData() })

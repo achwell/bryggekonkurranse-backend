@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component
 @Profile("local")
 class LocalStartupStatus(
     private val jdbc: JdbcTemplate,
-    @param:Value("\${spring.liquibase.drop-first:false}") private val dropFirst: Boolean,
+    @param:Value($$"${spring.liquibase.drop-first:false}") private val dropFirst: Boolean,
 ) {
     @EventListener(ApplicationReadyEvent::class)
     fun logStatus() {

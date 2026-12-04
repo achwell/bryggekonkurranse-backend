@@ -24,7 +24,7 @@ data class StyleGuidelineDetails(
     val isDefault: Boolean,
 )
 
-data class StyleVersionSummary(val id: UUID, val label: String, val isDefault: Boolean)
+data class StyleVersionSummary(val id: UUID, val label: String, val isDefault: Boolean, val hasOriginalSource: Boolean)
 
 data class StyleGuidelineWrite(
     @field:NotBlank @field:Size(max = 160) val name: String,
@@ -37,6 +37,35 @@ data class StyleVersionWrite(
 )
 
 data class StyleVersionDetails(val id: UUID, val label: String, val categories: List<StyleCategoryData>)
+
+data class StyleImportPreview(
+    val format: String,
+    val edition: String,
+    val versionLabel: String,
+    val categoryCount: Int,
+    val styleCount: Int,
+    val categories: List<StyleCategoryData>,
+    val versionNameInUse: Boolean,
+    val previousVersion: StyleVersionSummary?,
+    val conflicts: List<StyleImportConflict>,
+    val revision: String,
+    val previousSourceAvailable: Boolean,
+)
+
+data class StyleImportConflict(
+    val key: String,
+    val categoryNumber: Int,
+    val styleCode: String,
+    val styleName: String,
+    val field: String,
+    val source: String?,
+    val local: String?,
+    val incoming: String?,
+)
+
+enum class StyleImportChoice { LOCAL, IMPORT }
+
+data class StyleImportResolution(val revision: String, val choices: Map<String, StyleImportChoice>)
 
 data class StyleCategoryData(
     @field:Positive val number: Int,

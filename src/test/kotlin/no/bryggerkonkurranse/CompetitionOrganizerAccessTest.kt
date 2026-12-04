@@ -86,7 +86,7 @@ class CompetitionOrganizerAccessTest {
             ).required("token").asString()
             fun register(email: String): MockHttpSession {
                 val guest = MockHttpSession()
-                val body = """{"password":"test-password","profile":{"first_name":"Test","last_name":"User","address":"Gate 1","zip":"0001","city":"Oslo","phone":"12345678","email":"$email"}}"""
+                val body = """{"password":"test-password","profile":{"first_name":"Test","last_name":"User","address":"Gate 1","zip":"0001","city":"Oslo","phone":"+47 12345678","email":"$email"}}"""
                 assertEquals(201, mvc.perform(post("$auth/register").session(guest).header("X-CSRF-TOKEN", csrf(guest))
                     .contentType("application/json").content(body)).andReturn().response.status)
                 val session = MockHttpSession()
@@ -492,7 +492,8 @@ class CompetitionOrganizerAccessTest {
                 }.statusCode.value())
             }
             assertEquals(204, undoDisqualification(owner))
-            val profile = """{"first_name":"Test","last_name":"User","address":"Gate 1","zip":"0001","city":"Oslo","phone":"12345678","email":"brewer@example.test","brewery_name":"  Mitt bryggeri  "}"""
+            val profile =
+                """{"first_name":"Test","last_name":"User","address":"Gate 1","zip":"0001","city":"Oslo","phone":"+47 12345678","email":"brewer@example.test","brewery_name":"  Mitt bryggeri  "}"""
             assertEquals(204, mvc.perform(put("$auth/me").session(brewer).header("X-CSRF-TOKEN", csrf(brewer))
                 .contentType("application/json").content(profile)).andReturn().response.status)
             val updatedProfile = mapper.readTree(mvc.perform(get("$auth/me").session(brewer)).andReturn().response.contentAsByteArray)

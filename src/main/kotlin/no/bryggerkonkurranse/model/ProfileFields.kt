@@ -48,8 +48,8 @@ data class ProfileFields(
     val city: String? = null,
 
     @field:NotBlank(groups = [CompleteProfile::class])
-    @field:Pattern(regexp = "^[0-9]{8}$", groups = [CompleteProfile::class])
-    @field:Schema(description = "Telefonnummer med nøyaktig åtte siffer", requiredMode = RequiredMode.REQUIRED)
+    @field:Pattern(regexp = "^\\+[1-9](?: ?[0-9]){8,14}$", groups = [CompleteProfile::class])
+    @field:Schema(description = "Telefonnummer med landskode og 8–15 sifre", example = "+47 12345678", requiredMode = RequiredMode.REQUIRED)
     val phone: String? = null,
 
     @field:NotBlank(groups = [CompleteProfile::class])

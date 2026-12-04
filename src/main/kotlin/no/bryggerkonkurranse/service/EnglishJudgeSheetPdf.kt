@@ -32,7 +32,7 @@ class EnglishJudgeSheetPdf(private val messages: Messages) {
                     }
                     fun option(value: Enum<*>, vararg keys: String) = label(keys[value.ordinal])
                     fun criterion(key: String, item: JudgeCriterion, maximum: Int) {
-                        add(key, "${checkNotNull(item.score).toInt().toString()} / $maximum")
+                        add(key, "${checkNotNull(item.score).toInt()} / $maximum")
                         add("feedback", item.description)
                         add("reasonForDeduction", item.deduction)
                     }

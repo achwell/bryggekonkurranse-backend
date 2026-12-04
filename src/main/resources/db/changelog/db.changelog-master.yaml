@@ -3,6 +3,15 @@ databaseChangeLog:
       file: 001-create-schema.sql
       relativeToChangelogFile: true
   - include:
+      file: 008-style-version-source.sql
+      relativeToChangelogFile: true
+  - include:
+      file: 009-original-style-source.sql
+      relativeToChangelogFile: true
+  - include:
+      file: 010-style-source-representation.sql
+      relativeToChangelogFile: true
+  - include:
       file: 002-import-norbrygg.sql
       relativeToChangelogFile: true
   - include:

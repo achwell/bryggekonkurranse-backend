@@ -130,6 +130,12 @@ class BryggetestEndToEndIT {
                     assertTrue(logs.list.any {
                         it.formattedMessage == "Lokal oppstart fullført. Databasen er nullstilt og Bryggetest er publisert."
                     })
+                    assertEquals(
+                        7, jdbc.queryForObject(
+                            "SELECT COUNT(*) FROM style_version_sources WHERE original_file = TRUE",
+                            Int::class.java,
+                        )
+                    )
                 }
             } finally {
                 logger.detachAppender(logs)
