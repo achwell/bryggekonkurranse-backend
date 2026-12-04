@@ -26,7 +26,7 @@ data class ProfileFields(
     @field:Column(length = 32)
     val phone: String? = null,
 
-    @field:Column(length = 254, unique = true)
+    @field:Column(length = 254)
     val email: String? = null,
 
     @field:Column(length = 160)

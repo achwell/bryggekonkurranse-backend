@@ -12,6 +12,7 @@ import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.JoinColumn
 import jakarta.persistence.Table
+import jakarta.persistence.UniqueConstraint
 import no.bryggerkonkurranse.model.JudgeQualification
 import no.bryggerkonkurranse.model.ProfilePictureSource
 import no.bryggerkonkurranse.model.Role
@@ -23,7 +24,7 @@ import java.util.UUID
 
 @Entity
 @DynamicUpdate
-@Table(name = "app_users")
+@Table(name = "app_users", uniqueConstraints = [UniqueConstraint(name = "uq_app_users_email", columnNames = ["email"])])
 class User(
     @field:Column(nullable = false, length = 255) var displayName: String,
 

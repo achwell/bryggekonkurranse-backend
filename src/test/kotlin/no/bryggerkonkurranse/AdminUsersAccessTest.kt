@@ -112,7 +112,7 @@ class AdminUsersAccessTest {
                         .content(registration("invalid-admin@example.test").replace("+47 12345678", "1234567")),
                 ).andReturn().response.status,
             )
-            val creation = registration("brewer-test@example.test")
+            val creation = registration("admin-created-brewer@example.test")
             assertEquals(
                 403, mvc.perform(post(users).session(admin).contentType("application/json").content(creation))
                     .andReturn().response.status,
@@ -127,11 +127,11 @@ class AdminUsersAccessTest {
                 409, mvc.perform(
                     post("$auth/register").session(guest).header("X-CSRF-TOKEN", csrf(guest))
                         .contentType("application/json").content(
-                            registration("BREWER-TEST@example.test"),
+                            registration("admin-test@example.test"),
                         ),
                 ).andReturn().response.status,
             )
-            val brewer = login("Brewer-Test@Example.test")
+            val brewer = login("Admin-Created-Brewer@Example.test")
             val listing = mvc.perform(get(users).session(admin)).andReturn().response
             assertEquals(200, listing.status)
             assertFalse(listing.contentAsString.contains("password", ignoreCase = true))
@@ -139,14 +139,14 @@ class AdminUsersAccessTest {
             val listed = mapper.readTree(listing.contentAsByteArray).toList()
             val first = listed.single { it.required("profile").required("email").asString() == "admin-test@example.test" }
             assertEquals(listOf("ADMIN"), first.required("roles").toList().map { it.asString() })
-            val second = listed.single { it.required("profile").required("email").asString() == "brewer-test@example.test" }
+            val second = listed.single { it.required("profile").required("email").asString() == "admin-created-brewer@example.test" }
             assertEquals(listOf("BREWER"), second.required("roles").toList().map { it.asString() })
             val id = UUID.fromString(second.required("id").asString())
             assertEquals(403, mvc.perform(get(users).session(brewer)).andReturn().response.status)
             fun setQualifications(session: MockHttpSession, qualifications: String) = mvc.perform(
                 put("$users/$id").session(session).header("X-CSRF-TOKEN", csrf(session))
                     .contentType("application/json")
-                    .content("""{"profile":${profile("brewer-test@example.test")},"roles":["BREWER","JUDGE"],"judgeQualifications":$qualifications}"""),
+                    .content("""{"profile":${profile("admin-created-brewer@example.test")},"roles":["BREWER","JUDGE"],"judgeQualifications":$qualifications}"""),
             ).andReturn().response.status
             assertEquals(403, setQualifications(brewer, """["NORBRYGG"]"""))
             assertEquals(400, setQualifications(admin, """["NORBRYGG","NOT_CERTIFIED"]"""))
@@ -160,14 +160,14 @@ class AdminUsersAccessTest {
                 400, mvc.perform(
                     put("$users/$id").session(admin).header("X-CSRF-TOKEN", csrf(admin))
                         .contentType("application/json")
-                        .content("""{"profile":${profile("brewer-test@example.test").replace("+47 12345678", "1234567")},"roles":["BREWER"]}"""),
+                        .content("""{"profile":${profile("admin-created-brewer@example.test").replace("+47 12345678", "1234567")},"roles":["BREWER"]}"""),
                 ).andReturn().response.status,
             )
 
             assertEquals(
                 204, mvc.perform(
                     put("$users/$id").session(admin).header("X-CSRF-TOKEN", csrf(admin))
-                        .contentType("application/json").content("""{"profile":${profile("brewer-test@example.test")},"roles":["ADMIN","BREWER"]}"""),
+                        .contentType("application/json").content("""{"profile":${profile("admin-created-brewer@example.test")},"roles":["ADMIN","BREWER"]}"""),
                 ).andReturn().response.status,
             )
             assertEquals(200, mvc.perform(get(users).session(brewer)).andReturn().response.status)
@@ -175,7 +175,7 @@ class AdminUsersAccessTest {
             assertEquals(
                 204, mvc.perform(
                     put("$users/$id").session(admin).header("X-CSRF-TOKEN", csrf(admin))
-                        .contentType("application/json").content("""{"profile":${profile("brewer-test@example.test")},"roles":["BREWER"]}"""),
+                        .contentType("application/json").content("""{"profile":${profile("admin-created-brewer@example.test")},"roles":["BREWER"]}"""),
                 ).andReturn().response.status,
             )
             assertEquals(403, mvc.perform(get(users).session(brewer)).andReturn().response.status)

@@ -10,6 +10,7 @@ import no.bryggerkonkurranse.model.Role
 import no.bryggerkonkurranse.repository.LocalAccountRepository
 import no.bryggerkonkurranse.repository.UserRepository
 import no.bryggerkonkurranse.resource.toEntity
+import org.hibernate.exception.ConstraintViolationException
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.HttpStatus
 import org.springframework.jdbc.core.JdbcTemplate
@@ -48,13 +49,7 @@ class AccountRegistrationService(
     }
 
     fun updateJudgeQualifications(user: User, qualifications: List<JudgeQualification?>) {
-        val selected = qualifications.filterNotNull().toSet()
-        if (selected.isEmpty() || selected.size != qualifications.size) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, backendText("backendQualificationRequired"))
-        }
-        if (JudgeQualification.NOT_CERTIFIED in selected && selected.size > 1) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, backendText("backendQualificationExclusive"))
-        }
+        val selected = validateJudgeQualifications(qualifications)
         user.judgeQualifications.retainAll(selected)
         user.judgeQualifications.addAll(selected)
     }
@@ -63,7 +58,30 @@ class AccountRegistrationService(
         try {
             save()
         } catch (exception: DataIntegrityViolationException) {
-            throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendEmailInUse"), exception)
+            emailConflictFor(exception)?.let { throw it }
+            throw exception
         }
+    }
+}
+
+internal fun validateJudgeQualifications(qualifications: List<JudgeQualification?>): Set<JudgeQualification> {
+    val selected = qualifications.filterNotNull().toSet()
+    if (selected.isEmpty() || selected.size != qualifications.size) {
+        throw ResponseStatusException(HttpStatus.BAD_REQUEST, backendText("backendQualificationRequired"))
+    }
+    if (JudgeQualification.NOT_CERTIFIED in selected && selected.size > 1) {
+        throw ResponseStatusException(HttpStatus.BAD_REQUEST, backendText("backendQualificationExclusive"))
+    }
+    return selected
+}
+
+internal fun emailConflictFor(exception: DataIntegrityViolationException): ResponseStatusException? {
+    val constraint = (exception.mostSpecificCause as? ConstraintViolationException)?.constraintName
+        ?: (exception.cause as? ConstraintViolationException)?.constraintName
+    val emailConstraint = constraint?.contains("uq_app_users_email", ignoreCase = true) == true
+    return if (emailConstraint) {
+        ResponseStatusException(HttpStatus.CONFLICT, backendText("backendEmailInUse"), exception)
+    } else {
+        null
     }
 }
