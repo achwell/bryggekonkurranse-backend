@@ -1,5 +1,5 @@
 # Bryggerkonkurranse – backend
-TEST
+
 Kotlin, Spring Boot, Spring Security, JPA, Liquibase, MariaDB og Maven. Bruk [frontendrepoet](https://github.com/achwell/bryggekonkurranse-frontend) for nettgrensesnittet.
 
 ## Lokal oppstart
