@@ -33,9 +33,9 @@ export PASSWORD_RESET_FROM=noreply@example.test
 mvn spring-boot:run
 ```
 
-Liquibase oppretter hele UUID-skjemaet fra `001-create-schema.sql` ved første oppstart mot en tom database. SQL-skriptene `002` til `006` importerer hver sin stilsamling med versjoner, kategorier og stiler, og `007` konfigurerer Norbrygg som standardsamling. Changesettene er slått sammen og støtter ikke oppgradering av tidligere databaser: bruk en ny, tom database. Hvis du bare har slettet radene i en tidligere database, må du også bruke en ny database eller fjerne det gamle skjemaet før oppstart.
+Liquibase oppretter skjemaet fra `001-create-schema.sql` ved første oppstart mot en tom database. `002-import-norbrygg.sql`, `003-import-brewers-association.sql` og `004-import-bjcp.sql` legger inn typedefinisjonene. Hovedchangeloggen støtter ikke oppgradering av tidligere databaseskjemaer: bruk en ny, tom database. Hvis du bare har slettet radene i en tidligere database, må du også bruke en ny database eller fjerne det gamle skjemaet før oppstart.
 
-Med Spring-profilen `local` kjører Liquibase også de fem Bryggetest-skriptene i rekkefølge etter skjema og stildata. Start med `mvn spring-boot:run -Dspring-boot.run.profiles=local` eller velg `local`
+Med Spring-profilen `local` kjører Liquibase også de fem Bryggetest-skriptene i rekkefølge etter skjema og stildata. Start med `mvn spring-boot:run -Dspring-boot.run.arguments=--spring.profiles.active=local` eller velg `local`
 i IDE-en. Når `spring.liquibase.drop-first: true` er satt lokalt, slettes tabellene i den konfigurerte databasen og Bryggetest opprettes og publiseres på nytt ved hver oppstart.
 
 Med `local` venter databasetilkoblingene i opptil fem sekunder på en metadata-lås. Hvis Liquibase får `Lock wait timeout exceeded` ved oppstart, avslutt transaksjonen som holder låsen og start appen
@@ -51,7 +51,7 @@ Bryggerinavn er valgfritt og kan registreres eller endres på profilen. Resultat
 
 Swagger UI kan åpnes uten innlogging på [localhost:8080](http://localhost:8080/swagger-ui.html). OpenAPI-spesifikasjonen ligger på `/v3/api-docs` og `/v3/api-docs.yaml`. Bruk **Try it out** på `POST /api/v1/auth/login` med e-postadresse og passord. Nettlesersesjonen brukes automatisk for beskyttede endepunkter, og Swagger UI henter et ferskt CSRF-token for hvert skrivende kall. Avslutt sesjonen med `POST /api/v1/auth/logout`.
 
-Brukere kan ha rollene `ADMIN`, `ORGANIZER`, `BREWER` og `JUDGE` i valgfri kombinasjon. Den første kontoen som opprettes får `ADMIN`. Senere kontoer får `BREWER`, også når de opprettes fra brukeradministrasjonen. Administratorer kan endre roller etter opprettelse.
+Brukere kan ha rollene `ADMIN`, `ORGANIZER`, `BREWER` og `JUDGE` i valgfri kombinasjon. Den første kontoen som opprettes får `ADMIN`. Senere selvregistrerte kontoer får `BREWER`; kontoer opprettet fra brukeradministrasjonen får rollene administratoren velger. Administratorer kan endre roller etter opprettelse.
 
 ## API-versjon
 
@@ -71,8 +71,12 @@ Innloggede kan bla i samlinger, versjoner og stiler på **Typedefinisjoner** i h
 | --- | --- | --- |
 | GET, POST | `/api/v1/style-guidelines` | List eller opprett samlinger |
 | GET, PUT, DELETE | `/api/v1/style-guidelines/{guidelineId}` | Hent samlingen med versjonslisten, gi den nytt navn eller slett den |
+| PUT | `/api/v1/style-guidelines/{guidelineId}/default` | Velg standardsamling |
 | POST | `/api/v1/style-guidelines/{guidelineId}/versions` | Opprett en versjon |
 | GET, PUT, DELETE | `/api/v1/style-guidelines/{guidelineId}/versions/{versionId}` | Hent, erstatt eller slett en versjon |
+| PUT | `/api/v1/style-guidelines/{guidelineId}/versions/{versionId}/default` | Velg standardversjon |
+
+Versjoner kan også importeres fra PDF eller XML med `POST .../versions/import`; `POST .../versions/import-preview` forhåndsviser importen før den lagres.
 
 `PUT` på en versjon erstatter hele listen med kategorier og stiler i den versjonen. Bruk `POST` for å opprette en ny utgave og beholde den gamle.
 
