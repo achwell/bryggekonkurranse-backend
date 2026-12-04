@@ -6,6 +6,10 @@ import ch.qos.logback.core.read.ListAppender
 import no.bryggerkonkurranse.configuration.LocalStartupStatus
 import no.bryggerkonkurranse.model.CompetitionCategorySelection
 import no.bryggerkonkurranse.model.CompetitionWrite
+import no.bryggerkonkurranse.model.JudgingPanel
+import no.bryggerkonkurranse.model.JudgingRound
+import no.bryggerkonkurranse.model.JudgingStage
+import no.bryggerkonkurranse.repository.JudgingPlanRepository
 import no.bryggerkonkurranse.service.CompetitionService
 import org.apache.pdfbox.Loader
 import org.apache.pdfbox.text.PDFTextStripper
@@ -20,6 +24,7 @@ import org.springframework.boot.web.server.context.WebServerApplicationContext
 import org.springframework.context.ApplicationContextInitializer
 import org.springframework.context.ConfigurableApplicationContext
 import org.springframework.dao.DataIntegrityViolationException
+import org.springframework.dao.TransientDataAccessResourceException
 import org.springframework.jdbc.core.JdbcTemplate
 import tools.jackson.databind.ObjectMapper
 import java.net.InetAddress
@@ -34,6 +39,76 @@ import kotlin.io.path.readText
 class BryggetestEndToEndIT {
     @TempDir
     lateinit var temp: Path
+
+    @Test
+    fun `round trigger rejects a panel from another competition`() {
+        withMariaDb { jdbcUrl, password ->
+            startApplication(jdbcUrl, password, "test").use { context ->
+                val jdbc = context.getBean(JdbcTemplate::class.java)
+                val plans = context.getBean(JudgingPlanRepository::class.java)
+                val versionId = UUID.fromString(
+                    jdbc.queryForObject("SELECT id FROM style_guideline_versions ORDER BY id LIMIT 1", String::class.java)!!
+                )
+                val categoryNumber = jdbc.queryForObject(
+                    "SELECT category_number FROM style_categories WHERE version_id = ? ORDER BY category_number LIMIT 1",
+                    Int::class.java, versionId.toString(),
+                )!!
+                val firstCompetition = UUID.randomUUID()
+                val secondCompetition = UUID.randomUUID()
+                val firstSite = UUID.randomUUID()
+                val secondSite = UUID.randomUUID()
+                val foreignPanelId = UUID.randomUUID()
+                val roundId = UUID.randomUUID()
+
+                for (competitionId in listOf(firstCompetition, secondCompetition)) {
+                    jdbc.update("INSERT INTO competitions (id, name) VALUES (?, ?)", competitionId.toString(), "Trigger ownership test")
+                    jdbc.update(
+                        "INSERT INTO competition_style_versions (competition_id, version_id) VALUES (?, ?)",
+                        competitionId.toString(), versionId.toString(),
+                    )
+                }
+                jdbc.update(
+                    "INSERT INTO judging_sites (id, competition_id, version_id, category_number, name) VALUES (?, ?, ?, ?, ?)",
+                    firstSite.toString(), firstCompetition.toString(), versionId.toString(), categoryNumber, "First site",
+                )
+                jdbc.update(
+                    "INSERT INTO judging_sites (id, competition_id, version_id, category_number, name) VALUES (?, ?, ?, ?, ?)",
+                    secondSite.toString(), secondCompetition.toString(), versionId.toString(), categoryNumber, "Second site",
+                )
+                jdbc.update(
+                    "INSERT INTO judging_panels (id, competition_id, name) VALUES (?, ?, ?)",
+                    foreignPanelId.toString(), secondCompetition.toString(), "Second competition panel",
+                )
+
+                plans.insertRound(
+                    JudgingRound(roundId, firstSite, JudgingStage.PRELIMINARY, "First round", false, emptyList())
+                )
+
+                assertThrows(TransientDataAccessResourceException::class.java) {
+                    plans.assignPanel(roundId, JudgingPanel(foreignPanelId, "Second competition panel", emptyList()))
+                }
+                assertEquals(
+                    null,
+                    jdbc.queryForObject("SELECT panel_id FROM judging_rounds WHERE id = ?", String::class.java, roundId.toString()),
+                )
+
+                val invalidRoundId = UUID.randomUUID()
+                assertThrows(TransientDataAccessResourceException::class.java) {
+                    jdbc.update(
+                        """
+                        INSERT INTO judging_rounds (id, site_id, stage, name, panel_managed, panel_id)
+                        VALUES (?, ?, 'PRELIMINARY', 'Invalid cross-competition round', TRUE, ?)
+                        """.trimIndent(),
+                        invalidRoundId.toString(), firstSite.toString(), foreignPanelId.toString(),
+                    )
+                }
+                assertEquals(
+                    0,
+                    jdbc.queryForObject("SELECT COUNT(*) FROM judging_rounds WHERE id = ?", Int::class.java, invalidRoundId.toString()),
+                )
+            }
+        }
+    }
 
     @Test
     fun `Brygger 01 sees the same published rankings with and without review sharing`() {

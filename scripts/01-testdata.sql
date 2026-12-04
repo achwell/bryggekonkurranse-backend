@@ -116,8 +116,9 @@ SELECT CONCAT('e6000000-0000-4000-8000-', LPAD(1 + (seq - 11) DIV 3, 12, '0')),
        1 + MOD(seq - 11, 3)
 FROM seq_11_to_16;
 
-INSERT INTO judging_rounds (id, site_id, stage, name, panel_id, panel_managed)
+INSERT INTO judging_rounds (id, competition_id, site_id, stage, name, panel_id, panel_managed)
 SELECT CONCAT('e7000000-0000-4000-8000-', LPAD(s.category_number * 10 + seq, 12, '0')),
+       s.competition_id,
        s.id,
        'PRELIMINARY',
        CONCAT(s.name, ' – flight ', seq),
@@ -136,8 +137,9 @@ FROM judging_rounds r
 WHERE s.competition_id = @test_competition
   AND r.stage = 'PRELIMINARY';
 
-INSERT INTO judging_round_entries (round_id, entry_id)
-SELECT CONCAT('e7000000-0000-4000-8000-',
+INSERT INTO judging_round_entries (competition_id, round_id, entry_id)
+SELECT @test_competition,
+       CONCAT('e7000000-0000-4000-8000-',
               LPAD(category_number * 10 + CEILING(entry_number / 5), 12, '0')),
        entry_id
 FROM (SELECT e.id                                                             AS entry_id,

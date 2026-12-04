@@ -82,6 +82,18 @@ CREATE TABLE `style_guideline_versions` (
   CONSTRAINT `fk_style_guideline_version` FOREIGN KEY (`guideline_id`) REFERENCES `style_guidelines` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
 
+CREATE TABLE style_version_sources
+(
+    version_id         CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,
+    source_json        LONGTEXT                                       NOT NULL CHECK (JSON_VALID(source_json)),
+    original_file      BOOLEAN                                        NOT NULL DEFAULT TRUE,
+    import_source_json LONGTEXT CHECK (import_source_json IS NULL OR JSON_VALID(import_source_json)),
+    CONSTRAINT fk_style_version_source FOREIGN KEY (version_id)
+        REFERENCES style_guideline_versions (id) ON DELETE CASCADE
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4
+  COLLATE = utf8mb4_uca1400_ai_ci;
+
 CREATE TABLE `style_guideline_settings` (
   `id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `default_guideline_id` char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
@@ -236,6 +248,7 @@ CREATE TABLE `beer_entries` (
   `carbonation` varchar(12) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_beer_entry_style` (`id`, `style_id`),
+  UNIQUE KEY `uq_beer_entries_competition_id` (`competition_id`, `id`),
   KEY `idx_beer_entry_owner` (`competition_id`,`brewer_id`),
   KEY `fk_beer_entry_brewer` (`brewer_id`),
   KEY `fk_beer_entry_competition_version` (`competition_id`,`style_version_id`),
@@ -311,6 +324,7 @@ CREATE TABLE `judging_sites` (
   `name` varchar(160) NOT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_judging_site_category` (`competition_id`,`version_id`,`category_number`),
+  UNIQUE KEY `uq_judging_site_competition_id` (`competition_id`, `id`),
   CONSTRAINT `fk_judging_site_competition_version` FOREIGN KEY (`competition_id`, `version_id`) REFERENCES `competition_style_versions` (`competition_id`, `version_id`) ON DELETE CASCADE,
   CONSTRAINT `fk_judging_site_category` FOREIGN KEY (`version_id`, `category_number`) REFERENCES `style_categories` (`version_id`, `category_number`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
@@ -329,6 +343,7 @@ CREATE TABLE judging_panels
     id             CHAR(36) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
     competition_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
     name           VARCHAR(160)                                   NOT NULL,
+    UNIQUE KEY uq_judging_panel_competition_id (competition_id, id),
     CONSTRAINT fk_judging_panel_competition FOREIGN KEY (competition_id) REFERENCES competitions (id) ON DELETE CASCADE
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4
@@ -349,6 +364,7 @@ CREATE TABLE judging_panel_members
 
 CREATE TABLE `judging_rounds` (
   `id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `competition_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `site_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `stage` varchar(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `name` varchar(160) NOT NULL,
@@ -356,8 +372,10 @@ CREATE TABLE `judging_rounds` (
   `panel_managed` boolean NOT NULL DEFAULT FALSE,
   `panel_id`        char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
   PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_judging_round_competition_id` (`competition_id`, `id`),
   KEY `fk_judging_round_site` (`site_id`),
   CONSTRAINT `fk_judging_round_panel` FOREIGN KEY (`panel_id`) REFERENCES `judging_panels` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_judging_round_competition_site` FOREIGN KEY (`competition_id`, `site_id`) REFERENCES `judging_sites` (`competition_id`, `id`) ON DELETE CASCADE,
   CONSTRAINT `fk_judging_round_site` FOREIGN KEY (`site_id`) REFERENCES `judging_sites` (`id`) ON DELETE CASCADE,
   CONSTRAINT `ck_judging_round_stage` CHECK (`stage` in ('PRELIMINARY','CATEGORY_FINAL','OVERALL_FINAL'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
@@ -376,10 +394,13 @@ CREATE TABLE judging_round_panel_members
   COLLATE = utf8mb4_uca1400_ai_ci;
 
 CREATE TABLE `judging_round_entries` (
+                                         `competition_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `round_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `entry_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   PRIMARY KEY (`round_id`,`entry_id`),
   KEY `fk_round_entry_entry` (`entry_id`),
+                                         CONSTRAINT `fk_round_entry_competition_round` FOREIGN KEY (`competition_id`, `round_id`) REFERENCES `judging_rounds` (`competition_id`, `id`) ON DELETE CASCADE,
+                                         CONSTRAINT `fk_round_entry_competition_entry` FOREIGN KEY (`competition_id`, `entry_id`) REFERENCES `beer_entries` (`competition_id`, `id`) ON DELETE CASCADE,
   CONSTRAINT `fk_round_entry_entry` FOREIGN KEY (`entry_id`) REFERENCES `beer_entries` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_round_entry_round` FOREIGN KEY (`round_id`) REFERENCES `judging_rounds` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
@@ -431,3 +452,49 @@ CREATE TABLE `judging_assignments` (
 
 INSERT INTO registration_state (id, first_user_created)
 VALUES ('00000000-0000-0000-0000-000000000001', FALSE);
+
+--changeset bryggerkonkurranse:001-panel-owner-
+insert - trigger splitStatements: false
+CREATE TRIGGER trg_judging_round_panel_owner_insert
+    BEFORE INSERT
+    ON judging_rounds
+    FOR EACH ROW
+BEGIN
+    IF NEW.competition_id IS NULL THEN
+        SET NEW.competition_id = (SELECT s.competition_id FROM judging_sites s WHERE s.id = NEW.site_id);
+    END IF;
+    IF NEW.panel_id IS NOT NULL AND NOT EXISTS (SELECT 1
+                                                FROM judging_panels p
+                                                WHERE p.id = NEW.panel_id
+                                                  AND p.competition_id = NEW.competition_id) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Judging panel must belong to the round competition';
+    END IF;
+END;
+
+--changeset bryggerkonkurranse:001-round-entry-competition-trigger splitStatements:false
+CREATE TRIGGER trg_judging_round_entry_competition
+    BEFORE INSERT
+    ON judging_round_entries
+    FOR EACH ROW
+BEGIN
+    IF NEW.competition_id IS NULL THEN
+        SET NEW.competition_id = (SELECT r.competition_id
+                                  FROM judging_rounds r
+                                  WHERE r.id = NEW.round_id);
+    END IF;
+END;
+
+--changeset bryggerkonkurranse:001-panel-owner-
+update - trigger splitStatements: false
+CREATE TRIGGER trg_judging_round_panel_owner_update
+    BEFORE UPDATE
+    ON judging_rounds
+    FOR EACH ROW
+BEGIN
+    IF NEW.panel_id IS NOT NULL AND NOT EXISTS (SELECT 1
+                                                FROM judging_panels p
+                                                WHERE p.id = NEW.panel_id
+                                                  AND p.competition_id = NEW.competition_id) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Judging panel must belong to the round competition';
+    END IF;
+END;

@@ -13,8 +13,9 @@ SET @test_final_ready = (SELECT COUNT(*) = 3 AND COUNT(*) = SUM(r.closed)
                          WHERE s.competition_id = @test_competition
                            AND r.stage = 'CATEGORY_FINAL');
 
-INSERT INTO judging_rounds (id, site_id, stage, name, panel_id, panel_managed)
+INSERT INTO judging_rounds (id, competition_id, site_id, stage, name, panel_id, panel_managed)
 SELECT 'e9000000-0000-4000-8000-000000000001',
+       s.competition_id,
        s.id,
        'OVERALL_FINAL',
        'Samlet finale',
@@ -36,8 +37,8 @@ WHERE s.competition_id = @test_competition
   AND r.stage = 'OVERALL_FINAL';
 
 -- Bruk vinneren fra hver kategorifinale.
-INSERT INTO judging_round_entries (round_id, entry_id)
-SELECT finals.id, ranked.entry_id
+INSERT INTO judging_round_entries (competition_id, round_id, entry_id)
+SELECT @test_competition, finals.id, ranked.entry_id
 FROM (SELECT r.site_id,
              a.entry_id,
              ROW_NUMBER() OVER (
