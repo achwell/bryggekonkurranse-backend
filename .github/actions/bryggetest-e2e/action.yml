@@ -40,7 +40,7 @@ runs:
 
     - name: Install frontend dependencies
       shell: bash
-      run: npm ci --prefix frontend
+      run: npm ci --prefix frontend --registry=https://registry.npmjs.org
 
     - name: Run Bryggetest
       shell: bash

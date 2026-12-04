@@ -453,8 +453,7 @@ CREATE TABLE `judging_assignments` (
 INSERT INTO registration_state (id, first_user_created)
 VALUES ('00000000-0000-0000-0000-000000000001', FALSE);
 
---changeset bryggerkonkurranse:001-panel-owner-
-insert - trigger splitStatements: false
+--changeset bryggerkonkurranse:001-panel-owner-insert-trigger splitStatements:false
 CREATE TRIGGER trg_judging_round_panel_owner_insert
     BEFORE INSERT
     ON judging_rounds
@@ -484,8 +483,7 @@ BEGIN
     END IF;
 END;
 
---changeset bryggerkonkurranse:001-panel-owner-
-update - trigger splitStatements: false
+--changeset bryggerkonkurranse:001-panel-owner-update splitStatements:false
 CREATE TRIGGER trg_judging_round_panel_owner_update
     BEFORE UPDATE
     ON judging_rounds
