@@ -33,7 +33,7 @@ data class StyleGuidelineWrite(
 
 data class StyleVersionWrite(
     @field:NotBlank @field:Size(max = 80) val label: String,
-    @field:Valid val categories: List<StyleCategoryData?>,
+    val categories: List<@Valid StyleCategoryData?>,
 )
 
 data class StyleVersionDetails(val id: UUID, val label: String, val categories: List<StyleCategoryData>)
