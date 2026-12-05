@@ -77,6 +77,7 @@ class CompetitionService(
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun update(id: UUID, actorId: UUID, body: CompetitionWrite): CompetitionDetails {
         val competition = manageableCompetition(id, actorId)
+        val rounds by lazy { judgingPlan.rounds(id) }
         val oldStages = competition.stages()
         val oldPreliminary = competition.advances(JudgingStage.PRELIMINARY)
         val oldCategoryFinal = competition.advances(JudgingStage.CATEGORY_FINAL)
@@ -84,7 +85,7 @@ class CompetitionService(
         val preliminary = body.preliminaryAdvances ?: oldPreliminary
         val categoryFinal = body.categoryFinalAdvances ?: oldCategoryFinal
         if (stages != oldStages || preliminary != oldPreliminary || categoryFinal != oldCategoryFinal) {
-            if (judgingPlan.rounds(id).isNotEmpty()) {
+            if (rounds.isNotEmpty()) {
                 throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendStagesLocked"))
             }
             competition.configureStages(stages, preliminary, categoryFinal)
@@ -105,7 +106,7 @@ class CompetitionService(
         }
         val removedVersions = competition.styleVersions.mapNotNull { it.id }.filterNot { it in selectedIds }
         if (removedVersions.isNotEmpty()) {
-            val sitesWithRounds = judgingPlan.rounds(id).map { it.siteId }.toSet()
+            val sitesWithRounds = rounds.map { it.siteId }.toSet()
             if (judgingPlan.sites(id).any { it.versionId in removedVersions && it.id in sitesWithRounds }) {
                 throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendVersionUsedByCompetition"))
             }
