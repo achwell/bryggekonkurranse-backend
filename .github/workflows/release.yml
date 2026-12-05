@@ -143,4 +143,5 @@ jobs:
             --head "$BRANCH" \
             --title "chore(release): prepare backend $NEXT_VERSION" \
             --body "Prepare the next backend snapshot version ($NEXT_VERSION)."
-          gh pr merge "$BRANCH" --auto --squash
+          gh pr checks "$BRANCH" --watch --interval 10
+          gh pr merge "$BRANCH" --squash --delete-branch
