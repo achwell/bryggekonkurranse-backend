@@ -16,6 +16,10 @@ runs:
         cache: npm
         cache-dependency-path: frontend/package-lock.json
 
+    - name: Install frontend dependencies
+      shell: bash
+      run: npm ci --prefix frontend --registry=https://registry.npmjs.org
+
     - name: Install MariaDB and Chromium
       shell: bash
       env:
@@ -37,10 +41,6 @@ runs:
         PROFILE
         fi
         printf 'CHROME_BIN=%s\n' "$browser" >> "$GITHUB_ENV"
-
-    - name: Install frontend dependencies
-      shell: bash
-      run: npm ci --prefix frontend --registry=https://registry.npmjs.org
 
     - name: Run Bryggetest
       shell: bash
