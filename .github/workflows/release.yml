@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: write
+  pull-requests: write
 
 concurrency:
   group: backend-release-${{ github.ref }}
@@ -34,9 +35,38 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-      - name: Release backend
+      - name: Prepare backend release
         run: >-
           ./mvnw --batch-mode --no-transfer-progress
           -Darguments="-DskipTests"
           -DtagNameFormat="v@{project.version}"
-          release:prepare release:perform
+          -DpushChanges=false
+          release:prepare
+
+      - name: Push release tag
+        run: git push origin "v$(git describe --tags --abbrev=0)"
+
+      - name: Perform backend release
+        run: ./mvnw --batch-mode --no-transfer-progress -DskipTests release:perform
+
+      - name: Prepare next snapshot version pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          NEXT_VERSION=$(./mvnw --batch-mode --no-transfer-progress help:evaluate -Dexpression=project.version -q -DforceStdout)
+          BRANCH="release/backend-${NEXT_VERSION}"
+          git fetch origin main
+          git switch --create "$BRANCH" origin/main
+          ./mvnw --batch-mode --no-transfer-progress versions:set -DnewVersion="$NEXT_VERSION" -DprocessAllModules=false -DgenerateBackupPoms=false
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add pom.xml
+          git commit -m "chore(release): prepare backend $NEXT_VERSION"
+          git push origin "$BRANCH"
+          gh pr create \
+            --base main \
+            --head "$BRANCH" \
+            --title "chore(release): prepare backend $NEXT_VERSION" \
+            --body "Prepare the next backend snapshot version ($NEXT_VERSION)."
+          gh pr merge "$BRANCH" --auto --squash
