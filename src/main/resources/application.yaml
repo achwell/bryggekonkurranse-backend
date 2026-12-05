@@ -15,7 +15,7 @@ spring:
     username: ${DB_USER}
     password: ${DB_PASSWORD}
   liquibase:
-    change-log: classpath:db/changelog/db.changelog-master.yaml
+    change-log: classpath:db/changelog/db.changelog-master.json
     drop-first: false
   mvc:
     apiversion:
@@ -46,4 +46,4 @@ spring:
     hikari:
       connection-init-sql: SET SESSION lock_wait_timeout = 5
   liquibase:
-    change-log: classpath:db/changelog/db.changelog-local.yaml
+    change-log: classpath:db/changelog/db.changelog-local.json

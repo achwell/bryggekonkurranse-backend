@@ -1,0 +1,49 @@
+{
+  "databaseChangeLog": [
+    {
+      "changeSet": {
+        "id": "002-import-norbrygg",
+        "author": "bryggerkonkurranse",
+        "changes": [
+          {
+            "sqlFile": {
+              "path": "002-import-norbrygg-01.sql",
+              "relativeToChangelogFile": true,
+              "splitStatements": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "changeSet": {
+        "id": "002-original-source-2025-12-01",
+        "author": "bryggerkonkurranse",
+        "changes": [
+          {
+            "sqlFile": {
+              "path": "002-import-norbrygg-02.sql",
+              "relativeToChangelogFile": true,
+              "splitStatements": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "changeSet": {
+        "id": "007-default-style-guideline",
+        "author": "bryggerkonkurranse",
+        "changes": [
+          {
+            "sqlFile": {
+              "path": "002-import-norbrygg-03.sql",
+              "relativeToChangelogFile": true,
+              "splitStatements": true
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

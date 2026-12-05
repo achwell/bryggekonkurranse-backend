@@ -1,0 +1,19 @@
+{
+  "databaseChangeLog": [
+    { "include": { "file": "db.changelog-master.json", "relativeToChangelogFile": true } },
+    {
+      "changeSet": {
+        "id": "local-bryggetest-setup",
+        "author": "bryggerkonkurranse",
+        "runInTransaction": false,
+        "changes": [
+          { "sqlFile": { "path": "db/testdata/01-testdata.sql" } },
+          { "sqlFile": { "path": "db/testdata/02-testdata-judging.sql" } },
+          { "sqlFile": { "path": "db/testdata/03-testdata-category-finals.sql" } },
+          { "sqlFile": { "path": "db/testdata/04-testdata-overall-final.sql" } },
+          { "sqlFile": { "path": "db/testdata/05-testdata-publish-results.sql" } }
+        ]
+      }
+    }
+  ]
+}
