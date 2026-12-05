@@ -1,0 +1,76 @@
+{
+  "databaseChangeLog": [
+    {
+      "changeSet": {
+        "id": "001-create-database-schema",
+        "author": "bryggerkonkurranse",
+        "preConditions": [
+          {
+            "onFail": "HALT",
+            "onError": "HALT"
+          },
+          {
+            "sqlCheck": {
+              "expectedResult": "0",
+              "sql": "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND LOWER(table_name) NOT IN ('databasechangelog', 'databasechangeloglock')"
+            }
+          }
+        ],
+        "changes": [
+          {
+            "sqlFile": {
+              "path": "001-create-schema-01.sql",
+              "relativeToChangelogFile": true,
+              "splitStatements": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "changeSet": {
+        "id": "001-panel-owner-insert-trigger",
+        "author": "bryggerkonkurranse",
+        "changes": [
+          {
+            "sqlFile": {
+              "path": "001-create-schema-02.sql",
+              "relativeToChangelogFile": true,
+              "splitStatements": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "changeSet": {
+        "id": "001-round-entry-competition-trigger",
+        "author": "bryggerkonkurranse",
+        "changes": [
+          {
+            "sqlFile": {
+              "path": "001-create-schema-03.sql",
+              "relativeToChangelogFile": true,
+              "splitStatements": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "changeSet": {
+        "id": "001-panel-owner-update",
+        "author": "bryggerkonkurranse",
+        "changes": [
+          {
+            "sqlFile": {
+              "path": "001-create-schema-04.sql",
+              "relativeToChangelogFile": true,
+              "splitStatements": false
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

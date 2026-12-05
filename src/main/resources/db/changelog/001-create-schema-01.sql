@@ -1,8 +1,3 @@
---liquibase formatted sql
-
---changeset bryggerkonkurranse:001-create-database-schema
---preconditions onFail:HALT onError:HALT
---precondition-sql-check expectedResult:0 SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND LOWER(table_name) NOT IN ('databasechangelog', 'databasechangeloglock')
 CREATE TABLE `app_users` (
   `id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `display_name` varchar(255) NOT NULL,
@@ -453,46 +448,3 @@ CREATE TABLE `judging_assignments` (
 INSERT INTO registration_state (id, first_user_created)
 VALUES ('00000000-0000-0000-0000-000000000001', FALSE);
 
---changeset bryggerkonkurranse:001-panel-owner-insert-trigger splitStatements:false
-CREATE TRIGGER trg_judging_round_panel_owner_insert
-    BEFORE INSERT
-    ON judging_rounds
-    FOR EACH ROW
-BEGIN
-    IF NEW.competition_id IS NULL THEN
-        SET NEW.competition_id = (SELECT s.competition_id FROM judging_sites s WHERE s.id = NEW.site_id);
-    END IF;
-    IF NEW.panel_id IS NOT NULL AND NOT EXISTS (SELECT 1
-                                                FROM judging_panels p
-                                                WHERE p.id = NEW.panel_id
-                                                  AND p.competition_id = NEW.competition_id) THEN
-        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Judging panel must belong to the round competition';
-    END IF;
-END;
-
---changeset bryggerkonkurranse:001-round-entry-competition-trigger splitStatements:false
-CREATE TRIGGER trg_judging_round_entry_competition
-    BEFORE INSERT
-    ON judging_round_entries
-    FOR EACH ROW
-BEGIN
-    IF NEW.competition_id IS NULL THEN
-        SET NEW.competition_id = (SELECT r.competition_id
-                                  FROM judging_rounds r
-                                  WHERE r.id = NEW.round_id);
-    END IF;
-END;
-
---changeset bryggerkonkurranse:001-panel-owner-update splitStatements:false
-CREATE TRIGGER trg_judging_round_panel_owner_update
-    BEFORE UPDATE
-    ON judging_rounds
-    FOR EACH ROW
-BEGIN
-    IF NEW.panel_id IS NOT NULL AND NOT EXISTS (SELECT 1
-                                                FROM judging_panels p
-                                                WHERE p.id = NEW.panel_id
-                                                  AND p.competition_id = NEW.competition_id) THEN
-        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Judging panel must belong to the round competition';
-    END IF;
-END;

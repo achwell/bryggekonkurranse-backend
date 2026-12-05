@@ -1,0 +1,34 @@
+{
+  "databaseChangeLog": [
+    {
+      "changeSet": {
+        "id": "003-import-brewers-association",
+        "author": "bryggerkonkurranse",
+        "changes": [
+          {
+            "sqlFile": {
+              "path": "003-import-brewers-association-01.sql",
+              "relativeToChangelogFile": true,
+              "splitStatements": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "changeSet": {
+        "id": "003-original-source-2026",
+        "author": "bryggerkonkurranse",
+        "changes": [
+          {
+            "sqlFile": {
+              "path": "003-import-brewers-association-02.sql",
+              "relativeToChangelogFile": true,
+              "splitStatements": true
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
