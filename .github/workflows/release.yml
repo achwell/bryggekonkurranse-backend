@@ -46,7 +46,17 @@ jobs:
         run: git push origin "$(git describe --tags --abbrev=0)"
 
       - name: Perform backend release
-        run: ./mvnw --batch-mode --no-transfer-progress -DskipTests release:perform
+        run: ./mvnw --batch-mode --no-transfer-progress -DskipTests -Dgoals=package release:perform
+
+      - name: Publish backend GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          RELEASE_TAG=$(git describe --tags --abbrev=0)
+          gh release create "$RELEASE_TAG" target/checkout/target/bryggerkonkurranse-*.jar \
+            --title "Backend $RELEASE_TAG" \
+            --notes "Automated backend release from commit $GITHUB_SHA."
 
       - name: Create GitHub App token
         id: app-token
