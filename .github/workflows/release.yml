@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - main
+    paths-ignore:
+      - pom.xml
   workflow_dispatch:
 
 permissions:
@@ -15,7 +17,6 @@ concurrency:
 
 jobs:
   build-and-release:
-    if: ${{ github.event_name == 'workflow_dispatch' || !startsWith(github.event.head_commit.message, 'chore(release): prepare backend ') }}
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
