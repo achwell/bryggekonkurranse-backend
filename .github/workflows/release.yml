@@ -143,5 +143,17 @@ jobs:
             --head "$BRANCH" \
             --title "chore(release): prepare backend $NEXT_VERSION" \
             --body "Prepare the next backend snapshot version ($NEXT_VERSION)."
+          CHECK_COUNT=0
+          for attempt in {1..60}; do
+            CHECK_COUNT=$(gh pr view "$BRANCH" --json statusCheckRollup --jq '.statusCheckRollup | length')
+            if [[ "$CHECK_COUNT" -gt 0 ]]; then
+              break
+            fi
+            sleep 5
+          done
+          if [[ "$CHECK_COUNT" -eq 0 ]]; then
+            echo "Timed out waiting for checks to appear on $BRANCH." >&2
+            exit 1
+          fi
           gh pr checks "$BRANCH" --watch --interval 10
           gh pr merge "$BRANCH" --squash --delete-branch
