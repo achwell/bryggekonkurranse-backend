@@ -94,7 +94,7 @@ jobs:
           else
             gh release create "$RELEASE_TAG" "${ARTIFACTS[@]}" \
               --title "Backend $RELEASE_TAG" \
-              --notes "Automated backend release from commit $GITHUB_SHA."
+              --generate-notes
           fi
 
       - name: Publish existing tagged release
@@ -110,7 +110,7 @@ jobs:
           else
             gh release create "$RELEASE_TAG" "${ARTIFACTS[@]}" \
               --title "Backend $RELEASE_TAG" \
-              --notes "Automated backend release for existing tag $RELEASE_TAG."
+              --generate-notes
           fi
 
       - name: Create GitHub App token
