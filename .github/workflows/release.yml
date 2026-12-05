@@ -15,6 +15,7 @@ concurrency:
 
 jobs:
   build-and-release:
+    if: github.event_name == 'workflow_dispatch' || !startsWith(github.event.head_commit.message, 'chore(release): prepare backend ')
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
@@ -86,9 +87,14 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           RELEASE_TAG='${{ steps.prepared-release.outputs.tag }}'
-          gh release create "$RELEASE_TAG" target/checkout/target/bryggerkonkurranse-*.jar \
-            --title "Backend $RELEASE_TAG" \
-            --notes "Automated backend release from commit $GITHUB_SHA."
+          ARTIFACTS=(target/checkout/target/bryggerkonkurranse-*.jar)
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "${ARTIFACTS[@]}" --clobber
+          else
+            gh release create "$RELEASE_TAG" "${ARTIFACTS[@]}" \
+              --title "Backend $RELEASE_TAG" \
+              --notes "Automated backend release from commit $GITHUB_SHA."
+          fi
 
       - name: Publish existing tagged release
         if: steps.existing-release.outputs.exists == 'true'
@@ -97,9 +103,14 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           RELEASE_TAG='${{ steps.existing-release.outputs.tag }}'
-          gh release create "$RELEASE_TAG" target/bryggerkonkurranse-*.jar \
-            --title "Backend $RELEASE_TAG" \
-            --notes "Automated backend release for existing tag $RELEASE_TAG."
+          ARTIFACTS=(target/bryggerkonkurranse-*.jar)
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "${ARTIFACTS[@]}" --clobber
+          else
+            gh release create "$RELEASE_TAG" "${ARTIFACTS[@]}" \
+              --title "Backend $RELEASE_TAG" \
+              --notes "Automated backend release for existing tag $RELEASE_TAG."
+          fi
 
       - name: Create GitHub App token
         id: app-token
