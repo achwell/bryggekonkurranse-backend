@@ -43,7 +43,7 @@ jobs:
           release:prepare
 
       - name: Push release tag
-        run: git push origin "v$(git describe --tags --abbrev=0)"
+        run: git push origin "$(git describe --tags --abbrev=0)"
 
       - name: Perform backend release
         run: ./mvnw --batch-mode --no-transfer-progress -DskipTests release:perform
