@@ -26,7 +26,7 @@
         <!-- Jackson 3.3 requires annotations 2.23; Spring Boot manages an older version. -->
         <jackson-annotations.version>2.23</jackson-annotations.version>
         <kotlin.version>2.5.0</kotlin.version>
-        <mockk.version>1.14.11</mockk.version>
+        <mockk.version>1.14.13</mockk.version>
         <mariadb.version>4.0.0</mariadb.version>
         <tomcat.version>11.0.29</tomcat.version>
 
