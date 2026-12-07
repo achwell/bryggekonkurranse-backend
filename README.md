@@ -2,6 +2,10 @@
 
 Kotlin, Spring Boot, Spring Security, JPA, Liquibase, MariaDB og Maven. Bruk [frontendrepoet](https://github.com/achwell/bryggekonkurranse-frontend) for nettgrensesnittet.
 
+## Releasenoter
+
+GitHub bygger releasenoter fra flettede pull requests. Sett én av labelene `Nytt`, `Forbedret`, `Feilrettet` eller `Øvrig` på hver PR; PR-tittelen brukes som tekst under kategorien. Endringer uten en av de tre første labelene samles under `Øvrig`.
+
 ## Lokal oppstart
 
 Du trenger JDK 25, Maven 3.9.0 eller nyere og tilgang til en MariaDB-instans. Maven Wrapper (`./mvnw`) kan også brukes. Kjør SQL-en under som MariaDB-administrator, med et eget passord i stedet for plassholderen. Rettighetene gjelder databasen `bryggerkonkurranse` og dekker opprettelsen av skjemaet med Liquibase og appens databaseoperasjoner.
