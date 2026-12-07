@@ -1,21 +1,20 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
         <version>4.2.0</version>
-        <relativePath/>
+        <relativePath />
     </parent>
     <groupId>no.bryggerkonkurranse</groupId>
     <artifactId>bryggerkonkurranse</artifactId>
-    <version>1.0.5-SNAPSHOT</version>
+    <version>1.0.5</version>
     <scm>
         <connection>scm:git:https://github.com/achwell/bryggekonkurranse-backend.git</connection>
         <developerConnection>scm:git:https://github.com/achwell/bryggekonkurranse-backend.git</developerConnection>
         <url>https://github.com/achwell/bryggekonkurranse-backend</url>
-        <tag>HEAD</tag>
+        <tag>v1.0.5</tag>
     </scm>
     <properties>
         <java.version>25</java.version>
@@ -207,7 +206,7 @@
                             <classpathScope>test</classpathScope>
                             <arguments>
                                 <argument>-classpath</argument>
-                                <classpath/>
+                                <classpath />
                                 <argument>no.bryggerkonkurranse.OpenApiExport</argument>
                                 <argument>${project.build.directory}/openapi.json</argument>
                             </arguments>
