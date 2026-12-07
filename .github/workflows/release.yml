@@ -9,6 +9,7 @@ on:
       - .github/release.yml
       - .github/workflows/release.yml
       - .github/pull_request_template.md
+      - README.md
   workflow_dispatch:
 
 permissions:
