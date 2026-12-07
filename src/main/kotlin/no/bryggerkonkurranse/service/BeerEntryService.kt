@@ -33,11 +33,17 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.server.ResponseStatusException
+import java.time.Clock
 import java.time.LocalDate
-import java.time.ZoneId
 import java.util.UUID
 
 private val bjcpProductCode = Regex("[MC]\\d+[A-Z]")
+
+internal fun requireOpenRegistration(deadline: LocalDate?, clock: Clock) {
+    if (deadline != null && LocalDate.now(clock).isAfter(deadline)) {
+        throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendRegistrationDeadlinePassed"))
+    }
+}
 
 @Service
 @Transactional(readOnly = true)
@@ -50,6 +56,7 @@ class BeerEntryService(
     private val styles: EntryStyleRepository,
     private val judgingPlan: JudgingPlanRepository,
     private val assignments: JudgingAssignmentRepository,
+    private val clock: Clock,
 ) {
     fun list(competitionId: UUID, brewerId: UUID): List<BeerEntryDetails> {
         requireBrewer(users.findById(brewerId).orElse(null))
@@ -196,9 +203,7 @@ class BeerEntryService(
     }
 
     private fun requireOpenRegistration(deadline: LocalDate?) {
-        if (deadline != null && LocalDate.now(ZoneId.of("Europe/Oslo")).isAfter(deadline)) {
-            throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendRegistrationDeadlinePassed"))
-        }
+        requireOpenRegistration(deadline, clock)
     }
 
     private fun lockCompetition(id: UUID) = competitions.lockById(id) ?: throw notFound()
