@@ -189,12 +189,15 @@ class CompetitionResultsService(
 
     private fun scoreRound(
         round: JudgingRound, beers: List<BeerEntry>, eligibility: JudgingEligibility, judgeNumbers: Map<UUID, Int>,
-    ): List<ScoredBeer> = beers.mapNotNull { beer ->
-        val reviews = beer.judgingAssignments.filter {
+    ): List<ScoredBeer> {
+        val assignmentsByEntry = assignmentsByEntry(beers)
+        return beers.mapNotNull { beer ->
+        val reviews = assignmentsByEntry[checkNotNull(beer.id)].orEmpty().filter {
             it.roundId == round.id && it.score != null &&
                     !eligibility.ineligibleForAssignment(checkNotNull(beer.id), round.id, checkNotNull(it.judge.id))
-        }.sortedBy { it.id }.map { it.toPublishedReview(round, judgeNumbers) }
+        }.map { it.toPublishedReview(round, judgeNumbers) }
         if (reviews.isEmpty()) null else ScoredBeer(beer, round.stage, reviews, reviews)
+        }
     }
 
     private fun rank(
@@ -202,12 +205,14 @@ class CompetitionResultsService(
         judgeNumbers: Map<UUID, Int>,
     ): Ranking {
         val rounds = judgingRounds.associateBy { it.id }
+        val assignmentsByEntry = assignmentsByEntry(allBeers)
         val beers = allBeers.filter { it.disqualificationComment == null }
         val scoredBeers = beers.mapNotNull { beer ->
-            val completed = beer.judgingAssignments.filter { assignment ->
+            val assignments = assignmentsByEntry[checkNotNull(beer.id)].orEmpty()
+            val completed = assignments.filter { assignment ->
                 assignment.score != null && rounds[assignment.roundId]?.closed == true &&
                         !eligibility.ineligibleForAssignment(checkNotNull(beer.id), assignment.roundId, checkNotNull(assignment.judge.id))
-            }.sortedBy { it.id }
+            }
             if (completed.isEmpty()) return@mapNotNull null
 
             val stage = completed.mapNotNull { rounds[it.roundId]?.stage }.maxOrNull()
@@ -219,8 +224,12 @@ class CompetitionResultsService(
         }
         return Ranking(
             rankedBeers(scoredBeers), beers.size - scoredBeers.size,
-            beers.sumOf { beer -> beer.judgingAssignments.count { it.score == null } },
+            beers.sumOf { beer -> assignmentsByEntry[checkNotNull(beer.id)].orEmpty().count { it.score == null } },
         )
+    }
+
+    private fun assignmentsByEntry(beers: List<BeerEntry>) = beers.associate { beer ->
+        checkNotNull(beer.id) to beer.judgingAssignments.sortedBy { it.id }
     }
 
     private fun rankedBeers(beers: List<ScoredBeer>): List<RankedBeer> {
