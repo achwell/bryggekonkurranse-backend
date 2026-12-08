@@ -1,6 +1,8 @@
 package no.bryggerkonkurranse.model
 
 import jakarta.validation.Valid
+import jakarta.validation.constraints.NotEmpty
+import jakarta.validation.constraints.Size
 import java.util.UUID
 
 data class AdminUser(
@@ -14,6 +16,6 @@ data class AdminUser(
 data class AdminUserUpdate(
     @field:Valid
     val profile: ProfileFields,
-    val roles: Set<Role?>,
-    val judgeQualifications: List<JudgeQualification?>? = null,
+    @field:NotEmpty @field:Size(max = 4) val roles: Set<Role>,
+    @field:Size(max = 5) val judgeQualifications: List<JudgeQualification> = emptyList(),
 )

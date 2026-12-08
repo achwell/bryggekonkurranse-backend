@@ -1,6 +1,8 @@
 package no.bryggerkonkurranse.resource
 
 import jakarta.validation.Valid
+import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.tags.Tag
 import no.bryggerkonkurranse.configuration.AUTH_VERSION
 import no.bryggerkonkurranse.configuration.COMPETITIONS_API_PATH
 import no.bryggerkonkurranse.configuration.SessionUser
@@ -35,9 +37,11 @@ import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
 
 @RestController
+@Tag(name = "Judging")
 @RequestMapping("$COMPETITIONS_API_PATH/{competitionId}", version = AUTH_VERSION)
 class JudgingResource(private val judging: JudgingService, private val plan: JudgingPlanService) {
     @PutMapping("/judging/entries/{entryId}/disqualification")
+    @Operation(summary = "Disqualify a competition entry")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun disqualifyEntry(
         @PathVariable competitionId: UUID,
@@ -47,6 +51,7 @@ class JudgingResource(private val judging: JudgingService, private val plan: Jud
     ) = plan.disqualify(competitionId, authentication.userId, entryId, body)
 
     @DeleteMapping("/judging/entries/{entryId}/disqualification")
+    @Operation(summary = "Reinstate a disqualified competition entry")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun reinstateEntry(
         @PathVariable competitionId: UUID,
@@ -55,6 +60,7 @@ class JudgingResource(private val judging: JudgingService, private val plan: Jud
     ) = plan.reinstate(competitionId, authentication.userId, entryId)
 
     @GetMapping("/judging")
+    @Operation(summary = "Get the judging workspace")
     fun getJudgingWorkspace(
         @PathVariable competitionId: UUID,
         authentication: Authentication,
@@ -62,6 +68,7 @@ class JudgingResource(private val judging: JudgingService, private val plan: Jud
         ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(judging.workspace(competitionId, authentication.userId))
 
     @PostMapping("/judging")
+    @Operation(summary = "Assign a judge to an entry")
     @ResponseStatus(HttpStatus.CREATED)
     fun assignJudge(
         @PathVariable competitionId: UUID,
@@ -70,6 +77,7 @@ class JudgingResource(private val judging: JudgingService, private val plan: Jud
     ): OrganizerAssignment = judging.assign(competitionId, authentication.userId, body)
 
     @DeleteMapping("/judging/{assignmentId}")
+    @Operation(summary = "Remove a judge assignment")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun removeJudgeAssignment(
         @PathVariable competitionId: UUID,
@@ -78,6 +86,7 @@ class JudgingResource(private val judging: JudgingService, private val plan: Jud
     ) = judging.remove(competitionId, authentication.userId, assignmentId)
 
     @PutMapping("/judging/sites/{siteId}")
+    @Operation(summary = "Update a judging site")
     fun updateJudgingSite(
         @PathVariable competitionId: UUID,
         @PathVariable siteId: UUID,
@@ -86,6 +95,7 @@ class JudgingResource(private val judging: JudgingService, private val plan: Jud
     ): JudgingSite = plan.updateSite(competitionId, authentication.userId, siteId, body)
 
     @PostMapping("/judging/rounds")
+    @Operation(summary = "Create a judging round")
     @ResponseStatus(HttpStatus.CREATED)
     fun createJudgingRound(
         @PathVariable competitionId: UUID,
@@ -94,6 +104,7 @@ class JudgingResource(private val judging: JudgingService, private val plan: Jud
     ): JudgingRound = plan.createRound(competitionId, authentication.userId, body)
 
     @PostMapping("/judging/panels")
+    @Operation(summary = "Create a judging panel")
     @ResponseStatus(HttpStatus.CREATED)
     fun createJudgingPanel(
         @PathVariable competitionId: UUID,
@@ -102,6 +113,7 @@ class JudgingResource(private val judging: JudgingService, private val plan: Jud
     ): JudgingPanel = plan.createPanel(competitionId, authentication.userId, body)
 
     @PutMapping("/judging/rounds/{roundId}/panel")
+    @Operation(summary = "Assign a panel to a judging round")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun updateJudgingPanel(
         @PathVariable competitionId: UUID,
@@ -111,6 +123,7 @@ class JudgingResource(private val judging: JudgingService, private val plan: Jud
     ) = plan.assignPanel(competitionId, authentication.userId, roundId, body.panelId)
 
     @DeleteMapping("/judging/rounds/{roundId}")
+    @Operation(summary = "Delete a judging round")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun deleteJudgingRound(
         @PathVariable competitionId: UUID,
@@ -119,6 +132,7 @@ class JudgingResource(private val judging: JudgingService, private val plan: Jud
     ) = plan.deleteRound(competitionId, authentication.userId, roundId)
 
     @PostMapping("/judging/rounds/{roundId}/close")
+    @Operation(summary = "Close a judging round")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun closeJudgingRound(
         @PathVariable competitionId: UUID,
@@ -127,6 +141,7 @@ class JudgingResource(private val judging: JudgingService, private val plan: Jud
     ) = plan.closeRound(competitionId, authentication.userId, roundId)
 
     @GetMapping("/judge-assignments")
+    @Operation(summary = "List the current judge's assignments")
     fun listJudgeAssignments(
         @PathVariable competitionId: UUID,
         authentication: Authentication,
@@ -134,6 +149,7 @@ class JudgingResource(private val judging: JudgingService, private val plan: Jud
         ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(judging.assignedBeers(competitionId, authentication.userId))
 
     @PutMapping("/judge-assignments/{assignmentId}")
+    @Operation(summary = "Save a judge review")
     fun saveJudgeReview(
         @PathVariable competitionId: UUID,
         @PathVariable assignmentId: UUID,
@@ -142,6 +158,7 @@ class JudgingResource(private val judging: JudgingService, private val plan: Jud
     ): JudgeAssignment = judging.review(competitionId, authentication.userId, assignmentId, body)
 
     @PutMapping("/judge-assignments/{assignmentId}/disqualification")
+    @Operation(summary = "Disqualify an assigned entry")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun disqualifyAssignedEntry(
         @PathVariable competitionId: UUID,

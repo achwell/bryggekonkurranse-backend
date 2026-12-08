@@ -1,6 +1,8 @@
 package no.bryggerkonkurranse.resource
 
 import jakarta.validation.Valid
+import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Validator
 import no.bryggerkonkurranse.configuration.AUTH_VERSION
 import no.bryggerkonkurranse.configuration.STYLE_GUIDELINES_API_PATH
@@ -39,6 +41,7 @@ import java.time.DateTimeException
 import java.util.UUID
 
 @RestController
+@Tag(name = "Style guidelines")
 @RequestMapping(STYLE_GUIDELINES_API_PATH, version = AUTH_VERSION)
 class StyleGuidelineResource(
     private val guidelines: StyleGuidelineService,
@@ -46,32 +49,39 @@ class StyleGuidelineResource(
     private val json: ObjectMapper,
 ) {
     @GetMapping
+    @Operation(summary = "List style guidelines")
     fun listStyleGuidelines(): List<StyleGuidelineSummary> = guidelines.listGuidelines()
 
     @GetMapping("/{guidelineId}")
+    @Operation(summary = "Get a style guideline and its versions")
     fun getStyleGuideline(@PathVariable guidelineId: UUID): StyleGuidelineDetails =
         guidelines.getGuideline(guidelineId)
 
     @PostMapping
+    @Operation(summary = "Create a style guideline")
     @ResponseStatus(HttpStatus.CREATED)
     fun createStyleGuideline(@Valid @RequestBody body: StyleGuidelineWrite): StyleGuidelineSummary =
         guidelines.createGuideline(body)
 
     @PutMapping("/{guidelineId}")
+    @Operation(summary = "Update a style guideline")
     fun updateStyleGuideline(
         @PathVariable guidelineId: UUID,
         @Valid @RequestBody body: StyleGuidelineWrite,
     ): StyleGuidelineSummary = guidelines.updateGuideline(guidelineId, body)
 
     @PutMapping("/{guidelineId}/default")
+    @Operation(summary = "Set the default style guideline")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun setDefaultStyleGuideline(@PathVariable guidelineId: UUID) = guidelines.setDefaultGuideline(guidelineId)
 
     @DeleteMapping("/{guidelineId}")
+    @Operation(summary = "Delete a style guideline")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun deleteStyleGuideline(@PathVariable guidelineId: UUID) = guidelines.deleteGuideline(guidelineId)
 
     @GetMapping("/{guidelineId}/versions/{versionId}")
+    @Operation(summary = "Get a style guideline version")
     fun getStyleGuidelineVersion(
         @PathVariable guidelineId: UUID,
         @PathVariable versionId: UUID,
@@ -81,6 +91,7 @@ class StyleGuidelineResource(
     }
 
     @PostMapping("/{guidelineId}/versions")
+    @Operation(summary = "Create a style guideline version")
     @ResponseStatus(HttpStatus.CREATED)
     fun createStyleGuidelineVersion(
         @PathVariable guidelineId: UUID,
@@ -88,6 +99,7 @@ class StyleGuidelineResource(
     ): StyleVersionDetails = guidelines.createVersion(guidelineId, body)
 
     @PostMapping("/{guidelineId}/versions/import", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
+    @Operation(summary = "Import and merge a style guideline version")
     @ResponseStatus(HttpStatus.CREATED)
     fun importStyleGuidelineVersion(
         @PathVariable guidelineId: UUID,
@@ -106,6 +118,7 @@ class StyleGuidelineResource(
     }
 
     @PostMapping("/{guidelineId}/versions/import-preview", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
+    @Operation(summary = "Preview a style guideline version import")
     fun previewStyleGuidelineImport(
         @PathVariable guidelineId: UUID,
         @RequestPart("file") file: MultipartFile,
@@ -128,6 +141,7 @@ class StyleGuidelineResource(
     }
 
     @PutMapping("/{guidelineId}/versions/{versionId}/source", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
+    @Operation(summary = "Upload the source file for a style guideline version")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun uploadStyleGuidelineVersionSource(
         @PathVariable guidelineId: UUID,
@@ -172,6 +186,7 @@ class StyleGuidelineResource(
         ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, backendText("backendStyleImportUnrecognized"))
 
     @PutMapping("/{guidelineId}/versions/{versionId}")
+    @Operation(summary = "Update a style guideline version")
     fun updateStyleGuidelineVersion(
         @PathVariable guidelineId: UUID,
         @PathVariable versionId: UUID,
@@ -180,11 +195,13 @@ class StyleGuidelineResource(
     ): StyleVersionDetails = guidelines.updateVersion(guidelineId, versionId, body, ifMatch)
 
     @PutMapping("/{guidelineId}/versions/{versionId}/default")
+    @Operation(summary = "Set the default style guideline version")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun setDefaultStyleVersion(@PathVariable guidelineId: UUID, @PathVariable versionId: UUID) =
         guidelines.setDefaultVersion(guidelineId, versionId)
 
     @DeleteMapping("/{guidelineId}/versions/{versionId}")
+    @Operation(summary = "Delete a style guideline version")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun deleteStyleGuidelineVersion(@PathVariable guidelineId: UUID, @PathVariable versionId: UUID) =
         guidelines.deleteVersion(guidelineId, versionId)

@@ -1,6 +1,7 @@
 package no.bryggerkonkurranse.model
 
 import jakarta.validation.constraints.Min
+import jakarta.validation.constraints.NotEmpty
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Size
 import java.time.LocalDate
@@ -10,17 +11,20 @@ data class CompetitionWrite(
     @field:NotBlank @field:Size(max = 160) val name: String,
     val eventDate: LocalDate? = null,
     @field:Size(max = 8000) val description: String? = null,
-    val styleVersionIds: List<UUID?>? = null,
-    val judgingStages: List<JudgingStage?>? = null,
+    @field:Size(max = 100) val styleVersionIds: List<UUID> = emptyList(),
+    @field:NotEmpty @field:Size(max = 3) val judgingStages: List<JudgingStage> = JudgingStage.entries,
     @field:Min(1) val preliminaryAdvances: Int? = null,
     @field:Min(1) val categoryFinalAdvances: Int? = null,
     val registrationDeadline: LocalDate? = null,
     val shareCategoryReviews: Boolean? = null,
-    val styleCategorySelections: List<CompetitionCategorySelection?>? = null,
+    @field:ValidElements @field:Size(max = 100) val styleCategorySelections: List<CompetitionCategorySelection> = emptyList(),
     val showJudgeNames: Boolean? = null,
 )
 
-data class CompetitionCategorySelection(val versionId: UUID, val categoryNumbers: List<Int?>)
+data class CompetitionCategorySelection(
+    val versionId: UUID,
+    @field:NotEmpty @field:Size(max = 100) val categoryNumbers: List<@Min(1) Int>,
+)
 
 data class CompetitionDetails(
     val id: UUID,
@@ -52,5 +56,5 @@ data class CompetitionStyleVersion(
     val guidelineName: String,
     val versionId: UUID,
     val versionLabel: String,
-    val categoryNumbers: List<Int>? = null,
+    val categoryNumbers: List<Int> = emptyList(),
 )

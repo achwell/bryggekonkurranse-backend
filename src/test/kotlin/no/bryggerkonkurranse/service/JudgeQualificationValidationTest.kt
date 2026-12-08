@@ -23,8 +23,8 @@ class JudgeQualificationValidationTest {
     }
 
     @Test
-    fun `rejects empty null and duplicate qualifications with required message`() {
-        for (qualifications in listOf(emptyList(), listOf(null), listOf(JudgeQualification.BJCP, JudgeQualification.BJCP))) {
+    fun `rejects empty and duplicate qualifications with required message`() {
+        for (qualifications in listOf(emptyList(), listOf(JudgeQualification.BJCP, JudgeQualification.BJCP))) {
             val error = assertThrows(ResponseStatusException::class.java) { validateJudgeQualifications(qualifications) }
             assertEquals(HttpStatus.BAD_REQUEST, error.statusCode)
             assertEquals(messages.text(Locale.forLanguageTag("nb"), "backendQualificationRequired"), error.reason)

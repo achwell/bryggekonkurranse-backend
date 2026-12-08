@@ -77,7 +77,7 @@ class JudgingService(
             round.copy(ineligibleJudgeIds = judges.map { it.id }.filter { it in ineligible })
         }
         val activeCategories = entriesInCompetition.map { it.catalogStyle.category() }.toSet()
-        val (activeSites, inactiveSites) = sites.partition { JudgingCategory(it.versionId, it.categoryNumber) in activeCategories }
+        val [activeSites, inactiveSites] = sites.partition { JudgingCategory(it.versionId, it.categoryNumber) in activeCategories }
         val roundSiteIds = rounds.map { it.siteId }.toSet()
         return JudgingWorkspace(judges, beers, activeSites, roundsWithEligibility, inactiveSites.filter { it.id in roundSiteIds },
             !competition.judgingStarted, plan.panels(competitionId)
@@ -92,7 +92,7 @@ class JudgingService(
         val round = rounds.firstOrNull { it.id == body.roundId } ?: throw notFound()
         val site = plan.sites(competitionId).first { it.id == round.siteId }
         if (round.closed) throw closed()
-        if (round.panelJudgeIds != null) throw panelManaged()
+        if (round.panelManaged) throw panelManaged()
         if (body.entryId !in round.entryIds || body.judgeId !in site.judgeIds) {
             throw ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, backendText("backendAssignmentNeedsRoundSite"))
         }
@@ -119,7 +119,7 @@ class JudgingService(
         val assignment = assignments.findByIdAndEntryCompetitionId(assignmentId, competitionId) ?: throw notFound()
         val round = plan.rounds(competitionId).firstOrNull { it.id == assignment.roundId }
         if (round?.closed == true) throw closed()
-        if (round?.panelJudgeIds != null) throw panelManaged()
+        if (round?.panelManaged == true) throw panelManaged()
         assignments.delete(assignment)
     }
 

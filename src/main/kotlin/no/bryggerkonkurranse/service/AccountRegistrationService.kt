@@ -48,7 +48,7 @@ class AccountRegistrationService(
         saveWithUniqueEmail { users.flush() }
     }
 
-    fun updateJudgeQualifications(user: User, qualifications: List<JudgeQualification?>) {
+    fun updateJudgeQualifications(user: User, qualifications: List<JudgeQualification>) {
         val selected = validateJudgeQualifications(qualifications)
         user.judgeQualifications.retainAll(selected)
         user.judgeQualifications.addAll(selected)
@@ -64,8 +64,8 @@ class AccountRegistrationService(
     }
 }
 
-internal fun validateJudgeQualifications(qualifications: List<JudgeQualification?>): Set<JudgeQualification> {
-    val selected = qualifications.filterNotNull().toSet()
+internal fun validateJudgeQualifications(qualifications: List<JudgeQualification>): Set<JudgeQualification> {
+    val selected = qualifications.toSet()
     if (selected.isEmpty() || selected.size != qualifications.size) {
         throw ResponseStatusException(HttpStatus.BAD_REQUEST, backendText("backendQualificationRequired"))
     }

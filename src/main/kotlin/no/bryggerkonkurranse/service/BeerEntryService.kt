@@ -133,7 +133,7 @@ class BeerEntryService(
             judgingPlan.syncSites(competitionId)
         } else {
             entry.measurements = body.measurements(entry.beverageType, required = false) ?: entry.measurements
-            if (body.fieldValues != null || entry.fieldValues.isEmpty()) {
+            if (body.fieldValues.isNotEmpty() || entry.fieldValues.isEmpty()) {
                 guidelines.lockByStyleId(body.styleId)
                 val recorded = recordFields(entry.catalogStyle, body.fieldValues)
                 entry.fieldValues.clear()
@@ -156,10 +156,10 @@ class BeerEntryService(
         judgingPlan.syncSites(competitionId)
     }
 
-    private fun recordFields(style: BeerStyle, submitted: Map<UUID, String?>?): List<RecordedEntryField> {
+    private fun recordFields(style: BeerStyle, submitted: Map<UUID, String?>): List<RecordedEntryField> {
         val styleId = checkNotNull(style.id)
         val fields = style.entryFields
-        val values = submitted.orEmpty()
+        val values = submitted
         if (!fields.map { it.id }.toSet().containsAll(values.keys)) {
             throw invalidFields(backendText("backendEntryFieldsWrongStyle"))
         }

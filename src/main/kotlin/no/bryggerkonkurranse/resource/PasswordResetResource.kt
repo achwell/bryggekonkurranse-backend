@@ -1,5 +1,6 @@
 package no.bryggerkonkurranse.resource
 
+import io.swagger.v3.oas.annotations.Operation
 import jakarta.validation.Valid
 import no.bryggerkonkurranse.configuration.AUTH_API_PATH
 import no.bryggerkonkurranse.configuration.AUTH_VERSION
@@ -19,6 +20,7 @@ import java.util.Locale
 @RequestMapping("$AUTH_API_PATH/password-reset", version = AUTH_VERSION)
 class PasswordResetResource(private val reset: PasswordResetService, private val mailer: PasswordResetMailer) {
     @PostMapping("/request")
+    @Operation(summary = "Request a password reset email")
     @ResponseStatus(HttpStatus.ACCEPTED)
     fun requestPasswordReset(@Valid @RequestBody body: PasswordResetRequest, locale: Locale) {
         mailer.requireConfigured()
@@ -26,6 +28,7 @@ class PasswordResetResource(private val reset: PasswordResetService, private val
     }
 
     @PostMapping("/confirm")
+    @Operation(summary = "Set a new password using a reset token")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun confirmPasswordReset(@Valid @RequestBody body: PasswordResetConfirmation) {
         reset.confirm(body)

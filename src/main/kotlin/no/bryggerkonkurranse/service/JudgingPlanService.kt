@@ -203,7 +203,7 @@ class JudgingPlanService(
         if (activeReviews.any { it.score == null } || !activeReviews.map { it.entry.id }.toSet().containsAll(activeEntryIds)) {
             throw conflict(backendText("backendRoundNeedsCompletedAssignments"))
         }
-        if (round.panelJudgeIds != null && activeEntryIds.isNotEmpty()) {
+        if (round.panelManaged && activeEntryIds.isNotEmpty()) {
             val judgesByEntry = activeReviews.groupBy { it.entry.id }
             val panel = round.panelJudgeIds.toSet()
             if (panel.size < 2 || activeEntryIds.any { id ->
@@ -220,10 +220,9 @@ class JudgingPlanService(
         plan.closeRound(roundId)
     }
 
-    private fun distinctIds(ids: List<UUID?>): Set<UUID> =
-        ids.filterNotNull().toSet().also {
-            if (it.size != ids.size) throw invalid(backendText("backendDuplicateSelection"))
-        }
+    private fun distinctIds(ids: List<UUID>): Set<UUID> = ids.toSet().also {
+        if (it.size != ids.size) throw invalid(backendText("backendDuplicateSelection"))
+    }
 
     private fun findJudges(ids: Set<UUID>) =
         if (ids.isEmpty()) emptyList() else users.findAllWithRoleAndIdIn(Role.JUDGE, ids)

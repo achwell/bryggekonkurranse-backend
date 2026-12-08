@@ -4,6 +4,8 @@ import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
+import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.tags.Tag
 import no.bryggerkonkurranse.configuration.AUTH_VERSION
 import no.bryggerkonkurranse.configuration.COMPETITIONS_API_PATH
 import no.bryggerkonkurranse.configuration.SessionUser
@@ -28,9 +30,11 @@ import java.util.Locale
 import java.util.UUID
 
 @RestController
+@Tag(name = "Competition results")
 @RequestMapping("$COMPETITIONS_API_PATH/{competitionId}/results", version = AUTH_VERSION)
 class CompetitionResultsResource(private val results: CompetitionResultsService) {
     @GetMapping
+    @Operation(summary = "Get published competition results")
     fun getCompetitionResults(
         @PathVariable competitionId: UUID,
         authentication: Authentication,
@@ -38,6 +42,7 @@ class CompetitionResultsResource(private val results: CompetitionResultsService)
         ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(results.getPublished(competitionId, authentication.userId))
 
     @GetMapping("/{entryId}/judge-sheets.pdf", produces = [MediaType.APPLICATION_PDF_VALUE])
+    @Operation(summary = "Download judge sheets for an entry")
     @ApiResponse(
         responseCode = "200",
         description = "Published judge sheets",
@@ -56,6 +61,7 @@ class CompetitionResultsResource(private val results: CompetitionResultsService)
     )
 
     @GetMapping("/rounds/{roundId}/{entryId}/judge-sheets.pdf", produces = [MediaType.APPLICATION_PDF_VALUE])
+    @Operation(summary = "Download judge sheets for an entry in a round")
     @ApiResponse(
         responseCode = "200",
         description = "Own judge sheets from a closed round",
@@ -75,6 +81,7 @@ class CompetitionResultsResource(private val results: CompetitionResultsService)
     )
 
     @GetMapping("/judge-sheets.pdf", produces = [MediaType.APPLICATION_PDF_VALUE])
+    @Operation(summary = "Download judge sheets for the competition")
     @ApiResponse(
         responseCode = "200",
         description = "Published judge sheets for the competition",
@@ -105,6 +112,7 @@ class CompetitionResultsResource(private val results: CompetitionResultsService)
             .body(pdf)
 
     @GetMapping("/preview")
+    @Operation(summary = "Preview competition results before publication")
     fun previewCompetitionResults(
         @PathVariable competitionId: UUID,
         authentication: Authentication,
@@ -112,6 +120,7 @@ class CompetitionResultsResource(private val results: CompetitionResultsService)
         ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(results.preview(competitionId, authentication.userId))
 
     @PostMapping("/publish")
+    @Operation(summary = "Publish competition results")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun publishCompetitionResults(@PathVariable competitionId: UUID, authentication: Authentication) =
         results.publish(competitionId, authentication.userId)

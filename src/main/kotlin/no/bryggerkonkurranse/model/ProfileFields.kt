@@ -62,7 +62,7 @@ data class ProfileFields(
     val breweryName: String? = null,
 
     @field:Size(max = 5)
-    val judgeQualifications: List<JudgeQualification?>? = null,
+    val judgeQualifications: List<JudgeQualification> = emptyList(),
 ) {
     fun normalized() = ProfileFields(
         firstName = firstName?.trim(),
@@ -74,6 +74,7 @@ data class ProfileFields(
         phone = phone?.trim(),
         email = email?.let(::normalizeEmail),
         breweryName = breweryName?.trim()?.takeIf(String::isNotEmpty),
+        judgeQualifications = judgeQualifications,
     )
 
     fun fullName(): String = listOfNotNull(firstName, middleName, lastName).joinToString(" ")

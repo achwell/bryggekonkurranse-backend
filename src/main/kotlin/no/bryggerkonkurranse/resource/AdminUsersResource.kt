@@ -1,5 +1,6 @@
 package no.bryggerkonkurranse.resource
 
+import io.swagger.v3.oas.annotations.Operation
 import no.bryggerkonkurranse.configuration.ADMIN_USERS_API_PATH
 import no.bryggerkonkurranse.configuration.AUTH_VERSION
 import no.bryggerkonkurranse.configuration.SessionUser
@@ -39,6 +40,7 @@ class AdminUsersResource(
     private val registrations: AccountRegistrationService,
 ) {
     @GetMapping
+    @Operation(summary = "List users for administration")
     @Transactional(readOnly = true)
     fun listUsers(): ResponseEntity<List<AdminUser>> {
         val entries = accounts.findAllByOrderByUserDisplayNameAsc().map { account ->
@@ -54,12 +56,14 @@ class AdminUsersResource(
     }
 
     @PostMapping
+    @Operation(summary = "Create a user")
     @ResponseStatus(HttpStatus.CREATED)
     fun createUser(@Validated(CompleteProfile::class) @RequestBody registration: Registration) {
         registrations.create(registration)
     }
 
     @PutMapping("/{id}")
+    @Operation(summary = "Update a user's profile, roles and judge qualifications")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Transactional
     fun updateUser(
@@ -75,12 +79,13 @@ class AdminUsersResource(
         user.roles.retainAll(roles)
         user.roles.addAll(roles)
         if (Role.JUDGE in roles) {
-            body.judgeQualifications?.let { registrations.updateJudgeQualifications(user, it) }
+            body.judgeQualifications.takeIf { it.isNotEmpty() }?.let { registrations.updateJudgeQualifications(user, it) }
         }
         registrations.updateProfile(user, body.profile)
     }
 
     @DeleteMapping("/{id}")
+    @Operation(summary = "Delete a user")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Transactional
     fun deleteUser(@PathVariable id: UUID, authentication: Authentication) {
@@ -94,8 +99,5 @@ class AdminUsersResource(
         users.delete(user)
     }
 
-    private fun validRoles(roles: Set<Role?>): Set<Role> =
-        roles.mapTo(mutableSetOf()) { role ->
-            role ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, backendText("backendNullRoles"))
-        }
+    private fun validRoles(roles: Set<Role>): Set<Role> = roles
 }

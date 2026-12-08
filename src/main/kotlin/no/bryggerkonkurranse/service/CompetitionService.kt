@@ -66,7 +66,7 @@ class CompetitionService(
             body.preliminaryAdvances ?: 1,
             body.categoryFinalAdvances ?: 1,
         )
-        val selected = body.styleVersionIds?.let(::selectedVersions) ?: listOfNotNull(defaultVersion())
+        val selected = body.styleVersionIds.takeIf { it.isNotEmpty() }?.let(::selectedVersions) ?: listOfNotNull(defaultVersion())
         competition.styleVersions.addAll(selected)
         val restrictions = categoryRestrictions(body.styleCategorySelections.orEmpty(), selected)
         if (restrictions.isNotEmpty()) persist(competition)
@@ -90,13 +90,12 @@ class CompetitionService(
             }
             competition.configureStages(stages, preliminary, categoryFinal)
         }
-        val selected = body.styleVersionIds?.let(::selectedVersions) ?: competition.styleVersions.toList()
+        val selected = body.styleVersionIds.takeIf { it.isNotEmpty() }?.let(::selectedVersions) ?: competition.styleVersions.toList()
         val selectedIds = selected.map { it.id }.toSet()
         if (!selectedIds.containsAll(entries.findUsedVersionIds(id))) {
             throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendVersionUsedByEntry"))
         }
-        val restrictions = body.styleCategorySelections?.let { categoryRestrictions(it, selected) }
-            ?: competition.styleCategories.filter { it.versionId in selectedIds }.toSet()
+        val restrictions = categoryRestrictions(body.styleCategorySelections, selected)
         val restrictedVersions = restrictions.map { it.versionId }.toSet()
         if (restrictedVersions.isNotEmpty() && entries.findUsedCategories(id).any {
                 it.versionId in restrictedVersions && it !in restrictions
@@ -205,8 +204,8 @@ class CompetitionService(
             ?: versions.findFirstByGuidelineIdOrderByLabelDesc(guidelineId)
     }
 
-    private fun selectedVersions(versionIds: List<UUID?>): List<StyleGuidelineVersion> {
-        val ids = versionIds.filterNotNull().toSet()
+    private fun selectedVersions(versionIds: List<UUID>): List<StyleGuidelineVersion> {
+        val ids = versionIds.toSet()
         if (ids.size != versionIds.size) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, backendText("backendVersionsUnique"))
         }
@@ -222,15 +221,15 @@ class CompetitionService(
     }
 
     private fun categoryRestrictions(
-        selections: List<CompetitionCategorySelection?>, versions: List<StyleGuidelineVersion>,
+        selections: List<CompetitionCategorySelection>, versions: List<StyleGuidelineVersion>,
     ): Set<CompetitionStyleCategory> {
         val invalid = { ResponseStatusException(HttpStatus.BAD_REQUEST, backendText("backendInvalidCompetitionCategories")) }
-        val selected = selections.filterNotNull()
+        val selected = selections
         if (selected.size != selections.size || selected.distinctBy { it.versionId }.size != selected.size) throw invalid()
         val versionsById = versions.associateBy { it.id }
         return selected.flatMap { selection ->
             val version = versionsById[selection.versionId] ?: throw invalid()
-            val numbers = selection.categoryNumbers.filterNotNull().toSet()
+            val numbers = selection.categoryNumbers.toSet()
             if (numbers.isEmpty() || numbers.size != selection.categoryNumbers.size ||
                 !version.categories.map { it.number }.containsAll(numbers)
             ) throw invalid()
@@ -239,8 +238,8 @@ class CompetitionService(
     }
 
     private fun requestedStages(body: CompetitionWrite): List<JudgingStage>? =
-        body.judgingStages?.let { stages ->
-            val selected = stages.filterNotNull()
+        body.judgingStages.takeIf { it.isNotEmpty() }?.let { stages ->
+            val selected = stages
             if (selected.isEmpty() || selected.size != stages.size || selected != selected.distinct().sorted()) {
                 throw ResponseStatusException(HttpStatus.BAD_REQUEST, backendText("backendInvalidStages"))
             }
@@ -266,7 +265,7 @@ class CompetitionService(
             val categories = styleCategories.filter { it.versionId == versionId }.map { it.categoryNumber }.sorted()
             CompetitionStyleVersion(
                 checkNotNull(version.guideline.id), version.guideline.name, versionId, version.label,
-                categories.takeIf { it.isNotEmpty() },
+                categories,
             )
         }.sortedWith(compareBy({ it.guidelineId != defaultId }, { it.guidelineName })),
         coOrganizers.map { checkNotNull(it.id) }.sorted(),

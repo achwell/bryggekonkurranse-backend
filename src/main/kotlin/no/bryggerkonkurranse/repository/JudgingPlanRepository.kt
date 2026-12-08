@@ -132,7 +132,8 @@ class JudgingPlanRepository(private val jdbc: JdbcTemplate) {
                 JudgingRound(
                     id, UUID.fromString(row.getString("site_id")), JudgingStage.valueOf(row.getString("stage")),
                     row.getString("name"), row.getBoolean("closed"), entries[id].orEmpty(),
-                    panelJudgeIds = if (row.getBoolean("panel_managed")) panelMembers[id].orEmpty() else null,
+                    panelJudgeIds = panelMembers[id].orEmpty(),
+                    panelManaged = row.getBoolean("panel_managed"),
                     panelId = row.getString("panel_id")?.let(UUID::fromString),
                 )
             },
@@ -186,7 +187,7 @@ class JudgingPlanRepository(private val jdbc: JdbcTemplate) {
     fun insertRound(round: JudgingRound) {
         jdbc.update(
             "INSERT INTO judging_rounds (id, site_id, stage, name, panel_managed) VALUES (?, ?, ?, ?, ?)",
-            round.id.toString(), round.siteId.toString(), round.stage.name, round.name, round.panelJudgeIds != null,
+            round.id.toString(), round.siteId.toString(), round.stage.name, round.name, round.panelManaged,
         )
         jdbc.batchUpdate(
             "INSERT INTO judging_round_entries (round_id, entry_id) VALUES (?, ?)",
