@@ -250,7 +250,6 @@ FROM (SELECT e.id                                                             AS
 INSERT INTO competition_judge_numbers (competition_id, judge_id, judge_number)
 SELECT @test_competition, CONCAT('e1000000-0000-4000-8000-', LPAD(seq, 12, '0')), seq - 10
 FROM seq_11_to_16;
-
 INSERT INTO judging_assignments (id, round_id, entry_id, judge_id)
 SELECT UUID(), r.id, re.entry_id, sj.judge_id
 FROM judging_rounds r
