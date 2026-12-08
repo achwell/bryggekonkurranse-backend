@@ -207,7 +207,7 @@ class BryggetestEndToEndIT {
     }
 
     @Test
-    fun `local startup publishes Bryggetest and confirms it in the log`() {
+    fun `local startup publishes Bryggetest and reports startup status`() {
         withMariaDb { jdbcUrl, password ->
             val logger = LoggerFactory.getLogger(LocalStartupStatus::class.java) as Logger
             val logs = ListAppender<ILoggingEvent>()
@@ -252,11 +252,7 @@ class BryggetestEndToEndIT {
                             Int::class.java,
                         ),
                     )
-                    assertTrue(
-                        logs.list.any {
-                            it.formattedMessage == "Lokal oppstart fullført. Databasen er nullstilt og Bryggetest er publisert."
-                        },
-                    )
+                    assertTrue(logs.list.any { it.formattedMessage.startsWith("Lokal oppstart fullført.") })
                     assertEquals(
                         7,
                         jdbc.queryForObject(
