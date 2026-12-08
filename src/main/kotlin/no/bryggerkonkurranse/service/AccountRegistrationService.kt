@@ -31,14 +31,18 @@ class AccountRegistrationService(
         val profile = registration.profile.normalized()
         val user = User(profile.fullName().take(255), profile = profile.toEntity())
         val passwordHash = checkNotNull(passwords.encode(registration.password))
-        val firstUser = jdbc.update(
-            "UPDATE registration_state SET first_user_created = TRUE WHERE first_user_created = FALSE",
-        ) == 1
+        val firstUser =
+            jdbc.update(
+                "UPDATE registration_state SET first_user_created = TRUE WHERE first_user_created = FALSE",
+            ) == 1
         user.roles.add(if (firstUser) Role.ADMIN else Role.BREWER)
         saveWithUniqueEmail { accounts.saveAndFlush(LocalAccount(passwordHash, user)) }
     }
 
-    fun updateProfile(user: User, fields: ProfileFields) {
+    fun updateProfile(
+        user: User,
+        fields: ProfileFields,
+    ) {
         val profile = fields.normalized()
         if (user.profile?.email != profile.email) {
             accounts.findByUserId(checkNotNull(user.id))?.clearPasswordReset()
@@ -48,7 +52,10 @@ class AccountRegistrationService(
         saveWithUniqueEmail { users.flush() }
     }
 
-    fun updateJudgeQualifications(user: User, qualifications: List<JudgeQualification>) {
+    fun updateJudgeQualifications(
+        user: User,
+        qualifications: List<JudgeQualification>,
+    ) {
         val selected = validateJudgeQualifications(qualifications)
         user.judgeQualifications.retainAll(selected)
         user.judgeQualifications.addAll(selected)
@@ -76,8 +83,9 @@ internal fun validateJudgeQualifications(qualifications: List<JudgeQualification
 }
 
 internal fun emailConflictFor(exception: DataIntegrityViolationException): ResponseStatusException? {
-    val constraint = (exception.mostSpecificCause as? ConstraintViolationException)?.constraintName
-        ?: (exception.cause as? ConstraintViolationException)?.constraintName
+    val constraint =
+        (exception.mostSpecificCause as? ConstraintViolationException)?.constraintName
+            ?: (exception.cause as? ConstraintViolationException)?.constraintName
     val emailConstraint = constraint?.contains("uq_app_users_email", ignoreCase = true) == true
     return if (emailConstraint) {
         ResponseStatusException(HttpStatus.CONFLICT, backendText("backendEmailInUse"), exception)

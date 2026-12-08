@@ -9,13 +9,15 @@ import tools.jackson.module.kotlin.KotlinModule
 @Configuration
 class JacksonConfiguration {
     @Bean
-    fun kotlinNullCollectionsCustomizer() = JsonMapperBuilderCustomizer { builder ->
-        builder.addModule(
-            KotlinModule.Builder()
-                .enable(KotlinFeature.NullToEmptyCollection)
-                .enable(KotlinFeature.NullToEmptyMap)
-                .enable(KotlinFeature.StrictNullChecks)
-                .build(),
-        )
-    }
+    fun kotlinNullCollectionsCustomizer() =
+        JsonMapperBuilderCustomizer { builder ->
+            builder.addModule(
+                KotlinModule
+                    .Builder()
+                    .enable(KotlinFeature.NullToEmptyCollection)
+                    .enable(KotlinFeature.NullToEmptyMap)
+                    .enable(KotlinFeature.StrictNullChecks)
+                    .build(),
+            )
+        }
 }

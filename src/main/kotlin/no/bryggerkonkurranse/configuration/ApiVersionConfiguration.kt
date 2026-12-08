@@ -40,14 +40,21 @@ class ApiVersionConfiguration {
         }
 }
 
-private class SessionApiVersionFilter(private val versions: ApiVersionStrategy) : OncePerRequestFilter() {
-    private val sessionActions = PathPatternRequestMatcher.withDefaults().let { paths ->
-        OrRequestMatcher(paths.matcher(HttpMethod.POST, LOGIN_PATH), paths.matcher(HttpMethod.POST, LOGOUT_PATH))
-    }
+private class SessionApiVersionFilter(
+    private val versions: ApiVersionStrategy,
+) : OncePerRequestFilter() {
+    private val sessionActions =
+        PathPatternRequestMatcher.withDefaults().let { paths ->
+            OrRequestMatcher(paths.matcher(HttpMethod.POST, LOGIN_PATH), paths.matcher(HttpMethod.POST, LOGOUT_PATH))
+        }
 
     override fun shouldNotFilter(request: HttpServletRequest): Boolean = !sessionActions.matches(request)
 
-    override fun doFilterInternal(request: HttpServletRequest, response: HttpServletResponse, chain: FilterChain) {
+    override fun doFilterInternal(
+        request: HttpServletRequest,
+        response: HttpServletResponse,
+        chain: FilterChain,
+    ) {
         val hasParsedPath = ServletRequestPathUtils.hasParsedRequestPath(request)
         if (!hasParsedPath) ServletRequestPathUtils.parseAndCache(request)
         try {

@@ -1,8 +1,8 @@
 package no.bryggerkonkurranse.resource
 
-import jakarta.validation.Valid
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
+import jakarta.validation.Valid
 import no.bryggerkonkurranse.configuration.AUTH_VERSION
 import no.bryggerkonkurranse.configuration.COMPETITIONS_API_PATH
 import no.bryggerkonkurranse.configuration.SessionUser
@@ -30,7 +30,9 @@ import java.util.UUID
 @RestController
 @Tag(name = "Beer entries")
 @RequestMapping("$COMPETITIONS_API_PATH/{competitionId}/entries", version = AUTH_VERSION)
-class BeerEntryResource(private val entries: BeerEntryService) {
+class BeerEntryResource(
+    private val entries: BeerEntryService,
+) {
     @GetMapping
     @Operation(summary = "List beer entries in a competition")
     fun listBeerEntries(
@@ -41,8 +43,10 @@ class BeerEntryResource(private val entries: BeerEntryService) {
 
     @GetMapping("/styles")
     @Operation(summary = "List styles available for competition entries")
-    fun listEntryStyles(@PathVariable competitionId: UUID, authentication: Authentication): List<EntryStyleOption> =
-        entries.listStyles(competitionId, authentication.userId)
+    fun listEntryStyles(
+        @PathVariable competitionId: UUID,
+        authentication: Authentication,
+    ): List<EntryStyleOption> = entries.listStyles(competitionId, authentication.userId)
 
     @GetMapping("/styles/{styleId}/fields")
     @Operation(summary = "Get custom entry fields for a style")

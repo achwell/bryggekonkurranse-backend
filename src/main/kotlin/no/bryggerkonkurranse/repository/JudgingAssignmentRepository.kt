@@ -10,11 +10,25 @@ interface JudgingAssignmentRepository : JpaRepository<JudgingAssignment, UUID> {
     fun findAllByEntryCompetitionId(competitionId: UUID): List<JudgingAssignment>
 
     @EntityGraph(attributePaths = ["entry"])
-    fun findAllByEntryCompetitionIdAndJudgeIdOrderByEntryIdAsc(competitionId: UUID, judgeId: UUID): List<JudgingAssignment>
+    fun findAllByEntryCompetitionIdAndJudgeIdOrderByEntryIdAsc(
+        competitionId: UUID,
+        judgeId: UUID,
+    ): List<JudgingAssignment>
 
-    fun findByIdAndEntryCompetitionId(id: UUID, competitionId: UUID): JudgingAssignment?
+    fun findByIdAndEntryCompetitionId(
+        id: UUID,
+        competitionId: UUID,
+    ): JudgingAssignment?
 
-    fun findByIdAndEntryCompetitionIdAndJudgeId(id: UUID, competitionId: UUID, judgeId: UUID): JudgingAssignment?
+    fun findByIdAndEntryCompetitionIdAndJudgeId(
+        id: UUID,
+        competitionId: UUID,
+        judgeId: UUID,
+    ): JudgingAssignment?
 
-    fun existsByRoundIdAndEntryIdAndJudgeId(roundId: UUID, entryId: UUID, judgeId: UUID): Boolean
+    fun existsByRoundIdAndEntryIdAndJudgeId(
+        roundId: UUID,
+        entryId: UUID,
+        judgeId: UUID,
+    ): Boolean
 }

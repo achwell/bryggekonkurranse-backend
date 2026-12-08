@@ -24,9 +24,7 @@ class CompetitionResultPublication(
     @field:OneToOne(fetch = FetchType.LAZY, optional = false)
     @field:JoinColumn(name = "competition_id", nullable = false, unique = true)
     @field:OnDelete(action = OnDeleteAction.CASCADE) val competition: Competition,
-
     @field:Column(nullable = false) var publishedAt: Instant,
-
     @field:Column(nullable = false) var unscoredEntries: Int,
 ) {
     @Id
@@ -39,4 +37,3 @@ class CompetitionResultPublication(
     @OneToMany(mappedBy = "publication", cascade = [CascadeType.ALL], orphanRemoval = true)
     val rows: MutableList<CompetitionResultRow> = mutableListOf()
 }
-

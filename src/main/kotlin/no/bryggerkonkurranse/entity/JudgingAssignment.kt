@@ -24,11 +24,9 @@ class JudgingAssignment(
     @field:ManyToOne(fetch = FetchType.LAZY, optional = false)
     @field:JoinColumn(name = "entry_id", nullable = false)
     @field:OnDelete(action = OnDeleteAction.CASCADE) val entry: BeerEntry,
-
     @field:ManyToOne(fetch = FetchType.LAZY, optional = false)
     @field:JoinColumn(name = "judge_id", nullable = false)
     @field:OnDelete(action = OnDeleteAction.CASCADE) val judge: User,
-
     @field:JdbcTypeCode(SqlTypes.CHAR)
     @field:Column(nullable = false, length = 36) val roundId: UUID,
 ) {

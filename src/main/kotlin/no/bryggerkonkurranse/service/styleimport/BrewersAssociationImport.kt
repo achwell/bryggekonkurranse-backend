@@ -6,15 +6,24 @@ import no.bryggerkonkurranse.model.StyleProfileData
 import no.bryggerkonkurranse.model.StyleVersionWrite
 
 private val contentsEntry = Regex("""^(.+?)\s*\.{3,}\s*\d+$""")
-private val baFields = Regex(
-    """(?m)^(Color|Clarity|Perceived Malt Aroma & Flavor|Perceived Hop Aroma & Flavor|Perceived [Bb]itterness|Fermentation Characteristics|Body):\s*""",
-)
+private val baFields =
+    Regex(
+        """(?m)^(Color|Clarity|Perceived Malt Aroma & Flavor|Perceived Hop Aroma & Flavor|Perceived [Bb]itterness|Fermentation Characteristics|Body):\s*""",
+    )
 private val baStats = Regex("""(?m)^Original Gravity""")
 
-private data class BaCategory(val name: String, val styles: MutableList<BeerStyleData> = mutableListOf())
+private data class BaCategory(
+    val name: String,
+    val styles: MutableList<BeerStyleData> = mutableListOf(),
+)
 
 internal fun brewersAssociation(text: String): StyleVersionWrite {
-    val lines = text.lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
+    val lines =
+        text
+            .lineSequence()
+            .map(String::trim)
+            .filter(String::isNotEmpty)
+            .toList()
     val versionHeading = Regex("""^(\d{4}) Beer Style Guidelines$""")
     val label = requireNotNull(lines.take(10).firstNotNullOfOrNull(versionHeading::matchEntire)).groupValues[1]
     val contents = lines.indexOf("Table of Contents").also { require(it >= 0) }
@@ -26,9 +35,10 @@ internal fun brewersAssociation(text: String): StyleVersionWrite {
     var next = 0
     for (name in headings) {
         val key = name.headingKey()
-        val start = (next until body.size).firstOrNull { line ->
-            (1..3).any { count -> body.subList(line, (line + count).coerceAtMost(body.size)).joinToString("").headingKey() == key }
-        } ?: throw IllegalArgumentException("Missing BA heading")
+        val start =
+            (next until body.size).firstOrNull { line ->
+                (1..3).any { count -> body.subList(line, (line + count).coerceAtMost(body.size)).joinToString("").headingKey() == key }
+            } ?: throw IllegalArgumentException("Missing BA heading")
         val count = (1..3).first { body.subList(start, (start + it).coerceAtMost(body.size)).joinToString("").headingKey() == key }
         located += Triple(name, start, count)
         next = start + count
@@ -45,46 +55,64 @@ internal fun brewersAssociation(text: String): StyleVersionWrite {
         }
     }
     require(groups.isNotEmpty() && groups.all { it.styles.isNotEmpty() })
-    return StyleVersionWrite(label, groups.mapIndexed { index, group ->
-        StyleCategoryData(index + 1, group.name, group.styles)
-    })
+    return StyleVersionWrite(
+        label,
+        groups.mapIndexed { index, group ->
+            StyleCategoryData(index + 1, group.name, group.styles)
+        },
+    )
 }
 
 private fun String.headingKey() = lowercase().filter(Char::isLetterOrDigit)
 
-private fun baStyle(code: String, name: String, lines: List<String>): BeerStyleData {
+private fun baStyle(
+    code: String,
+    name: String,
+    lines: List<String>,
+): BeerStyleData {
     val text = lines.filterNot { it.all(Char::isDigit) }.joinToString("\n")
     val statStart = baStats.find(text)?.range?.first ?: text.length
     val stats = text.substring(statStart).pdfParagraph()
     val prose = text.substring(0, statStart)
     val headings = baFields.findAll(prose).toList()
     require(headings.isNotEmpty() || stats.isNotEmpty())
-    val fields = headings.mapIndexed { index, field ->
-        field.groupValues[1].lowercase() to prose.substring(
-            field.range.last + 1, headings.getOrNull(index + 1)?.range?.first ?: prose.length,
-        ).pdfParagraph()
-    }.toMap()
+    val fields =
+        headings
+            .mapIndexed { index, field ->
+                field.groupValues[1].lowercase() to
+                    prose
+                        .substring(
+                            field.range.last + 1,
+                            headings.getOrNull(index + 1)?.range?.first ?: prose.length,
+                        ).pdfParagraph()
+            }.toMap()
 
-    fun combine(vararg labels: String) = labels.mapNotNull { label ->
-        fields[label.lowercase()]?.takeIf(String::isNotBlank)?.let { "$label: $it" }
-    }.joinToString("\n").ifEmpty { null }
+    fun combine(vararg labels: String) =
+        labels
+            .mapNotNull { label ->
+                fields[label.lowercase()]?.takeIf(String::isNotBlank)?.let { "$label: $it" }
+            }.joinToString("\n")
+            .ifEmpty { null }
 
     val ebc = stats.pdfRange("""\((?=[\d.]+(?:\s*[-–—]\s*[\d.]+)?\s+EBC\))""")
     return BeerStyleData(
-        code, name,
+        code,
+        name,
         notes = text.trim().takeIf(String::isNotEmpty),
-        vitals = vitals(
-            stats.pdfRange("""Original Gravity\s*(?:\([^)]*\))?\s*""", """[01]\.\d{3}"""),
-            stats.pdfRange("""(?:Final Gravity|Apparent Extract)\s*(?:\([^)]*\))?\s*""", """[01]\.\d{3}"""),
-            stats.pdfRange("""\((?=[\d.]+%?(?:\s*[-–—]\s*[\d.]+)?%\))"""),
-            stats.pdfRange("""Hop Bitterness\s*\(IBU\)\s*"""),
-            if (ebc.first != null) ebc else stats.pdfRange("""Color SRM\s*\(EBC\)\s*""").toEbc(),
-        ),
-        profile = StyleProfileData(
-            aroma = combine("Perceived Malt Aroma & Flavor", "Perceived Hop Aroma & Flavor"),
-            look = combine("Color", "Clarity"),
-            flavor = combine("Perceived Malt Aroma & Flavor", "Perceived Hop Aroma & Flavor", "Perceived bitterness"),
-            mouthfeel = combine("Body", "Fermentation Characteristics"),
-        ),
+        vitals =
+            vitals(
+                stats.pdfRange("""Original Gravity\s*(?:\([^)]*\))?\s*""", """[01]\.\d{3}"""),
+                stats.pdfRange("""(?:Final Gravity|Apparent Extract)\s*(?:\([^)]*\))?\s*""", """[01]\.\d{3}"""),
+                stats.pdfRange("""\((?=[\d.]+%?(?:\s*[-–—]\s*[\d.]+)?%\))"""),
+                stats.pdfRange("""Hop Bitterness\s*\(IBU\)\s*"""),
+                if (ebc.first != null) ebc else stats.pdfRange("""Color SRM\s*\(EBC\)\s*""").toEbc(),
+            ),
+        profile =
+            StyleProfileData(
+                aroma = combine("Perceived Malt Aroma & Flavor", "Perceived Hop Aroma & Flavor"),
+                look = combine("Color", "Clarity"),
+                flavor = combine("Perceived Malt Aroma & Flavor", "Perceived Hop Aroma & Flavor", "Perceived bitterness"),
+                mouthfeel = combine("Body", "Fermentation Characteristics"),
+            ),
     )
 }

@@ -26,14 +26,33 @@ class JudgeSheetLanguageTest {
     private val messages = Messages()
     private val renderer = JudgeSheetPdf(EnglishJudgeSheetPdf(messages), messages)
     private val criterion = JudgeCriterion(4.0, "Detailed description", "Deduction reason")
-    private val assessment = JudgeSheet(
-        JudgeQualification.BJCP, SampleContainer.CAN, SampleFill.NORMAL, "Container note",
-        criterion, criterion, SampleColor.AMBER, SampleClarity.CLEAR, true,
-        criterion, criterion, SampleBody.MEDIUM, SampleCarbonation.HIGH,
-    )
-    private val style = RegisteredBeerStyle(
-        UUID.randomUUID(), UUID.randomUUID(), "Guidelines", "2025", 1, "Category", "A", "Example",
-    )
+    private val assessment =
+        JudgeSheet(
+            JudgeQualification.BJCP,
+            SampleContainer.CAN,
+            SampleFill.NORMAL,
+            "Container note",
+            criterion,
+            criterion,
+            SampleColor.AMBER,
+            SampleClarity.CLEAR,
+            true,
+            criterion,
+            criterion,
+            SampleBody.MEDIUM,
+            SampleCarbonation.HIGH,
+        )
+    private val style =
+        RegisteredBeerStyle(
+            UUID.randomUUID(),
+            UUID.randomUUID(),
+            "Guidelines",
+            "2025",
+            1,
+            "Category",
+            "A",
+            "Example",
+        )
     private val id = UUID.fromString("12345678-1234-1234-1234-123456789abc")
 
     @Test
@@ -46,11 +65,34 @@ class JudgeSheetLanguageTest {
             assertTrue(pdf.numberOfPages > 1)
             assertEquals("Judging sheet – Competition", pdf.documentInformation.title)
             listOf(
-                "Judging sheet", "Sample 123456781234", "Competition", "Category", "1A", "Example",
-                "Final", "25/11/2026", "BJCP", "Can", "Normal", "Container note",
-                "Aroma / bouquet", "Appearance", "Colour", "Amber", "Clarity", "Clear", "Particles",
-                "Flavour", "Mouthfeel", "Body", "Carbonation", "High", "Deduction reason",
-                "word1", "word700", "Total score 16 out of 50",
+                "Judging sheet",
+                "Sample 123456781234",
+                "Competition",
+                "Category",
+                "1A",
+                "Example",
+                "Final",
+                "25/11/2026",
+                "BJCP",
+                "Can",
+                "Normal",
+                "Container note",
+                "Aroma / bouquet",
+                "Appearance",
+                "Colour",
+                "Amber",
+                "Clarity",
+                "Clear",
+                "Particles",
+                "Flavour",
+                "Mouthfeel",
+                "Body",
+                "Carbonation",
+                "High",
+                "Deduction reason",
+                "word1",
+                "word700",
+                "Total score 16 out of 50",
             ).forEach { assertTrue(text.contains(it), "Missing $it from English PDF") }
             val withoutHeaders = text.replace("Judging sheet", "").replace("123456781234", "").replace(Regex("\\s+"), "")
             assertTrue(withoutHeaders.contains(feedback.replace(Regex("\\s+"), "")))

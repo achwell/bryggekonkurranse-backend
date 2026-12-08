@@ -32,7 +32,9 @@ internal class SessionUser(
 ) : SecurityUser(email, password, authorities)
 
 @Configuration
-class SecurityConfiguration(private val accounts: LocalAccountRepository) {
+class SecurityConfiguration(
+    private val accounts: LocalAccountRepository,
+) {
     @Bean
     fun passwordEncoder(): PasswordEncoder = Pbkdf2PasswordEncoder.defaultsForSpringSecurity_v5_8()
 
@@ -40,10 +42,15 @@ class SecurityConfiguration(private val accounts: LocalAccountRepository) {
     fun userDetailsService(): UserDetailsService =
         UserDetailsService { email ->
             val normalized = normalizeEmail(email)
-            val account = accounts.findByEmail(normalized)
-                ?: throw UsernameNotFoundException("Unknown account")
+            val account =
+                accounts.findByEmail(normalized)
+                    ?: throw UsernameNotFoundException("Unknown account")
             SessionUser(
-                checkNotNull(account.user.id), normalized, account.passwordHash, credentialDigest(account.passwordHash), account.user.roleAuthorities(),
+                checkNotNull(account.user.id),
+                normalized,
+                account.passwordHash,
+                credentialDigest(account.passwordHash),
+                account.user.roleAuthorities(),
             )
         }
 
@@ -58,24 +65,36 @@ class SecurityConfiguration(private val accounts: LocalAccountRepository) {
     private fun configureAccess(http: HttpSecurity) {
         http.authorizeHttpRequests { auth ->
             auth
-                .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                .dispatcherTypeMatchers(DispatcherType.ERROR)
+                .permitAll()
                 .requestMatchers(
-                    "$AUTH_API_PATH/csrf", "$AUTH_API_PATH/register", LOGIN_PATH,
-                    "$AUTH_API_PATH/password-reset/request", "$AUTH_API_PATH/password-reset/confirm",
-                    "/v3/api-docs", "/v3/api-docs/**", "/v3/api-docs.yaml", "/swagger-ui.html", "/swagger-ui/**",
+                    "$AUTH_API_PATH/csrf",
+                    "$AUTH_API_PATH/register",
+                    LOGIN_PATH,
+                    "$AUTH_API_PATH/password-reset/request",
+                    "$AUTH_API_PATH/password-reset/confirm",
+                    "/v3/api-docs",
+                    "/v3/api-docs/**",
+                    "/v3/api-docs.yaml",
+                    "/swagger-ui.html",
+                    "/swagger-ui/**",
                 ).permitAll()
-                .requestMatchers(HttpMethod.GET, "$MESSAGES_API_PATH/{language}").permitAll()
-                .requestMatchers(HttpMethod.HEAD, "$MESSAGES_API_PATH/{language}").permitAll()
+                .requestMatchers(HttpMethod.GET, "$MESSAGES_API_PATH/{language}")
+                .permitAll()
+                .requestMatchers(HttpMethod.HEAD, "$MESSAGES_API_PATH/{language}")
+                .permitAll()
                 .requestMatchers(HttpMethod.GET, STYLE_GUIDELINES_API_PATH, "$STYLE_GUIDELINES_API_PATH/**")
                 .access { authentication, _ -> authorize(authentication.get()) }
                 .requestMatchers(HttpMethod.HEAD, STYLE_GUIDELINES_API_PATH, "$STYLE_GUIDELINES_API_PATH/**")
                 .access { authentication, _ -> authorize(authentication.get()) }
                 .requestMatchers(
-                    ADMIN_USERS_API_PATH, "$ADMIN_USERS_API_PATH/**",
-                    STYLE_GUIDELINES_API_PATH, "$STYLE_GUIDELINES_API_PATH/**",
-                )
-                .access { authentication, _ -> authorize(authentication.get(), Role.ADMIN) }
-                .anyRequest().access { authentication, _ -> authorize(authentication.get()) }
+                    ADMIN_USERS_API_PATH,
+                    "$ADMIN_USERS_API_PATH/**",
+                    STYLE_GUIDELINES_API_PATH,
+                    "$STYLE_GUIDELINES_API_PATH/**",
+                ).access { authentication, _ -> authorize(authentication.get(), Role.ADMIN) }
+                .anyRequest()
+                .access { authentication, _ -> authorize(authentication.get()) }
         }
         http.exceptionHandling { errors ->
             errors.authenticationEntryPoint { _, response, _ ->
@@ -84,7 +103,10 @@ class SecurityConfiguration(private val accounts: LocalAccountRepository) {
         }
     }
 
-    private fun authorize(authentication: Authentication, requiredRole: Role? = null): AuthorizationDecision {
+    private fun authorize(
+        authentication: Authentication,
+        requiredRole: Role? = null,
+    ): AuthorizationDecision {
         val principal = authentication.principal
         if (principal !is SessionUser) {
             if (principal is SecurityUser) throw CredentialsExpiredException("Sign in again")

@@ -31,5 +31,8 @@ interface EntryStyleRepository : Repository<BeerStyle, UUID> {
         order by case when g.id = :defaultId then 0 else 1 end, g.name, c.number, s.code
         """,
     )
-    fun listForVersions(versionIds: Set<UUID>, defaultId: UUID?): List<EntryStyleOption>
+    fun listForVersions(
+        versionIds: Set<UUID>,
+        defaultId: UUID?,
+    ): List<EntryStyleOption>
 }

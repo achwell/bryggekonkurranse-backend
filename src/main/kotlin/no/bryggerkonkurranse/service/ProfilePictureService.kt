@@ -1,7 +1,7 @@
 package no.bryggerkonkurranse.service
 
-import no.bryggerkonkurranse.configuration.backendText
 import no.bryggerkonkurranse.configuration.AUTH_V1_PATH
+import no.bryggerkonkurranse.configuration.backendText
 import no.bryggerkonkurranse.entity.User
 import no.bryggerkonkurranse.model.ProfilePictureSource
 import no.bryggerkonkurranse.repository.ProfilePictureRepository
@@ -26,14 +26,16 @@ class ProfilePictureService(
 ) {
     fun selection(user: User): PictureSelection {
         val revision = pictures.revision(checkNotNull(user.id))
-        val source = when (user.profilePictureSource) {
-            ProfilePictureSource.CUSTOM -> if (revision != null) ProfilePictureSource.CUSTOM else ProfilePictureSource.NONE
-            ProfilePictureSource.NONE -> ProfilePictureSource.NONE
-        }
-        val url = when (source) {
-            ProfilePictureSource.CUSTOM -> "$AUTH_V1_PATH/me/picture?v=$revision"
-            ProfilePictureSource.NONE -> null
-        }
+        val source =
+            when (user.profilePictureSource) {
+                ProfilePictureSource.CUSTOM -> if (revision != null) ProfilePictureSource.CUSTOM else ProfilePictureSource.NONE
+                ProfilePictureSource.NONE -> ProfilePictureSource.NONE
+            }
+        val url =
+            when (source) {
+                ProfilePictureSource.CUSTOM -> "$AUTH_V1_PATH/me/picture?v=$revision"
+                ProfilePictureSource.NONE -> null
+            }
         return PictureSelection(source, url, revision != null)
     }
 
@@ -41,7 +43,10 @@ class ProfilePictureService(
         if (user.profilePictureSource == ProfilePictureSource.CUSTOM) pictures.content(checkNotNull(user.id)) else null
 
     @Transactional
-    fun upload(userId: UUID, file: MultipartFile) {
+    fun upload(
+        userId: UUID,
+        file: MultipartFile,
+    ) {
         val bitmap = normalizeProfilePicture(file)
         val user = lockUser(userId)
         pictures.save(userId, bitmap)
@@ -49,7 +54,10 @@ class ProfilePictureService(
     }
 
     @Transactional
-    fun select(userId: UUID, source: ProfilePictureSource) {
+    fun select(
+        userId: UUID,
+        source: ProfilePictureSource,
+    ) {
         val user = lockUser(userId)
         if (source == ProfilePictureSource.CUSTOM && pictures.revision(userId) == null) {
             throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendUploadPictureFirst"))
@@ -57,6 +65,5 @@ class ProfilePictureService(
         user.profilePictureSource = source
     }
 
-    private fun lockUser(id: UUID): User =
-        users.lockById(id) ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
+    private fun lockUser(id: UUID): User = users.lockById(id) ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
 }

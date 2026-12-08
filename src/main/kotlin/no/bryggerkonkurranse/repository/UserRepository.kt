@@ -13,7 +13,10 @@ interface UserRepository : JpaRepository<User, UUID> {
     fun findAllWithRole(role: Role): List<User>
 
     @Query("select u from User u join u.roles role where role = :role and u.id in :ids")
-    fun findAllWithRoleAndIdIn(role: Role, ids: Collection<UUID>): List<User>
+    fun findAllWithRoleAndIdIn(
+        role: Role,
+        ids: Collection<UUID>,
+    ): List<User>
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select u from User u where u.id = :id")

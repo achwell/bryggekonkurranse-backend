@@ -14,8 +14,12 @@ import tools.jackson.databind.JsonNode
 @RestController
 @Tag(name = "Messages")
 @RequestMapping(MESSAGES_API_PATH, version = AUTH_VERSION)
-class MessagesResource(private val messages: Messages) {
+class MessagesResource(
+    private val messages: Messages,
+) {
     @GetMapping("/{language}")
     @Operation(summary = "Get the translated message catalog for a language")
-    fun catalog(@PathVariable language: String): JsonNode = messages.catalog(language)
+    fun catalog(
+        @PathVariable language: String,
+    ): JsonNode = messages.catalog(language)
 }

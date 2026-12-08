@@ -28,26 +28,17 @@ class CompetitionResultRow(
     @field:ManyToOne(fetch = FetchType.LAZY, optional = false)
     @field:JoinColumn(name = "publication_id", nullable = false)
     @field:OnDelete(action = OnDeleteAction.CASCADE) val publication: CompetitionResultPublication,
-
     @field:JdbcTypeCode(SqlTypes.CHAR)
     @field:Column(nullable = false, length = 36) val entryId: UUID,
-
     @field:JdbcTypeCode(SqlTypes.CHAR)
     @field:Column(nullable = false, length = 36) val brewerId: UUID,
-
     @field:Column(nullable = false) val placing: Int,
-
     @field:Column(nullable = false, length = 160) val entryName: String,
-
     @field:Column(nullable = false) val averageScore: Double,
-
     @field:Column(nullable = false) val reviewCount: Int,
-
     @field:Embedded val style: RegisteredBeerStyle,
-
     @field:Enumerated(EnumType.STRING)
     @field:Column(length = 16) val judgingStage: JudgingStage?,
-
     @field:Column(length = 255) val breweryName: String? = null,
 ) {
     @Id
