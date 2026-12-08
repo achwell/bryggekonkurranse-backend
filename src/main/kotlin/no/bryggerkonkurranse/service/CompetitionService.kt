@@ -90,7 +90,7 @@ class CompetitionService(
             }
             competition.configureStages(stages, preliminary, categoryFinal)
         }
-        val selected = body.styleVersionIds.takeIf { it.isNotEmpty() }?.let(::selectedVersions) ?: competition.styleVersions.toList()
+        val selected = selectedVersions(body.styleVersionIds)
         val selectedIds = selected.map { it.id }.toSet()
         if (!selectedIds.containsAll(entries.findUsedVersionIds(id))) {
             throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendVersionUsedByEntry"))
