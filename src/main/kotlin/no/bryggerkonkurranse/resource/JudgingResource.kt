@@ -1,8 +1,8 @@
 package no.bryggerkonkurranse.resource
 
-import jakarta.validation.Valid
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
+import jakarta.validation.Valid
 import no.bryggerkonkurranse.configuration.AUTH_VERSION
 import no.bryggerkonkurranse.configuration.COMPETITIONS_API_PATH
 import no.bryggerkonkurranse.configuration.SessionUser
@@ -39,7 +39,10 @@ import java.util.UUID
 @RestController
 @Tag(name = "Judging")
 @RequestMapping("$COMPETITIONS_API_PATH/{competitionId}", version = AUTH_VERSION)
-class JudgingResource(private val judging: JudgingService, private val plan: JudgingPlanService) {
+class JudgingResource(
+    private val judging: JudgingService,
+    private val plan: JudgingPlanService,
+) {
     @PutMapping("/judging/entries/{entryId}/disqualification")
     @Operation(summary = "Disqualify a competition entry")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -111,6 +114,24 @@ class JudgingResource(private val judging: JudgingService, private val plan: Jud
         authentication: Authentication,
         @Valid @RequestBody body: JudgingPanelWrite,
     ): JudgingPanel = plan.createPanel(competitionId, authentication.userId, body)
+
+    @PutMapping("/judging/panels/{panelId}")
+    @Operation(summary = "Update a judging panel")
+    fun updateJudgingPanelDetails(
+        @PathVariable competitionId: UUID,
+        @PathVariable panelId: UUID,
+        authentication: Authentication,
+        @Valid @RequestBody body: JudgingPanelWrite,
+    ): JudgingPanel = plan.updatePanel(competitionId, authentication.userId, panelId, body)
+
+    @DeleteMapping("/judging/panels/{panelId}")
+    @Operation(summary = "Delete a judging panel")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun deleteJudgingPanel(
+        @PathVariable competitionId: UUID,
+        @PathVariable panelId: UUID,
+        authentication: Authentication,
+    ) = plan.deletePanel(competitionId, authentication.userId, panelId)
 
     @PutMapping("/judging/rounds/{roundId}/panel")
     @Operation(summary = "Assign a panel to a judging round")

@@ -49,49 +49,86 @@ class CompetitionOrganizerAccessTest {
     @Test
     fun `only owner and admin manage organizers while assigned organizers manage judging`() {
         startTestApplication("organizer-access").use { context ->
-            val mvc = MockMvcBuilders.webAppContextSetup(context as WebApplicationContext)
-                .addFilter<DefaultMockMvcBuilder>(context.getBean("springSecurityFilterChain", Filter::class.java), "/*")
-                .build()
+            val mvc =
+                MockMvcBuilders
+                    .webAppContextSetup(context as WebApplicationContext)
+                    .addFilter<DefaultMockMvcBuilder>(context.getBean("springSecurityFilterChain", Filter::class.java), "/*")
+                    .build()
             val jdbc = context.getBean(JdbcTemplate::class.java)
             val mapper = context.getBean(ObjectMapper::class.java)
             jdbc.execute("CREATE TABLE registration_state (id CHAR(36) PRIMARY KEY, first_user_created BOOLEAN NOT NULL)")
             jdbc.update("INSERT INTO registration_state VALUES ('00000000-0000-0000-0000-000000000001', FALSE)")
             jdbc.execute("CREATE TABLE style_guideline_settings (id CHAR(36) PRIMARY KEY, default_guideline_id CHAR(36))")
             jdbc.execute("CREATE TABLE profile_pictures (user_id CHAR(36) PRIMARY KEY, revision CHAR(36), content BLOB)")
-            jdbc.execute("CREATE TABLE judging_sites (id CHAR(36) PRIMARY KEY, competition_id CHAR(36), version_id CHAR(36), category_number INT, name VARCHAR(160))")
+            jdbc.execute(
+                "CREATE TABLE judging_sites (id CHAR(36) PRIMARY KEY, competition_id CHAR(36), version_id CHAR(36), category_number INT, name VARCHAR(160))",
+            )
             jdbc.execute("CREATE TABLE judging_site_judges (site_id CHAR(36), judge_id CHAR(36))")
-            jdbc.execute("CREATE TABLE judging_rounds (id CHAR(36) PRIMARY KEY, site_id CHAR(36), stage VARCHAR(20), name VARCHAR(160), closed BOOLEAN DEFAULT FALSE, panel_managed BOOLEAN DEFAULT FALSE NOT NULL, panel_id CHAR(36))")
-            jdbc.execute("CREATE TABLE judging_panels (id CHAR(36) PRIMARY KEY, competition_id CHAR(36), name VARCHAR(160))")
+            jdbc.execute(
+                "CREATE TABLE judging_rounds (id CHAR(36) PRIMARY KEY, site_id CHAR(36), stage VARCHAR(20), name VARCHAR(160), closed BOOLEAN DEFAULT FALSE, panel_managed BOOLEAN DEFAULT FALSE NOT NULL, panel_id CHAR(36))",
+            )
+            jdbc.execute(
+                "CREATE TABLE judging_panels (id CHAR(36) PRIMARY KEY, competition_id CHAR(36), site_id CHAR(36), name VARCHAR(160))",
+            )
             jdbc.execute(
                 """CREATE TABLE judging_panel_members (
                 panel_id CHAR(36) REFERENCES judging_panels(id) ON DELETE CASCADE, judge_id CHAR(36), member_position INT,
                 PRIMARY KEY (panel_id, judge_id)
-            )"""
+            )""",
             )
             jdbc.execute(
                 """CREATE TABLE judging_round_panel_members (
                 round_id CHAR(36) REFERENCES judging_rounds(id) ON DELETE CASCADE, judge_id CHAR(36), member_position INT,
                 PRIMARY KEY (round_id, judge_id)
-            )"""
+            )""",
             )
             jdbc.execute("CREATE TABLE judging_round_entries (round_id CHAR(36), entry_id CHAR(36))")
             jdbc.execute(
                 """CREATE TABLE competition_judge_numbers (
                 competition_id CHAR(36), judge_id CHAR(36), judge_number INT, PRIMARY KEY (competition_id, judge_id),
-                UNIQUE (competition_id, judge_number))"""
+                UNIQUE (competition_id, judge_number))""",
             )
             val auth = "/api/v1/auth"
-            fun csrf(session: MockHttpSession): String = mapper.readTree(
-                mvc.perform(get("$auth/csrf").session(session)).andReturn().response.contentAsByteArray,
-            ).required("token").asString()
+
+            fun csrf(session: MockHttpSession): String =
+                mapper
+                    .readTree(
+                        mvc
+                            .perform(get("$auth/csrf").session(session))
+                            .andReturn()
+                            .response.contentAsByteArray,
+                    ).required("token")
+                    .asString()
+
             fun register(email: String): MockHttpSession {
                 val guest = MockHttpSession()
-                val body = """{"password":"test-password","profile":{"first_name":"Test","last_name":"User","address":"Gate 1","zip":"0001","city":"Oslo","phone":"+47 12345678","email":"$email"}}"""
-                assertEquals(201, mvc.perform(post("$auth/register").session(guest).header("X-CSRF-TOKEN", csrf(guest))
-                    .contentType("application/json").content(body)).andReturn().response.status)
+                val body =
+                    """
+                    {"password":"test-password","profile":{"first_name":"Test","last_name":"User","address":"Gate 1",
+                    "zip":"0001","city":"Oslo","phone":"+47 12345678","email":"$email"}}
+                    """.trimIndent()
+                assertEquals(
+                    201,
+                    mvc
+                        .perform(
+                            post("$auth/register")
+                                .session(guest)
+                                .header("X-CSRF-TOKEN", csrf(guest))
+                                .contentType("application/json")
+                                .content(body),
+                        ).andReturn()
+                        .response.status,
+                )
                 val session = MockHttpSession()
-                val login = mvc.perform(post("$auth/login").session(session).header("X-CSRF-TOKEN", csrf(session))
-                    .param("email", email).param("password", "test-password")).andReturn()
+                val login =
+                    mvc
+                        .perform(
+                            post("$auth/login")
+                                .session(session)
+                                .header("X-CSRF-TOKEN", csrf(session))
+                                .param("email", email)
+                                .param("password", "test-password"),
+                        ).andReturn()
                 assertEquals(204, login.response.status)
                 return login.request.session as MockHttpSession
             }
@@ -100,6 +137,7 @@ class CompetitionOrganizerAccessTest {
             val assigned = register("assigned@example.test")
             val other = register("other@example.test")
             val brewer = register("brewer@example.test")
+
             fun id(email: String): String = jdbc.queryForObject("SELECT id FROM app_users WHERE email = ?", String::class.java, email)!!
             val ownerId = id("owner@example.test")
             val assignedId = id("assigned@example.test")
@@ -120,18 +158,32 @@ class CompetitionOrganizerAccessTest {
             val styleId = UUID.randomUUID().toString()
             jdbc.update("INSERT INTO style_guidelines (id, name, beverage_type) VALUES (?, 'Guideline', 'BEER')", guidelineId)
             jdbc.update("INSERT INTO style_guideline_versions (id, guideline_id, label) VALUES (?, ?, '2025')", versionId, guidelineId)
-            jdbc.update("INSERT INTO style_categories (id, version_id, category_number, name) VALUES (?, ?, 1, 'Category')", categoryId, versionId)
+            jdbc.update(
+                "INSERT INTO style_categories (id, version_id, category_number, name) VALUES (?, ?, 1, 'Category')",
+                categoryId,
+                versionId,
+            )
             jdbc.update(
                 "INSERT INTO beer_styles (id, category_id, version_id, style_code, name) VALUES (?, ?, ?, 'A', 'Style')",
-                styleId, categoryId, versionId
+                styleId,
+                categoryId,
+                versionId,
             )
             val entryId = UUID.randomUUID().toString()
             val siteId = UUID.randomUUID().toString()
             val roundId = UUID.randomUUID().toString()
-            fun insertCompetition(id: String, organizerId: String, name: String, stages: List<JudgingStage> = JudgingStage.entries) {
+
+            fun insertCompetition(
+                id: String,
+                organizerId: String,
+                name: String,
+                stages: List<JudgingStage> = JudgingStage.entries,
+            ) {
                 jdbc.update(
-                    "INSERT INTO competitions (id, organizer_id, name, judging_started, share_category_reviews, show_judge_names) VALUES (?, ?, ?, FALSE, FALSE, FALSE)",
-                    id, organizerId, name
+                    "INSERT INTO competitions (id, organizer_id, name, status, judging_started, share_category_reviews, show_judge_names) VALUES (?, ?, ?, 'PLANNING', FALSE, FALSE, FALSE)",
+                    id,
+                    organizerId,
+                    name,
                 )
                 jdbc.update("INSERT INTO competition_judge_numbers (competition_id, judge_id, judge_number) VALUES (?, ?, 1)", id, otherId)
                 JudgingStage.entries.forEach { stage ->
@@ -139,7 +191,10 @@ class CompetitionOrganizerAccessTest {
                     val advanceCount = if (stage == JudgingStage.OVERALL_FINAL) null else 1
                     jdbc.update(
                         "INSERT INTO competition_judging_stages (competition_id, stage, stage_position, advance_count) VALUES (?, ?, ?, ?)",
-                        id, stage.name, position, advanceCount
+                        id,
+                        stage.name,
+                        position,
+                        advanceCount,
                     )
                 }
             }
@@ -148,85 +203,164 @@ class CompetitionOrganizerAccessTest {
             jdbc.update(
                 """INSERT INTO beer_entries (id, competition_id, brewer_id, name, style_id, style_version_id)
                 VALUES (?, ?, ?, ?, ?, ?)""",
-                entryId, competitionId, brewerId, "Entry", styleId, versionId
+                entryId,
+                competitionId,
+                brewerId,
+                "Entry",
+                styleId,
+                versionId,
             )
             jdbc.update("INSERT INTO judging_sites VALUES (?, ?, ?, ?, ?)", siteId, competitionId, versionId, 1, "Site")
             jdbc.update("INSERT INTO judging_site_judges VALUES (?, ?)", siteId, otherId)
-            jdbc.update("INSERT INTO judging_rounds (id, site_id, stage, name) VALUES (?, ?, ?, ?)", roundId, siteId, "PRELIMINARY", "Round")
+            jdbc.update(
+                "INSERT INTO judging_rounds (id, site_id, stage, name) VALUES (?, ?, ?, ?)",
+                roundId,
+                siteId,
+                "PRELIMINARY",
+                "Round",
+            )
             jdbc.update("INSERT INTO judging_round_entries VALUES (?, ?)", roundId, entryId)
             val base = "/api/v1/competitions/$competitionId"
-            fun getStatus(session: MockHttpSession, path: String) = mvc.perform(get("$base$path").session(session)).andReturn().response.status
-            fun write(session: MockHttpSession, path: String, body: String) =
-                mvc.perform(put("$base$path").session(session).header("X-CSRF-TOKEN", csrf(session))
-                    .contentType("application/json").content(body)).andReturn().response.status
+
+            fun getStatus(
+                session: MockHttpSession,
+                path: String,
+            ) = mvc
+                .perform(get("$base$path").session(session))
+                .andReturn()
+                .response.status
+
+            fun write(
+                session: MockHttpSession,
+                path: String,
+                body: String,
+            ) = mvc
+                .perform(
+                    put("$base$path")
+                        .session(session)
+                        .header("X-CSRF-TOKEN", csrf(session))
+                        .contentType("application/json")
+                        .content(body),
+                ).andReturn()
+                .response.status
             val osloToday = LocalDate.now(ZoneId.of("Europe/Oslo"))
             val entryWrite = """{"name":"Entry","styleId":"$styleId"}"""
+            jdbc.update("UPDATE competitions SET status = 'REGISTRATION' WHERE id = ?", competitionId)
             val withdrawableEntry = UUID.randomUUID().toString()
             jdbc.update(
                 """INSERT INTO beer_entries (id, competition_id, brewer_id, name, style_id, style_version_id)
                 VALUES (?, ?, ?, ?, ?, ?)""",
-                withdrawableEntry, competitionId, brewerId, "Withdrawable entry", styleId, versionId
+                withdrawableEntry,
+                competitionId,
+                brewerId,
+                "Withdrawable entry",
+                styleId,
+                versionId,
             )
-            fun withdrawEntry() = mvc.perform(
-                delete("$base/entries/$withdrawableEntry").session(brewer)
-                    .header("X-CSRF-TOKEN", csrf(brewer))
-            ).andReturn().response.status
+
+            fun withdrawEntry() =
+                mvc
+                    .perform(
+                        delete("$base/entries/$withdrawableEntry")
+                            .session(brewer)
+                            .header("X-CSRF-TOKEN", csrf(brewer)),
+                    ).andReturn()
+                    .response.status
             jdbc.update("UPDATE competitions SET registration_deadline = ? WHERE id = ?", osloToday.minusDays(1), competitionId)
             assertEquals(409, write(brewer, "/entries/$entryId", entryWrite))
             assertEquals(409, withdrawEntry())
             assertEquals(
-                409, mvc.perform(
-                    post("$base/entries").session(brewer).header("X-CSRF-TOKEN", csrf(brewer))
-                        .contentType("application/json").content(entryWrite)
-                ).andReturn().response.status
+                409,
+                mvc
+                    .perform(
+                        post("$base/entries")
+                            .session(brewer)
+                            .header("X-CSRF-TOKEN", csrf(brewer))
+                            .contentType("application/json")
+                            .content(entryWrite),
+                    ).andReturn()
+                    .response.status,
             )
             jdbc.update("UPDATE competitions SET registration_deadline = ? WHERE id = ?", osloToday, competitionId)
             assertEquals(200, write(brewer, "/entries/$entryId", entryWrite))
             assertEquals(204, withdrawEntry())
             jdbc.update("UPDATE competitions SET registration_deadline = NULL WHERE id = ?", competitionId)
+            jdbc.update("UPDATE competitions SET status = 'PLANNING' WHERE id = ?", competitionId)
             val otherCategoryId = UUID.randomUUID().toString()
             val otherStyleId = UUID.randomUUID().toString()
-            jdbc.update("INSERT INTO style_categories (id, version_id, category_number, name) VALUES (?, ?, 2, 'Other category')", otherCategoryId, versionId)
+            jdbc.update(
+                "INSERT INTO style_categories (id, version_id, category_number, name) VALUES (?, ?, 2, 'Other category')",
+                otherCategoryId,
+                versionId,
+            )
             jdbc.update(
                 "INSERT INTO beer_styles (id, category_id, version_id, style_code, name) VALUES (?, ?, ?, 'A', 'Other style')",
-                otherStyleId, otherCategoryId, versionId
+                otherStyleId,
+                otherCategoryId,
+                versionId,
             )
-            fun restrictCategories(numbers: String) = write(
-                owner, "", """{
+
+            fun restrictCategories(numbers: String) =
+                write(
+                    owner,
+                    "",
+                    """{
                 "name":"Competition","styleVersionIds":["$versionId"],
                 "styleCategorySelections":[{"versionId":"$versionId","categoryNumbers":$numbers}]
-            }"""
-            )
+            }""",
+                )
             assertEquals(400, restrictCategories("[99]"))
             assertEquals(409, restrictCategories("[2]"))
             assertEquals(200, restrictCategories("[1]"))
-            val availableStyles = mapper.readTree(
-                mvc.perform(get("$base/entries/styles").session(brewer))
-                    .andReturn().response.contentAsByteArray
-            ).toList().map { it.required("styleId").asString() }
+            val availableStyles =
+                mapper
+                    .readTree(
+                        mvc
+                            .perform(get("$base/entries/styles").session(brewer))
+                            .andReturn()
+                            .response.contentAsByteArray,
+                    ).toList()
+                    .map { it.required("styleId").asString() }
             assertEquals(listOf(styleId), availableStyles)
+            jdbc.update("UPDATE competitions SET status = 'REGISTRATION' WHERE id = ?", competitionId)
             assertEquals(
-                422, mvc.perform(
-                    post("$base/entries").session(brewer).header("X-CSRF-TOKEN", csrf(brewer))
-                        .contentType("application/json").content("""{"name":"Blocked","styleId":"$otherStyleId"}""")
-                )
-                    .andReturn().response.status
+                422,
+                mvc
+                    .perform(
+                        post("$base/entries")
+                            .session(brewer)
+                            .header("X-CSRF-TOKEN", csrf(brewer))
+                            .contentType("application/json")
+                            .content("""{"name":"Blocked","styleId":"$otherStyleId"}"""),
+                    ).andReturn()
+                    .response.status,
             )
+            jdbc.update("UPDATE competitions SET status = 'PLANNING' WHERE id = ?", competitionId)
             assertEquals(
                 200,
                 write(owner, "", """{"name":"Competition","styleVersionIds":["$versionId"],"styleCategorySelections":[]}"""),
             )
+            jdbc.update("UPDATE competitions SET status = 'REGISTRATION' WHERE id = ?", competitionId)
             assertEquals(
-                2, mapper.readTree(
-                    mvc.perform(get("$base/entries/styles").session(brewer))
-                        .andReturn().response.contentAsByteArray
-                ).size()
+                2,
+                mapper
+                    .readTree(
+                        mvc
+                            .perform(get("$base/entries/styles").session(brewer))
+                            .andReturn()
+                            .response.contentAsByteArray,
+                    ).size(),
             )
+
             fun visibleIds(session: MockHttpSession): Set<String> {
                 val response = mvc.perform(get("/api/v1/competitions").session(session)).andReturn().response
                 assertEquals(200, response.status)
                 assertEquals("no-store", response.getHeader("Cache-Control"))
-                return mapper.readTree(response.contentAsByteArray).toList().map { it.required("id").asString() }.toSet()
+                return mapper
+                    .readTree(response.contentAsByteArray)
+                    .toList()
+                    .map { it.required("id").asString() }
+                    .toSet()
             }
             assertEquals(setOf(competitionId, otherCompetitionId), visibleIds(owner))
             assertEquals(setOf(competitionId, otherCompetitionId), visibleIds(assigned))
@@ -247,18 +381,38 @@ class CompetitionOrganizerAccessTest {
             assertEquals(200, getStatus(brewer, ""))
             assertEquals(200, getStatus(other, ""))
             assertEquals(200, getStatus(owner, "/results"))
-            assertEquals(200, mvc.perform(get("/api/v1/competitions/$otherCompetitionId").session(owner)).andReturn().response.status)
+            assertEquals(
+                200,
+                mvc
+                    .perform(get("/api/v1/competitions/$otherCompetitionId").session(owner))
+                    .andReturn()
+                    .response.status,
+            )
             assertEquals(200, getStatus(owner, "/judging"))
             assertEquals(200, getStatus(admin, "/judging"))
             assertEquals(403, getStatus(assigned, "/judging"))
             assertEquals(403, getStatus(assigned, "/results/preview"))
             assertEquals(403, getStatus(assigned, "/organizers"))
             assertEquals(403, write(assigned, "", """{"name":"Changed"}"""))
-            assertEquals(403, mvc.perform(delete(base).session(assigned).header("X-CSRF-TOKEN", csrf(assigned))).andReturn().response.status)
-            assertEquals(403, mvc.perform(post("$base/results/publish").session(assigned).header("X-CSRF-TOKEN", csrf(assigned))).andReturn().response.status)
+            assertEquals(
+                403,
+                mvc
+                    .perform(delete(base).session(assigned).header("X-CSRF-TOKEN", csrf(assigned)))
+                    .andReturn()
+                    .response.status,
+            )
+            assertEquals(
+                403,
+                mvc
+                    .perform(
+                        post("$base/results/publish").session(assigned).header("X-CSRF-TOKEN", csrf(assigned)),
+                    ).andReturn()
+                    .response.status,
+            )
             assertEquals(403, write(assigned, "/judging/sites/$siteId", """{"name":"Denied","judgeIds":[]}"""))
             assertEquals(403, getStatus(other, "/judging"))
             assertEquals(403, getStatus(brewer, "/judging"))
+            jdbc.update("UPDATE competitions SET status = 'PLANNING' WHERE id = ?", competitionId)
             assertEquals(400, write(owner, "/organizers", """{"organizerIds":["$brewerId"]}"""))
             assertEquals(400, write(owner, "/organizers", """{"organizerIds":["$ownerId"]}"""))
             assertEquals(400, write(owner, "/organizers", """{"organizerIds":["${UUID.randomUUID()}"]}"""))
@@ -266,19 +420,61 @@ class CompetitionOrganizerAccessTest {
             assertEquals(204, write(owner, "/organizers", """{"organizerIds":["$assignedId"]}"""))
             assertEquals(setOf(competitionId, otherCompetitionId), visibleIds(assigned))
             val details = mvc.perform(get(base).session(assigned)).andReturn().response
-            assertEquals(assignedId, mapper.readTree(details.contentAsByteArray).required("coOrganizerIds").get(0).asString())
+            assertEquals(
+                assignedId,
+                mapper
+                    .readTree(details.contentAsByteArray)
+                    .required("coOrganizerIds")
+                    .get(0)
+                    .asString(),
+            )
             val workspace = mvc.perform(get("$base/judging").session(assigned)).andReturn().response
             assertEquals(200, workspace.status)
             val data = mapper.readTree(workspace.contentAsByteArray)
-            assertEquals(entryId, data.required("entries").get(0).required("id").asString())
-            assertEquals(roundId, data.required("rounds").get(0).required("id").asString())
-            assertEquals(otherId, data.required("judges").get(0).required("id").asString())
-            assertEquals(1, data.required("judges").get(0).required("judgeNumber").asInt())
-            fun invalidSite(language: String) = mvc.perform(
-                put("$base/judging/sites/$siteId").session(assigned).header("X-CSRF-TOKEN", csrf(assigned))
-                    .header("Accept-Language", language).contentType("application/json")
-                    .content("""{"name":"Changed","judgeIds":["${UUID.randomUUID()}"]}"""),
-            ).andReturn().response
+            assertEquals(
+                entryId,
+                data
+                    .required("entries")
+                    .get(0)
+                    .required("id")
+                    .asString(),
+            )
+            assertEquals(
+                roundId,
+                data
+                    .required("rounds")
+                    .get(0)
+                    .required("id")
+                    .asString(),
+            )
+            assertEquals(
+                otherId,
+                data
+                    .required("judges")
+                    .get(0)
+                    .required("id")
+                    .asString(),
+            )
+            assertEquals(
+                1,
+                data
+                    .required("judges")
+                    .get(0)
+                    .required("judgeNumber")
+                    .asInt(),
+            )
+
+            fun invalidSite(language: String) =
+                mvc
+                    .perform(
+                        put("$base/judging/sites/$siteId")
+                            .session(assigned)
+                            .header("X-CSRF-TOKEN", csrf(assigned))
+                            .header("Accept-Language", language)
+                            .contentType("application/json")
+                            .content("""{"name":"Changed","judgeIds":["${UUID.randomUUID()}"]}"""),
+                    ).andReturn()
+                    .response
             assertEquals("Select users with the JUDGE role.", invalidSite("en-GB").errorMessage)
             assertEquals("Velg brukere med rollen JUDGE.", invalidSite("nb-NO").errorMessage)
             assertEquals(200, write(assigned, "/judging/sites/$siteId", """{"name":"Changed","judgeIds":["$otherId"]}"""))
@@ -307,42 +503,67 @@ class CompetitionOrganizerAccessTest {
             assertEquals(400, write(owner, "", """{"name":"Competition","preliminaryAdvances":0}"""))
             assertEquals(409, write(owner, "", """{"name":"Competition","judgingStages":["PRELIMINARY"]}"""))
 
-            val plan = object : JudgingPlanRepository(jdbc) {
-                override fun syncSites(competitionId: UUID) = Unit
-            }
-            val service = JudgingPlanService(
-                context.getBean(CompetitionService::class.java), plan,
-                context.getBean(BeerEntryRepository::class.java), context.getBean(JudgingAssignmentRepository::class.java),
-                context.getBean(UserRepository::class.java), context.getBean(CompetitionResultRepository::class.java),
-            )
+            val plan =
+                object : JudgingPlanRepository(jdbc) {
+                    override fun syncSites(competitionId: UUID) = Unit
+                }
+            val service =
+                JudgingPlanService(
+                    context.getBean(CompetitionService::class.java),
+                    plan,
+                    context.getBean(BeerEntryRepository::class.java),
+                    context.getBean(JudgingAssignmentRepository::class.java),
+                    context.getBean(UserRepository::class.java),
+                    context.getBean(CompetitionResultRepository::class.java),
+                )
             val transaction = TransactionTemplate(context.getBean(PlatformTransactionManager::class.java))
             val competitionUuid = UUID.fromString(competitionId)
             val ownerUuid = UUID.fromString(ownerId)
-            val nextRound = JudgingRoundWrite(UUID.fromString(siteId), JudgingStage.CATEGORY_FINAL, "Final", listOf(UUID.fromString(entryId)))
+            val nextRound =
+                JudgingRoundWrite(UUID.fromString(siteId), JudgingStage.CATEGORY_FINAL, "Final", listOf(UUID.fromString(entryId)))
             transaction.executeWithoutResult {
-                val failure = assertThrows(ResponseStatusException::class.java) {
-                    service.createRound(competitionUuid, ownerUuid, nextRound)
-                }
+                val failure =
+                    assertThrows(ResponseStatusException::class.java) {
+                        service.createRound(competitionUuid, ownerUuid, nextRound)
+                    }
                 assertEquals(409, failure.statusCode.value())
             }
             val secondEntryId = UUID.randomUUID().toString()
             jdbc.update(
                 """INSERT INTO beer_entries (id, competition_id, brewer_id, name, style_id, style_version_id)
                 VALUES (?, ?, ?, ?, ?, ?)""",
-                secondEntryId, competitionId, brewerId, "Second", styleId, versionId
+                secondEntryId,
+                competitionId,
+                brewerId,
+                "Second",
+                styleId,
+                versionId,
             )
             jdbc.update("INSERT INTO judging_round_entries VALUES (?, ?)", roundId, secondEntryId)
-            jdbc.update("INSERT INTO judging_assignments (id, entry_id, judge_id, round_id, score) VALUES (?, ?, ?, ?, ?)",
-                UUID.randomUUID().toString(), entryId, otherId, roundId, 42)
+            jdbc.update(
+                "INSERT INTO judging_assignments (id, entry_id, judge_id, round_id, score) VALUES (?, ?, ?, ?, ?)",
+                UUID.randomUUID().toString(),
+                entryId,
+                otherId,
+                roundId,
+                42,
+            )
             jdbc.update("UPDATE judging_rounds SET closed = TRUE WHERE id = ?", roundId)
             transaction.executeWithoutResult {
-                val failure = assertThrows(ResponseStatusException::class.java) {
-                    service.createRound(competitionUuid, ownerUuid, nextRound)
-                }
+                val failure =
+                    assertThrows(ResponseStatusException::class.java) {
+                        service.createRound(competitionUuid, ownerUuid, nextRound)
+                    }
                 assertEquals(409, failure.statusCode.value())
             }
-            jdbc.update("INSERT INTO judging_assignments (id, entry_id, judge_id, round_id, score) VALUES (?, ?, ?, ?, ?)",
-                UUID.randomUUID().toString(), secondEntryId, otherId, roundId, 48)
+            jdbc.update(
+                "INSERT INTO judging_assignments (id, entry_id, judge_id, round_id, score) VALUES (?, ?, ?, ?, ?)",
+                UUID.randomUUID().toString(),
+                secondEntryId,
+                otherId,
+                roundId,
+                48,
+            )
             var finalId: UUID? = null
             transaction.executeWithoutResult {
                 val final = service.createRound(competitionUuid, ownerUuid, nextRound)
@@ -350,34 +571,58 @@ class CompetitionOrganizerAccessTest {
                 finalId = final.id
             }
             transaction.executeWithoutResult {
-                val failure = assertThrows(ResponseStatusException::class.java) {
-                    service.createRound(competitionUuid, ownerUuid,
-                        JudgingRoundWrite(UUID.fromString(siteId), JudgingStage.OVERALL_FINAL, "Overall", listOf(UUID.fromString(entryId))))
-                }
+                val failure =
+                    assertThrows(ResponseStatusException::class.java) {
+                        service.createRound(
+                            competitionUuid,
+                            ownerUuid,
+                            JudgingRoundWrite(
+                                UUID.fromString(siteId),
+                                JudgingStage.OVERALL_FINAL,
+                                "Overall",
+                                listOf(UUID.fromString(entryId)),
+                            ),
+                        )
+                    }
                 assertEquals(409, failure.statusCode.value())
             }
-            jdbc.update("INSERT INTO judging_assignments (id, entry_id, judge_id, round_id, score) VALUES (?, ?, ?, ?, ?)",
-                UUID.randomUUID().toString(), entryId, otherId, finalId.toString(), 44)
+            jdbc.update(
+                "INSERT INTO judging_assignments (id, entry_id, judge_id, round_id, score) VALUES (?, ?, ?, ?, ?)",
+                UUID.randomUUID().toString(),
+                entryId,
+                otherId,
+                finalId.toString(),
+                44,
+            )
             jdbc.update("UPDATE judging_rounds SET closed = TRUE WHERE id = ?", finalId.toString())
             transaction.executeWithoutResult {
-                val overall = service.createRound(competitionUuid, ownerUuid,
-                    JudgingRoundWrite(UUID.fromString(siteId), JudgingStage.OVERALL_FINAL, "Overall", listOf(UUID.fromString(entryId))))
+                val overall =
+                    service.createRound(
+                        competitionUuid,
+                        ownerUuid,
+                        JudgingRoundWrite(UUID.fromString(siteId), JudgingStage.OVERALL_FINAL, "Overall", listOf(UUID.fromString(entryId))),
+                    )
                 assertEquals(listOf(UUID.fromString(entryId)), overall.entryIds)
             }
 
             jdbc.update("INSERT INTO user_roles (user_id, role) VALUES (?, 'JUDGE')", assignedId)
             val panelJudgeIds = listOf(UUID.fromString(otherId), UUID.fromString(assignedId))
-            val combinations = listOf(
-                listOf(JudgingStage.PRELIMINARY), listOf(JudgingStage.CATEGORY_FINAL), listOf(JudgingStage.OVERALL_FINAL),
-                listOf(JudgingStage.PRELIMINARY, JudgingStage.CATEGORY_FINAL),
-                listOf(JudgingStage.PRELIMINARY, JudgingStage.OVERALL_FINAL),
-                listOf(JudgingStage.CATEGORY_FINAL, JudgingStage.OVERALL_FINAL), JudgingStage.entries.toList(),
-            )
+            val combinations =
+                listOf(
+                    listOf(JudgingStage.PRELIMINARY),
+                    listOf(JudgingStage.CATEGORY_FINAL),
+                    listOf(JudgingStage.OVERALL_FINAL),
+                    listOf(JudgingStage.PRELIMINARY, JudgingStage.CATEGORY_FINAL),
+                    listOf(JudgingStage.PRELIMINARY, JudgingStage.OVERALL_FINAL),
+                    listOf(JudgingStage.CATEGORY_FINAL, JudgingStage.OVERALL_FINAL),
+                    JudgingStage.entries.toList(),
+                )
             combinations.forEach { stages ->
                 val comp = UUID.randomUUID()
                 val site = UUID.randomUUID()
                 val ids = listOf(UUID.randomUUID(), UUID.randomUUID())
                 insertCompetition(comp.toString(), ownerId, "Stages", stages)
+                jdbc.update("UPDATE competitions SET status = 'JUDGING' WHERE id = ?", comp.toString())
                 jdbc.update("INSERT INTO judging_sites VALUES (?, ?, ?, ?, ?)", site.toString(), comp.toString(), versionId, 1, "Site")
                 panelJudgeIds.forEach { judgeId ->
                     jdbc.update("INSERT INTO judging_site_judges VALUES (?, ?)", site.toString(), judgeId.toString())
@@ -386,23 +631,35 @@ class CompetitionOrganizerAccessTest {
                     jdbc.update(
                         """INSERT INTO beer_entries (id, competition_id, brewer_id, name, style_id, style_version_id)
                         VALUES (?, ?, ?, ?, ?, ?)""",
-                        entry.toString(), comp.toString(), brewerId, "Entry", styleId, versionId
+                        entry.toString(),
+                        comp.toString(),
+                        brewerId,
+                        "Entry",
+                        styleId,
+                        versionId,
                     )
                 }
                 JudgingStage.entries.filterNot(stages::contains).firstOrNull()?.let { missing ->
                     transaction.executeWithoutResult {
-                        assertEquals(422, assertThrows(ResponseStatusException::class.java) {
-                            service.createRound(comp, ownerUuid, JudgingRoundWrite(site, missing, "Absent", ids))
-                        }.statusCode.value())
+                        assertEquals(
+                            422,
+                            assertThrows(ResponseStatusException::class.java) {
+                                service.createRound(comp, ownerUuid, JudgingRoundWrite(site, missing, "Absent", ids))
+                            }.statusCode.value(),
+                        )
                     }
                 }
                 val panelPath = "/api/v1/competitions/$comp/judging/panels"
-                val panelResponse = mvc.perform(
-                    post(panelPath).session(owner).header("X-CSRF-TOKEN", csrf(owner))
-                        .contentType("application/json")
-                        .content(mapper.writeValueAsBytes(JudgingPanelWrite("Panel A", panelJudgeIds)))
-                )
-                    .andReturn().response
+                val panelResponse =
+                    mvc
+                        .perform(
+                            post(panelPath)
+                                .session(owner)
+                                .header("X-CSRF-TOKEN", csrf(owner))
+                                .contentType("application/json")
+                                .content(mapper.writeValueAsBytes(JudgingPanelWrite("Panel A", panelJudgeIds))),
+                        ).andReturn()
+                        .response
                 assertEquals(201, panelResponse.status)
                 val panelId = UUID.fromString(mapper.readTree(panelResponse.contentAsByteArray).required("id").asString())
                 assertEquals("Panel A", plan.panels(comp).single().name)
@@ -410,26 +667,40 @@ class CompetitionOrganizerAccessTest {
                     val chosen = if (index == 0) ids else ids.take(1)
                     if (index == 0 && stage != JudgingStage.PRELIMINARY) {
                         transaction.executeWithoutResult {
-                            assertEquals(422, assertThrows(ResponseStatusException::class.java) {
-                                service.createRound(comp, ownerUuid, JudgingRoundWrite(site, stage, "Incomplete", ids.take(1)))
-                            }.statusCode.value())
+                            assertEquals(
+                                422,
+                                assertThrows(ResponseStatusException::class.java) {
+                                    service.createRound(comp, ownerUuid, JudgingRoundWrite(site, stage, "Incomplete", ids.take(1)))
+                                }.statusCode.value(),
+                            )
                         }
                     }
-                    val created = transaction.execute {
-                        service.createRound(comp, ownerUuid, JudgingRoundWrite(site, stage, stage.name, chosen))
-                    }
-                    fun closeStatus() = transaction.execute {
-                        assertThrows(ResponseStatusException::class.java) {
-                            service.closeRound(comp, ownerUuid, created.id)
-                        }.statusCode.value()
-                    }
+                    val created =
+                        transaction.execute {
+                            service.createRound(comp, ownerUuid, JudgingRoundWrite(site, stage, stage.name, chosen))
+                        }
+
+                    fun closeStatus() =
+                        transaction.execute {
+                            assertThrows(ResponseStatusException::class.java) {
+                                service.closeRound(comp, ownerUuid, created.id)
+                            }.statusCode.value()
+                        }
                     assertEquals(409, closeStatus())
                     val assignmentPath = "/api/v1/competitions/$comp/judging/rounds/${created.id}/panel"
-                    fun updatePanel(session: MockHttpSession, selectedPanel: UUID) = mvc.perform(
-                        put(assignmentPath).session(session).header("X-CSRF-TOKEN", csrf(session))
-                            .contentType("application/json")
-                            .content(mapper.writeValueAsBytes(JudgingPanelAssignment(selectedPanel))),
-                    ).andReturn().response.status
+
+                    fun updatePanel(
+                        session: MockHttpSession,
+                        selectedPanel: UUID,
+                    ) = mvc
+                        .perform(
+                            put(assignmentPath)
+                                .session(session)
+                                .header("X-CSRF-TOKEN", csrf(session))
+                                .contentType("application/json")
+                                .content(mapper.writeValueAsBytes(JudgingPanelAssignment(selectedPanel))),
+                        ).andReturn()
+                        .response.status
                     assertEquals(403, updatePanel(brewer, panelId))
                     assertEquals(404, updatePanel(owner, UUID.randomUUID()))
                     assertEquals(204, updatePanel(owner, panelId))
@@ -442,133 +713,362 @@ class CompetitionOrganizerAccessTest {
                     assertEquals(panelJudgeIds, plan.rounds(comp).single { it.id == created.id }.panelJudgeIds)
                     jdbc.update(
                         "INSERT INTO judging_panel_members (panel_id, judge_id, member_position) VALUES (?, ?, 1)",
-                        panelId.toString(), otherId,
+                        panelId.toString(),
+                        otherId,
                     )
                     assertEquals(mapOf(panelJudgeIds.first() to 1, panelJudgeIds.last() to 2), plan.judgeNumbers(comp))
                     assertEquals(
-                        chosen.size * panelJudgeIds.size, jdbc.queryForObject(
-                            "SELECT COUNT(*) FROM judging_assignments WHERE round_id = ?", Int::class.java, created.id.toString(),
-                        )
+                        chosen.size * panelJudgeIds.size,
+                        jdbc.queryForObject(
+                            "SELECT COUNT(*) FROM judging_assignments WHERE round_id = ?",
+                            Int::class.java,
+                            created.id.toString(),
+                        ),
                     )
-                    jdbc.update("UPDATE judging_assignments SET score = 40 WHERE round_id = ? AND judge_id = ?", created.id.toString(), otherId)
+                    jdbc.update(
+                        "UPDATE judging_assignments SET score = 40 WHERE round_id = ? AND judge_id = ?",
+                        created.id.toString(),
+                        otherId,
+                    )
                     assertEquals(409, closeStatus())
-                    jdbc.update("UPDATE judging_assignments SET score = 42 WHERE round_id = ? AND judge_id = ?", created.id.toString(), assignedId)
+                    jdbc.update(
+                        "UPDATE judging_assignments SET score = 42 WHERE round_id = ? AND judge_id = ?",
+                        created.id.toString(),
+                        assignedId,
+                    )
                     transaction.executeWithoutResult { service.closeRound(comp, ownerUuid, created.id) }
                 }
                 assertEquals(stages, plan.rounds(comp).map { it.stage })
                 assertEquals(true, plan.rounds(comp).all { it.closed })
+
+                val panelDetailsPath = "$panelPath/$panelId"
+                val updatedPanelResponse =
+                    mvc
+                        .perform(
+                            put(panelDetailsPath)
+                                .session(owner)
+                                .header("X-CSRF-TOKEN", csrf(owner))
+                                .contentType("application/json")
+                                .content(mapper.writeValueAsBytes(JudgingPanelWrite("Panel A updated", panelJudgeIds))),
+                        ).andReturn()
+                        .response
+                assertEquals(200, updatedPanelResponse.status)
+                assertEquals("Panel A updated", plan.panels(comp).single().name)
+                assertEquals(
+                    204,
+                    mvc
+                        .perform(
+                            delete(panelDetailsPath).session(owner).header("X-CSRF-TOKEN", csrf(owner)),
+                        ).andReturn()
+                        .response.status,
+                )
+                assertEquals(emptyList<Any>(), plan.panels(comp))
             }
+
+            val automaticSiteCompetition = UUID.randomUUID()
+            insertCompetition(automaticSiteCompetition.toString(), ownerId, "Automatic site")
+            jdbc.update(
+                "INSERT INTO competition_style_versions (competition_id, version_id) VALUES (?, ?)",
+                automaticSiteCompetition.toString(),
+                versionId,
+            )
+            jdbc.update(
+                "INSERT INTO competition_style_categories (competition_id, version_id, category_number) VALUES (?, ?, 1)",
+                automaticSiteCompetition.toString(),
+                versionId,
+            )
+            val automaticPanelResponse =
+                mvc
+                    .perform(
+                        post("/api/v1/competitions/$automaticSiteCompetition/judging/panels")
+                            .session(owner)
+                            .header("X-CSRF-TOKEN", csrf(owner))
+                            .contentType("application/json")
+                            .content(mapper.writeValueAsBytes(JudgingPanelWrite("Automatic panel", panelJudgeIds))),
+                    ).andReturn()
+                    .response
+            assertEquals(201, automaticPanelResponse.status)
+            val automaticPanel = mapper.readTree(automaticPanelResponse.contentAsByteArray)
+            val automaticSite = plan.sites(automaticSiteCompetition).single()
+            assertEquals(automaticSite.id.toString(), automaticPanel.required("siteId").asString())
+            assertEquals(panelJudgeIds.toSet(), automaticSite.judgeIds.toSet())
 
             val disqualificationCompetition = UUID.randomUUID()
             val disqualificationSite = UUID.randomUUID()
             val disqualifiedEntry = UUID.randomUUID()
             insertCompetition(disqualificationCompetition.toString(), ownerId, "Disqualification", listOf(JudgingStage.CATEGORY_FINAL))
-            jdbc.update("INSERT INTO judging_sites VALUES (?, ?, ?, ?, ?)", disqualificationSite.toString(), disqualificationCompetition.toString(), versionId, 1, "Site")
+            jdbc.update("UPDATE competitions SET status = 'JUDGING' WHERE id = ?", disqualificationCompetition.toString())
+            jdbc.update(
+                "INSERT INTO judging_sites VALUES (?, ?, ?, ?, ?)",
+                disqualificationSite.toString(),
+                disqualificationCompetition.toString(),
+                versionId,
+                1,
+                "Site",
+            )
             jdbc.update(
                 """INSERT INTO beer_entries (id, competition_id, brewer_id, name, style_id, style_version_id)
                 VALUES (?, ?, ?, ?, ?, ?)""",
-                disqualifiedEntry.toString(), disqualificationCompetition.toString(), brewerId, "Entry", styleId, versionId
+                disqualifiedEntry.toString(),
+                disqualificationCompetition.toString(),
+                brewerId,
+                "Entry",
+                styleId,
+                versionId,
             )
             val disqualificationBase = "/api/v1/competitions/$disqualificationCompetition"
             val disqualificationPath = "$disqualificationBase/judging/entries/$disqualifiedEntry/disqualification"
-            fun putDisqualification(session: MockHttpSession, comment: String) = mvc.perform(
-                put(disqualificationPath).session(session).header("X-CSRF-TOKEN", csrf(session))
-                    .contentType("application/json").content("""{"comment":"$comment"}"""),
-            ).andReturn().response.status
-            fun undoDisqualification(session: MockHttpSession) = mvc.perform(
-                delete(disqualificationPath).session(session).header("X-CSRF-TOKEN", csrf(session)),
-            ).andReturn().response.status
+
+            fun putDisqualification(
+                session: MockHttpSession,
+                comment: String,
+            ) = mvc
+                .perform(
+                    put(disqualificationPath)
+                        .session(session)
+                        .header("X-CSRF-TOKEN", csrf(session))
+                        .contentType("application/json")
+                        .content("""{"comment":"$comment"}"""),
+                ).andReturn()
+                .response.status
+
+            fun undoDisqualification(session: MockHttpSession) =
+                mvc
+                    .perform(
+                        delete(disqualificationPath).session(session).header("X-CSRF-TOKEN", csrf(session)),
+                    ).andReturn()
+                    .response.status
             assertEquals(403, putDisqualification(other, "No"))
             assertEquals(403, putDisqualification(brewer, "No"))
             assertEquals(400, putDisqualification(owner, "  "))
             assertEquals(204, putDisqualification(owner, "  Mangler etikett  "))
             val ownEntries = mvc.perform(get("$disqualificationBase/entries").session(brewer)).andReturn().response
-            assertEquals("Mangler etikett", mapper.readTree(ownEntries.contentAsByteArray).get(0).required("disqualificationComment").asString())
+            assertEquals(
+                "Mangler etikett",
+                mapper
+                    .readTree(ownEntries.contentAsByteArray)
+                    .get(0)
+                    .required("disqualificationComment")
+                    .asString(),
+            )
             val anotherEntries = mvc.perform(get("$disqualificationBase/entries").session(other)).andReturn().response
             assertEquals(0, mapper.readTree(anotherEntries.contentAsByteArray).size())
             val organizerView = mvc.perform(get("$disqualificationBase/judging").session(owner)).andReturn().response
-            assertEquals("Mangler etikett", mapper.readTree(organizerView.contentAsByteArray).required("entries").get(0).required("disqualificationComment").asString())
-            assertEquals(403, mvc.perform(get("$disqualificationBase/judging").session(brewer)).andReturn().response.status)
+            assertEquals(
+                "Mangler etikett",
+                mapper
+                    .readTree(organizerView.contentAsByteArray)
+                    .required("entries")
+                    .get(0)
+                    .required("disqualificationComment")
+                    .asString(),
+            )
+            assertEquals(
+                403,
+                mvc
+                    .perform(get("$disqualificationBase/judging").session(brewer))
+                    .andReturn()
+                    .response.status,
+            )
             transaction.executeWithoutResult {
-                assertEquals(422, assertThrows(ResponseStatusException::class.java) {
-                    service.createRound(disqualificationCompetition, ownerUuid,
-                        JudgingRoundWrite(disqualificationSite, JudgingStage.CATEGORY_FINAL, "Final", listOf(disqualifiedEntry)))
-                }.statusCode.value())
+                assertEquals(
+                    422,
+                    assertThrows(ResponseStatusException::class.java) {
+                        service.createRound(
+                            disqualificationCompetition,
+                            ownerUuid,
+                            JudgingRoundWrite(disqualificationSite, JudgingStage.CATEGORY_FINAL, "Final", listOf(disqualifiedEntry)),
+                        )
+                    }.statusCode.value(),
+                )
             }
             assertEquals(204, undoDisqualification(owner))
             val profile =
                 """{"first_name":"Test","last_name":"User","address":"Gate 1","zip":"0001","city":"Oslo","phone":"+47 12345678","email":"brewer@example.test","brewery_name":"  Mitt bryggeri  "}"""
-            assertEquals(204, mvc.perform(put("$auth/me").session(brewer).header("X-CSRF-TOKEN", csrf(brewer))
-                .contentType("application/json").content(profile)).andReturn().response.status)
-            val updatedProfile = mapper.readTree(mvc.perform(get("$auth/me").session(brewer)).andReturn().response.contentAsByteArray)
+            assertEquals(
+                204,
+                mvc
+                    .perform(
+                        put("$auth/me")
+                            .session(brewer)
+                            .header("X-CSRF-TOKEN", csrf(brewer))
+                            .contentType("application/json")
+                            .content(profile),
+                    ).andReturn()
+                    .response.status,
+            )
+            val updatedProfile =
+                mapper.readTree(
+                    mvc
+                        .perform(get("$auth/me").session(brewer))
+                        .andReturn()
+                        .response.contentAsByteArray,
+                )
             assertEquals("Mitt bryggeri", updatedProfile.required("profile").required("brewery_name").asString())
             val resultsRound = UUID.randomUUID()
             jdbc.update(
                 "INSERT INTO judging_rounds (id, site_id, stage, name, closed) VALUES (?, ?, ?, ?, TRUE)",
-                resultsRound.toString(), disqualificationSite.toString(), "CATEGORY_FINAL", "Final"
+                resultsRound.toString(),
+                disqualificationSite.toString(),
+                "CATEGORY_FINAL",
+                "Final",
             )
             jdbc.update(
                 "INSERT INTO judging_round_entries (round_id, entry_id) VALUES (?, ?)",
-                resultsRound.toString(), disqualifiedEntry.toString()
+                resultsRound.toString(),
+                disqualifiedEntry.toString(),
             )
             val sheetAssignment = UUID.randomUUID()
             jdbc.update(
                 "INSERT INTO judging_assignments (id, entry_id, judge_id, round_id, score) VALUES (?, ?, ?, ?, ?)",
-                sheetAssignment.toString(), disqualifiedEntry.toString(), otherId, resultsRound.toString(), 45
+                sheetAssignment.toString(),
+                disqualifiedEntry.toString(),
+                otherId,
+                resultsRound.toString(),
+                45,
             )
             val criterion = JudgeCriterion(5.0, "Test comment")
             transaction.executeWithoutResult {
                 val assignment = context.getBean(JudgingAssignmentRepository::class.java).findById(sheetAssignment).orElseThrow()
-                assignment.sheet = CompletedJudgeSheet(
-                    JudgeSheet(JudgeQualification.BJCP, SampleContainer.CAN, SampleFill.NORMAL, null,
-                        criterion, criterion, SampleColor.AMBER, SampleClarity.CLEAR, false,
-                        criterion, criterion, SampleBody.MEDIUM, SampleCarbonation.HIGH),
-                    LocalDate.of(2026, 11, 25),
-                )
+                assignment.sheet =
+                    CompletedJudgeSheet(
+                        JudgeSheet(
+                            JudgeQualification.BJCP,
+                            SampleContainer.CAN,
+                            SampleFill.NORMAL,
+                            null,
+                            criterion,
+                            criterion,
+                            SampleColor.AMBER,
+                            SampleClarity.CLEAR,
+                            false,
+                            criterion,
+                            criterion,
+                            SampleBody.MEDIUM,
+                            SampleCarbonation.HIGH,
+                        ),
+                        LocalDate.of(2026, 11, 25),
+                    )
             }
-            fun pdfText(path: String, session: MockHttpSession, language: String, header: String): String {
-                val response = mvc.perform(get(path).session(session).param("lang", language)
-                    .header("Accept-Language", header)).andReturn().response
+
+            fun pdfText(
+                path: String,
+                session: MockHttpSession,
+                language: String,
+                header: String,
+            ): String {
+                val response =
+                    mvc
+                        .perform(
+                            get(path)
+                                .session(session)
+                                .param("lang", language)
+                                .header("Accept-Language", header),
+                        ).andReturn()
+                        .response
                 assertEquals(200, response.status)
                 assertEquals("application/pdf", response.contentType)
                 return Loader.loadPDF(response.contentAsByteArray).use { PDFTextStripper().getText(it) }
             }
             val roundPdf = "$disqualificationBase/results/rounds/$resultsRound/$disqualifiedEntry/judge-sheets.pdf"
-            fun resultPayload(session: MockHttpSession) = mapper.readTree(
-                mvc.perform(get("$disqualificationBase/results").session(session)).andReturn().response.contentAsByteArray,
-            )
+
+            fun resultPayload(session: MockHttpSession) =
+                mapper.readTree(
+                    mvc
+                        .perform(get("$disqualificationBase/results").session(session))
+                        .andReturn()
+                        .response.contentAsByteArray,
+                )
 
             fun closedResults(session: MockHttpSession) = resultPayload(session).required("closedRounds")
             jdbc.update("UPDATE judging_rounds SET closed = FALSE WHERE id = ?", resultsRound.toString())
             assertEquals(0, closedResults(brewer).size())
-            assertEquals(404, mvc.perform(get(roundPdf).session(brewer)).andReturn().response.status)
-            val openPreview = mapper.readTree(
-                mvc.perform(get("$disqualificationBase/results/preview").session(owner)).andReturn().response.contentAsByteArray,
+            assertEquals(
+                404,
+                mvc
+                    .perform(get(roundPdf).session(brewer))
+                    .andReturn()
+                    .response.status,
             )
+            val openPreview =
+                mapper.readTree(
+                    mvc
+                        .perform(get("$disqualificationBase/results/preview").session(owner))
+                        .andReturn()
+                        .response.contentAsByteArray,
+                )
             val openRound = openPreview.required("rounds").single { it.required("id").asString() == resultsRound.toString() }
             assertEquals(false, openRound.required("closed").asBoolean())
-            assertEquals(1, openRound.required("results").get(0).required("rank").asInt())
-            assertEquals(45.0, openRound.required("results").get(0).required("averageScore").asDouble())
+            assertEquals(
+                1,
+                openRound
+                    .required("results")
+                    .get(0)
+                    .required("rank")
+                    .asInt(),
+            )
+            assertEquals(
+                45.0,
+                openRound
+                    .required("results")
+                    .get(0)
+                    .required("averageScore")
+                    .asDouble(),
+            )
             assertEquals(0, openPreview.required("results").size())
             val pendingAssignment = UUID.randomUUID()
-            jdbc.update("INSERT INTO judging_assignments (id, entry_id, judge_id, round_id) VALUES (?, ?, ?, ?)",
-                pendingAssignment.toString(), disqualifiedEntry.toString(), ownerId, resultsRound.toString())
-            val withPending = mapper.readTree(mvc.perform(get("$disqualificationBase/results/preview").session(owner))
-                .andReturn().response.contentAsByteArray)
+            jdbc.update(
+                "INSERT INTO judging_assignments (id, entry_id, judge_id, round_id) VALUES (?, ?, ?, ?)",
+                pendingAssignment.toString(),
+                disqualifiedEntry.toString(),
+                ownerId,
+                resultsRound.toString(),
+            )
+            val withPending =
+                mapper.readTree(
+                    mvc
+                        .perform(get("$disqualificationBase/results/preview").session(owner))
+                        .andReturn()
+                        .response.contentAsByteArray,
+                )
             assertEquals(1, withPending.required("pendingReviews").asInt())
             jdbc.update("DELETE FROM judging_assignments WHERE id = ?", pendingAssignment.toString())
             jdbc.update("UPDATE judging_rounds SET closed = TRUE WHERE id = ?", resultsRound.toString())
             val closed = closedResults(brewer).get(0)
-            assertEquals(1, closed.required("results").get(0).required("rank").asInt())
-            assertEquals(1, closed.required("myResults").get(0).required("reviews").size())
+            assertEquals(
+                1,
+                closed
+                    .required("results")
+                    .get(0)
+                    .required("rank")
+                    .asInt(),
+            )
+            assertEquals(
+                1,
+                closed
+                    .required("myResults")
+                    .get(0)
+                    .required("reviews")
+                    .size(),
+            )
             assertEquals(0, closedResults(other).size())
-            assertEquals(404, mvc.perform(get(roundPdf).session(other)).andReturn().response.status)
+            assertEquals(
+                404,
+                mvc
+                    .perform(get(roundPdf).session(other))
+                    .andReturn()
+                    .response.status,
+            )
             assertEquals(true, pdfText(roundPdf, brewer, "en", "nb-NO").contains("Judging sheet"))
             assertEquals(
-                204, mvc.perform(
-                    post("$disqualificationBase/results/publish").session(owner)
-                        .header("X-CSRF-TOKEN", csrf(owner))
-                ).andReturn().response.status
+                204,
+                mvc
+                    .perform(
+                        post("$disqualificationBase/results/publish")
+                            .session(owner)
+                            .header("X-CSRF-TOKEN", csrf(owner)),
+                    ).andReturn()
+                    .response.status,
             )
             val published = resultPayload(brewer)
             assertEquals(false, published.has("myResults"))
@@ -577,23 +1077,60 @@ class CompetitionOrganizerAccessTest {
             assertEquals(0, published.required("closedRounds").size())
             val publishedFlight = published.required("publishedRounds").get(0)
             assertEquals(resultsRound.toString(), publishedFlight.required("id").asString())
-            assertEquals(1, publishedFlight.required("results").get(0).required("rank").asInt())
-            assertEquals(45.0, publishedFlight.required("results").get(0).required("averageScore").asDouble())
-            assertEquals(1, publishedFlight.required("myResults").get(0).required("reviews").size())
+            assertEquals(
+                1,
+                publishedFlight
+                    .required("results")
+                    .get(0)
+                    .required("rank")
+                    .asInt(),
+            )
+            assertEquals(
+                45.0,
+                publishedFlight
+                    .required("results")
+                    .get(0)
+                    .required("averageScore")
+                    .asDouble(),
+            )
+            assertEquals(
+                1,
+                publishedFlight
+                    .required("myResults")
+                    .get(0)
+                    .required("reviews")
+                    .size(),
+            )
             jdbc.update("UPDATE judging_assignments SET score = 42 WHERE id = ?", sheetAssignment.toString())
             assertEquals(publishedFlight, resultPayload(brewer).required("publishedRounds").get(0))
             jdbc.update("UPDATE judging_assignments SET score = 45 WHERE id = ?", sheetAssignment.toString())
             val ownPdf = "$disqualificationBase/results/$disqualifiedEntry/judge-sheets.pdf"
             val publishedRoundPdf = "$ownPdf?roundId=$resultsRound"
             assertEquals(true, pdfText(publishedRoundPdf, brewer, "en", "nb-NO").contains("Judging sheet"))
-            assertEquals(404, mvc.perform(get("$ownPdf?roundId=${UUID.randomUUID()}").session(brewer)).andReturn().response.status)
-            assertEquals(404, mvc.perform(get(publishedRoundPdf).session(other)).andReturn().response.status)
+            assertEquals(
+                404,
+                mvc
+                    .perform(get("$ownPdf?roundId=${UUID.randomUUID()}").session(brewer))
+                    .andReturn()
+                    .response.status,
+            )
+            assertEquals(
+                404,
+                mvc
+                    .perform(get(publishedRoundPdf).session(other))
+                    .andReturn()
+                    .response.status,
+            )
             val peerEntry = UUID.randomUUID().toString()
             jdbc.update("INSERT INTO user_roles (user_id, role) VALUES (?, 'BREWER')", assignedId)
             jdbc.update(
                 """INSERT INTO beer_entries (id, competition_id, brewer_id, name, style_id, style_version_id)
                 VALUES (?, ?, ?, 'Peer entry', ?, ?)""",
-                peerEntry, disqualificationCompetition.toString(), assignedId, styleId, versionId
+                peerEntry,
+                disqualificationCompetition.toString(),
+                assignedId,
+                styleId,
+                versionId,
             )
             val qualifyingRound = UUID.randomUUID()
             jdbc.update(
@@ -607,18 +1144,27 @@ class CompetitionOrganizerAccessTest {
                 FROM competition_result_reviews review
                 JOIN competition_result_rows result ON result.id = review.result_id
                 WHERE result.entry_id = ? AND review.round_id = ?
-            """, qualifyingRound.toString(), disqualifiedEntry.toString(), resultsRound.toString()
+            """,
+                qualifyingRound.toString(),
+                disqualifiedEntry.toString(),
+                resultsRound.toString(),
             )
             val qualifyingPdf = "$ownPdf?roundId=$qualifyingRound"
+
             fun publishedRounds(session: MockHttpSession) = resultPayload(session).required("publishedRounds").toList()
 
-            fun ranks(rounds: List<JsonNode>) = rounds.associate { round ->
-                round.required("id").asString() to round.required("results").toList().map { it.required("rank").asInt() }
-            }
+            fun ranks(rounds: List<JsonNode>) =
+                rounds.associate { round ->
+                    round.required("id").asString() to round.required("results").toList().map { it.required("rank").asInt() }
+                }
 
             val expectedRanks = mapOf(qualifyingRound.toString() to listOf(1), resultsRound.toString() to listOf(1))
             for (sharing in listOf(false, true)) {
-                jdbc.update("UPDATE competitions SET share_category_reviews = ? WHERE id = ?", sharing, disqualificationCompetition.toString())
+                jdbc.update(
+                    "UPDATE competitions SET share_category_reviews = ? WHERE id = ?",
+                    sharing,
+                    disqualificationCompetition.toString(),
+                )
                 val ownRounds = publishedRounds(brewer)
                 val peerRounds = publishedRounds(assigned)
                 assertEquals(2, ownRounds.size)
@@ -639,14 +1185,38 @@ class CompetitionOrganizerAccessTest {
                         assertEquals(false, text.contains(otherRoundName))
                     }
                     assertFlightPdf(brewer)
-                    if (sharing) assertFlightPdf(assigned)
-                    else assertEquals(404, mvc.perform(get(path).session(assigned)).andReturn().response.status)
-                    assertEquals(404, mvc.perform(get(path).session(other)).andReturn().response.status)
+                    if (sharing) {
+                        assertFlightPdf(assigned)
+                    } else {
+                        assertEquals(
+                            404,
+                            mvc
+                                .perform(get(path).session(assigned))
+                                .andReturn()
+                                .response.status,
+                        )
+                    }
+                    assertEquals(
+                        404,
+                        mvc
+                            .perform(get(path).session(other))
+                            .andReturn()
+                            .response.status,
+                    )
                 }
                 assertEquals(0, closedResults(assigned).size())
                 for (path in listOf(roundPdf, ownPdf)) {
-                    if (sharing) assertEquals(true, pdfText(path, assigned, "en", "nb-NO").contains("Judging sheet"))
-                    else assertEquals(404, mvc.perform(get(path).session(assigned)).andReturn().response.status)
+                    if (sharing) {
+                        assertEquals(true, pdfText(path, assigned, "en", "nb-NO").contains("Judging sheet"))
+                    } else {
+                        assertEquals(
+                            404,
+                            mvc
+                                .perform(get(path).session(assigned))
+                                .andReturn()
+                                .response.status,
+                        )
+                    }
                 }
             }
             jdbc.update("UPDATE competitions SET share_category_reviews = FALSE WHERE id = ?", disqualificationCompetition.toString())
@@ -661,10 +1231,22 @@ class CompetitionOrganizerAccessTest {
             val expectedJudge = jdbc.queryForObject("SELECT display_name FROM app_users WHERE id = ?", String::class.java, otherId)!!
             assertEquals(true, defaultPdf.contains("Anonymisert nr. 001"))
             assertEquals(false, defaultPdf.contains(expectedJudge))
-            fun publishedJudgeLabel() = mapper.readTree(
-                mvc.perform(get("$disqualificationBase/results").session(brewer).header("Accept-Language", "nb-NO"))
-                    .andReturn().response.contentAsByteArray,
-            ).required("publishedRounds").get(0).required("myResults").get(0).required("reviews").get(0).required("judgeLabel").asString()
+
+            fun publishedJudgeLabel() =
+                mapper
+                    .readTree(
+                        mvc
+                            .perform(get("$disqualificationBase/results").session(brewer).header("Accept-Language", "nb-NO"))
+                            .andReturn()
+                            .response.contentAsByteArray,
+                    ).required("publishedRounds")
+                    .get(0)
+                    .required("myResults")
+                    .get(0)
+                    .required("reviews")
+                    .get(0)
+                    .required("judgeLabel")
+                    .asString()
             assertEquals("Anonymisert nr. 001", publishedJudgeLabel())
             jdbc.update("UPDATE competitions SET show_judge_names = TRUE WHERE id = ?", disqualificationCompetition.toString())
             assertEquals(expectedJudge, publishedJudgeLabel())
@@ -676,19 +1258,59 @@ class CompetitionOrganizerAccessTest {
             val headerPdf = mvc.perform(get(ownPdf).session(brewer).header("Accept-Language", "en-GB")).andReturn().response
             assertEquals(200, headerPdf.status)
             assertEquals(true, Loader.loadPDF(headerPdf.contentAsByteArray).use { PDFTextStripper().getText(it) }.contains("Judging sheet"))
-            assertEquals(403, mvc.perform(get(allPdf).session(brewer).param("lang", "en")).andReturn().response.status)
-            assertEquals(400, mvc.perform(get(ownPdf).session(brewer).param("lang", "fr")).andReturn().response.status)
-            fun publishedResults() = mapper.readTree(
-                mvc.perform(get("$disqualificationBase/results").session(brewer)).andReturn().response.contentAsByteArray,
-            ).required("results")
+            assertEquals(
+                403,
+                mvc
+                    .perform(get(allPdf).session(brewer).param("lang", "en"))
+                    .andReturn()
+                    .response.status,
+            )
+            assertEquals(
+                400,
+                mvc
+                    .perform(get(ownPdf).session(brewer).param("lang", "fr"))
+                    .andReturn()
+                    .response.status,
+            )
+
+            fun publishedResults() =
+                mapper
+                    .readTree(
+                        mvc
+                            .perform(get("$disqualificationBase/results").session(brewer))
+                            .andReturn()
+                            .response.contentAsByteArray,
+                    ).required("results")
             assertEquals("Mitt bryggeri", publishedResults().get(0).required("breweryName").asString())
             val withoutBrewery = profile.replace("  Mitt bryggeri  ", "  ")
-            assertEquals(204, mvc.perform(put("$auth/me").session(brewer).header("X-CSRF-TOKEN", csrf(brewer))
-                .contentType("application/json").content(withoutBrewery)).andReturn().response.status)
+            assertEquals(
+                204,
+                mvc
+                    .perform(
+                        put("$auth/me")
+                            .session(brewer)
+                            .header("X-CSRF-TOKEN", csrf(brewer))
+                            .contentType("application/json")
+                            .content(withoutBrewery),
+                    ).andReturn()
+                    .response.status,
+            )
             assertEquals("Mitt bryggeri", publishedResults().get(0).required("breweryName").asString())
-            val preview = mapper.readTree(mvc.perform(get("$disqualificationBase/results/preview").session(owner))
-                .andReturn().response.contentAsByteArray)
-            assertEquals("Test User", preview.required("results").get(0).required("breweryName").asString())
+            val preview =
+                mapper.readTree(
+                    mvc
+                        .perform(get("$disqualificationBase/results/preview").session(owner))
+                        .andReturn()
+                        .response.contentAsByteArray,
+                )
+            assertEquals(
+                "Test User",
+                preview
+                    .required("results")
+                    .get(0)
+                    .required("breweryName")
+                    .asString(),
+            )
             assertEquals(204, putDisqualification(owner, "Ikke tillatt"))
             assertEquals(0, publishedResults().size())
             assertEquals(204, undoDisqualification(owner))
@@ -697,21 +1319,48 @@ class CompetitionOrganizerAccessTest {
             jdbc.update(
                 """INSERT INTO beer_entries (id, competition_id, brewer_id, name, style_id, style_version_id)
                 VALUES (?, ?, ?, ?, ?, ?)""",
-                withdrawnEntry.toString(), disqualificationCompetition.toString(), brewerId, "Withdrawn", styleId, versionId
+                withdrawnEntry.toString(),
+                disqualificationCompetition.toString(),
+                brewerId,
+                "Withdrawn",
+                styleId,
+                versionId,
             )
             jdbc.update(
                 "INSERT INTO judging_round_entries (round_id, entry_id) VALUES (?, ?)",
-                resultsRound.toString(), withdrawnEntry.toString()
+                resultsRound.toString(),
+                withdrawnEntry.toString(),
             )
             jdbc.update(
                 "INSERT INTO judging_assignments (id, entry_id, judge_id, round_id, score) VALUES (?, ?, ?, ?, ?)",
-                UUID.randomUUID().toString(), withdrawnEntry.toString(), otherId, resultsRound.toString(), 44
+                UUID.randomUUID().toString(),
+                withdrawnEntry.toString(),
+                otherId,
+                resultsRound.toString(),
+                44,
             )
-            assertEquals(204, mvc.perform(post("$disqualificationBase/results/publish").session(owner)
-                .header("X-CSRF-TOKEN", csrf(owner))).andReturn().response.status)
-            assertEquals(204, mvc.perform(put("$disqualificationBase/judging/entries/$withdrawnEntry/disqualification")
-                .session(owner).header("X-CSRF-TOKEN", csrf(owner)).contentType("application/json")
-                .content("""{"comment":"Withdrawn"}""")).andReturn().response.status)
+            assertEquals(
+                204,
+                mvc
+                    .perform(
+                        post("$disqualificationBase/results/publish")
+                            .session(owner)
+                            .header("X-CSRF-TOKEN", csrf(owner)),
+                    ).andReturn()
+                    .response.status,
+            )
+            assertEquals(
+                204,
+                mvc
+                    .perform(
+                        put("$disqualificationBase/judging/entries/$withdrawnEntry/disqualification")
+                            .session(owner)
+                            .header("X-CSRF-TOKEN", csrf(owner))
+                            .contentType("application/json")
+                            .content("""{"comment":"Withdrawn"}"""),
+                    ).andReturn()
+                    .response.status,
+            )
             jdbc.update("DELETE FROM judging_assignments WHERE entry_id = ?", withdrawnEntry.toString())
             jdbc.update("DELETE FROM beer_entries WHERE id = ?", withdrawnEntry.toString())
             assertEquals(1, publishedResults().size())
@@ -720,21 +1369,44 @@ class CompetitionOrganizerAccessTest {
             jdbc.update(
                 """INSERT INTO beer_entries (id, competition_id, brewer_id, name, style_id, style_version_id)
                 VALUES (?, ?, ?, ?, ?, ?)""",
-                excluded.toString(), disqualificationCompetition.toString(), brewerId, "Excluded", styleId, versionId
+                excluded.toString(),
+                disqualificationCompetition.toString(),
+                brewerId,
+                "Excluded",
+                styleId,
+                versionId,
             )
-            assertEquals(204, mvc.perform(put("$disqualificationBase/judging/entries/$excluded/disqualification")
-                .session(owner).header("X-CSRF-TOKEN", csrf(owner)).contentType("application/json")
-                .content("""{"comment":"Not eligible"}""")).andReturn().response.status)
-            val filteredPreview = mapper.readTree(mvc.perform(get("$disqualificationBase/results/preview").session(owner))
-                .andReturn().response.contentAsByteArray)
+            assertEquals(
+                204,
+                mvc
+                    .perform(
+                        put("$disqualificationBase/judging/entries/$excluded/disqualification")
+                            .session(owner)
+                            .header("X-CSRF-TOKEN", csrf(owner))
+                            .contentType("application/json")
+                            .content("""{"comment":"Not eligible"}"""),
+                    ).andReturn()
+                    .response.status,
+            )
+            val filteredPreview =
+                mapper.readTree(
+                    mvc
+                        .perform(get("$disqualificationBase/results/preview").session(owner))
+                        .andReturn()
+                        .response.contentAsByteArray,
+                )
             assertEquals(0, filteredPreview.required("unscoredEntries").asInt())
             jdbc.update("DELETE FROM judging_assignments WHERE round_id = ?", resultsRound.toString())
             jdbc.update("DELETE FROM judging_round_entries WHERE round_id = ?", resultsRound.toString())
             jdbc.update("DELETE FROM judging_rounds WHERE id = ?", resultsRound.toString())
-            val created = transaction.execute {
-                service.createRound(disqualificationCompetition, ownerUuid,
-                    JudgingRoundWrite(disqualificationSite, JudgingStage.CATEGORY_FINAL, "Final", listOf(disqualifiedEntry)))
-            }
+            val created =
+                transaction.execute {
+                    service.createRound(
+                        disqualificationCompetition,
+                        ownerUuid,
+                        JudgingRoundWrite(disqualificationSite, JudgingStage.CATEGORY_FINAL, "Final", listOf(disqualifiedEntry)),
+                    )
+                }
             assertEquals(409, putDisqualification(owner, "For sent"))
             transaction.executeWithoutResult { service.deleteRound(disqualificationCompetition, ownerUuid, created.id) }
             assertEquals(409, putDisqualification(owner, "Fortsatt for sent"))
@@ -745,45 +1417,105 @@ class CompetitionOrganizerAccessTest {
             val judgeDisqualificationEntry = UUID.randomUUID()
             val judgeDisqualificationAssignment = UUID.randomUUID()
             insertCompetition(judgeDisqualificationCompetition.toString(), ownerId, "Judge disqualification")
-            jdbc.update("INSERT INTO judging_sites VALUES (?, ?, ?, ?, ?)",
-                judgeDisqualificationSite.toString(), judgeDisqualificationCompetition.toString(), versionId, 1, "Site")
+            jdbc.update("UPDATE competitions SET status = 'JUDGING' WHERE id = ?", judgeDisqualificationCompetition.toString())
+            jdbc.update(
+                "INSERT INTO judging_sites VALUES (?, ?, ?, ?, ?)",
+                judgeDisqualificationSite.toString(),
+                judgeDisqualificationCompetition.toString(),
+                versionId,
+                1,
+                "Site",
+            )
             jdbc.update("INSERT INTO judging_site_judges VALUES (?, ?)", judgeDisqualificationSite.toString(), otherId)
             jdbc.update(
                 """INSERT INTO beer_entries (id, competition_id, brewer_id, name, style_id, style_version_id)
                 VALUES (?, ?, ?, ?, ?, ?)""",
-                judgeDisqualificationEntry.toString(), judgeDisqualificationCompetition.toString(), brewerId, "Entry", styleId, versionId
+                judgeDisqualificationEntry.toString(),
+                judgeDisqualificationCompetition.toString(),
+                brewerId,
+                "Entry",
+                styleId,
+                versionId,
             )
-            val judgeRound = transaction.execute {
-                service.createRound(judgeDisqualificationCompetition, ownerUuid,
-                    JudgingRoundWrite(judgeDisqualificationSite, JudgingStage.PRELIMINARY, "Preliminary", listOf(judgeDisqualificationEntry)))
-            }
-            jdbc.update("INSERT INTO judging_assignments (id, entry_id, judge_id, round_id) VALUES (?, ?, ?, ?)",
-                judgeDisqualificationAssignment.toString(), judgeDisqualificationEntry.toString(), otherId, judgeRound.id.toString())
+            val judgeRound =
+                transaction.execute {
+                    service.createRound(
+                        judgeDisqualificationCompetition,
+                        ownerUuid,
+                        JudgingRoundWrite(
+                            judgeDisqualificationSite,
+                            JudgingStage.PRELIMINARY,
+                            "Preliminary",
+                            listOf(judgeDisqualificationEntry),
+                        ),
+                    )
+                }
+            jdbc.update(
+                "INSERT INTO judging_assignments (id, entry_id, judge_id, round_id) VALUES (?, ?, ?, ?)",
+                judgeDisqualificationAssignment.toString(),
+                judgeDisqualificationEntry.toString(),
+                otherId,
+                judgeRound.id.toString(),
+            )
             val judgeDisqualificationBase = "/api/v1/competitions/$judgeDisqualificationCompetition"
             val judgeDisqualificationPath =
                 "$judgeDisqualificationBase/judge-assignments/$judgeDisqualificationAssignment/disqualification"
-            fun judgeDisqualify(session: MockHttpSession, comment: String) = mvc.perform(
-                put(judgeDisqualificationPath).session(session).header("X-CSRF-TOKEN", csrf(session))
-                    .contentType("application/json").content("""{"comment":"$comment"}"""),
-            ).andReturn().response.status
+
+            fun judgeDisqualify(
+                session: MockHttpSession,
+                comment: String,
+            ) = mvc
+                .perform(
+                    put(judgeDisqualificationPath)
+                        .session(session)
+                        .header("X-CSRF-TOKEN", csrf(session))
+                        .contentType("application/json")
+                        .content("""{"comment":"$comment"}"""),
+                ).andReturn()
+                .response.status
             assertEquals(403, judgeDisqualify(owner, "Organizer cannot use judge endpoint"))
             assertEquals(400, judgeDisqualify(other, "  "))
-            assertEquals(1, mapper.readTree(mvc.perform(get("$judgeDisqualificationBase/judge-assignments").session(other))
-                .andReturn().response.contentAsByteArray).size())
+            assertEquals(
+                1,
+                mapper
+                    .readTree(
+                        mvc
+                            .perform(get("$judgeDisqualificationBase/judge-assignments").session(other))
+                            .andReturn()
+                            .response.contentAsByteArray,
+                    ).size(),
+            )
             assertEquals(204, judgeDisqualify(other, "  Damaged seal  "))
-            val judgeAssignments = mvc.perform(get("$judgeDisqualificationBase/judge-assignments").session(other))
-                .andReturn().response
+            val judgeAssignments =
+                mvc
+                    .perform(get("$judgeDisqualificationBase/judge-assignments").session(other))
+                    .andReturn()
+                    .response
             assertEquals(0, mapper.readTree(judgeAssignments.contentAsByteArray).size())
             assertEquals(
-                400, mvc.perform(
-                    put("$judgeDisqualificationBase/judge-assignments/$judgeDisqualificationAssignment")
-                        .session(other).header("X-CSRF-TOKEN", csrf(other)).contentType("application/json")
-                        .content("""{"score":"NaN"}""")
-                ).andReturn().response.status
+                400,
+                mvc
+                    .perform(
+                        put("$judgeDisqualificationBase/judge-assignments/$judgeDisqualificationAssignment")
+                            .session(other)
+                            .header("X-CSRF-TOKEN", csrf(other))
+                            .contentType("application/json")
+                            .content("""{"score":"NaN"}"""),
+                    ).andReturn()
+                    .response.status,
             )
-            assertEquals(409, mvc.perform(put("$judgeDisqualificationBase/judge-assignments/$judgeDisqualificationAssignment")
-                .session(other).header("X-CSRF-TOKEN", csrf(other)).contentType("application/json").content("{}"))
-                .andReturn().response.status)
+            assertEquals(
+                409,
+                mvc
+                    .perform(
+                        put("$judgeDisqualificationBase/judge-assignments/$judgeDisqualificationAssignment")
+                            .session(other)
+                            .header("X-CSRF-TOKEN", csrf(other))
+                            .contentType("application/json")
+                            .content("{}"),
+                    ).andReturn()
+                    .response.status,
+            )
             transaction.executeWithoutResult { service.closeRound(judgeDisqualificationCompetition, ownerUuid, judgeRound.id) }
             assertEquals(409, judgeDisqualify(other, "After close"))
         }

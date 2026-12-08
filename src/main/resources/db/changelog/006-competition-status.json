@@ -1,0 +1,30 @@
+{
+  "databaseChangeLog": [
+    {
+      "changeSet": {
+        "id": "006-competition-status",
+        "author": "bryggerkonkurranse",
+        "changes": [
+          {
+            "addColumn": {
+              "tableName": "competitions",
+              "columns": [
+                { "column": { "name": "status", "type": "VARCHAR(16)", "defaultValue": "PLANNING", "constraints": { "nullable": false } } }
+              ]
+            }
+          },
+          {
+            "sql": {
+              "sql": "UPDATE competitions c SET status = CASE WHEN EXISTS (SELECT 1 FROM competition_result_publications p WHERE p.competition_id = c.id) THEN 'ARCHIVED' WHEN c.judging_started THEN 'JUDGING' ELSE 'PLANNING' END"
+            }
+          },
+          {
+            "sql": {
+              "sql": "ALTER TABLE competitions ADD CONSTRAINT ck_competition_status CHECK (status IN ('PLANNING', 'REGISTRATION', 'JUDGING', 'ARCHIVED'))"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

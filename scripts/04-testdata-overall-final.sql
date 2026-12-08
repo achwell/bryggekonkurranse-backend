@@ -22,10 +22,12 @@ SELECT 'e9000000-0000-4000-8000-000000000001',
        p.id,
        TRUE
 FROM judging_sites s
-         JOIN judging_panels p ON p.id = 'e6000000-0000-4000-8000-000000000001'
+         JOIN judging_panels p ON p.id = CONCAT('e6000000-0000-4000-8000-', LPAD(s.category_number * 10 + 1, 12, '0'))
 WHERE s.competition_id = @test_competition
   AND @test_final_ready
-  AND s.id = 'e5000000-0000-4000-8000-000000000001';
+  AND s.category_number = (SELECT MIN(category_number)
+                           FROM judging_sites
+                           WHERE competition_id = @test_competition);
 
 INSERT INTO judging_round_panel_members (round_id, judge_id, member_position)
 SELECT r.id, m.judge_id, m.member_position

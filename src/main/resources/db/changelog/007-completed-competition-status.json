@@ -1,0 +1,22 @@
+{
+  "databaseChangeLog": [
+    {
+      "changeSet": {
+        "id": "007-completed-competition-status",
+        "author": "bryggerkonkurranse",
+        "changes": [
+          {
+            "sql": {
+              "sql": "ALTER TABLE competitions DROP CONSTRAINT ck_competition_status"
+            }
+          },
+          {
+            "sql": {
+              "sql": "ALTER TABLE competitions ADD CONSTRAINT ck_competition_status CHECK (status IN ('PLANNING', 'REGISTRATION', 'JUDGING', 'COMPLETED', 'ARCHIVED'))"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -10,10 +10,3 @@ enum class Sweetness {
     SEMI_SWEET,
     SWEET,
 }
-
-@Schema(enumAsRef = true)
-enum class Carbonation {
-    STILL,
-    PETILLANT,
-    SPARKLING,
-}

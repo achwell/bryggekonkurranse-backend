@@ -42,21 +42,38 @@ INSERT INTO user_judge_qualifications (user_id, qualification)
 SELECT CONCAT('e1000000-0000-4000-8000-', LPAD(seq, 12, '0')), 'NORBRYGG'
 FROM seq_11_to_16;
 
-INSERT INTO competitions (id, organizer_id, name, event_date, registration_deadline, share_category_reviews, description)
+INSERT INTO competitions (id, organizer_id, name, event_date, registration_deadline, share_category_reviews, description, status)
 VALUES (@test_competition, 'e1000000-0000-4000-8000-000000000017',
-        'Bryggetest', CURRENT_DATE + INTERVAL 30 DAY, CURRENT_DATE - INTERVAL 1 DAY, TRUE, 'Testkonkurranse med 30 øl fra ti bryggere.');
+        CONCAT('Bryggetest ', YEAR(CURRENT_DATE) - 1), MAKEDATE(YEAR(CURRENT_DATE) - 1, 365),
+        MAKEDATE(YEAR(CURRENT_DATE) - 1, 364), TRUE,
+        'Arkivert testkonkurranse fra i fjor med 30 øl fra ti bryggere.', 'ARCHIVED');
+
+SET @current_competition = 'e3000000-0000-4000-8000-000000000002';
+INSERT INTO competitions (id, organizer_id, name, event_date, registration_deadline, share_category_reviews, description, status)
+VALUES (@current_competition, 'e1000000-0000-4000-8000-000000000017',
+        CONCAT('Bryggetest ', YEAR(CURRENT_DATE)), MAKEDATE(YEAR(CURRENT_DATE), 365),
+        LEAST(CURRENT_DATE + INTERVAL 10 DAY, MAKEDATE(YEAR(CURRENT_DATE), 365)), TRUE,
+        'Årets testkonkurranse med omtrent ti prosent av fjorårets bidrag.', 'REGISTRATION');
 
 INSERT INTO competition_organizers (competition_id, user_id)
 SELECT @test_competition, CONCAT('e1000000-0000-4000-8000-', LPAD(seq, 12, '0'))
 FROM seq_18_to_20;
+INSERT INTO competition_organizers (competition_id, user_id)
+SELECT @current_competition, CONCAT('e1000000-0000-4000-8000-', LPAD(seq, 12, '0'))
+FROM seq_18_to_20;
 
 INSERT INTO competition_style_versions (competition_id, version_id)
 VALUES (@test_competition, @test_version);
+INSERT INTO competition_style_versions (competition_id, version_id)
+VALUES (@current_competition, @test_version);
 
 INSERT INTO competition_judging_stages (competition_id, stage, stage_position, advance_count)
 VALUES (@test_competition, 'PRELIMINARY', 1, 3),
        (@test_competition, 'CATEGORY_FINAL', 2, 1),
-       (@test_competition, 'OVERALL_FINAL', 3, NULL);
+       (@test_competition, 'OVERALL_FINAL', 3, NULL),
+       (@current_competition, 'PRELIMINARY', 1, 3),
+       (@current_competition, 'CATEGORY_FINAL', 2, 1),
+       (@current_competition, 'OVERALL_FINAL', 3, NULL);
 
 INSERT INTO beer_entries (id, competition_id, brewer_id, name, style_id, style_version_id, abv, ibu, ebc, brew_date)
 SELECT CONCAT('e4000000-0000-4000-8000-', LPAD((seq - 1) * 3 + beer.number, 12, '0')),
@@ -81,6 +98,29 @@ FROM seq_1_to_10
                      UNION ALL
                      SELECT 3, 'Dry stout', 'dd4c581a-2bf8-5155-95c9-6def00b39f54', 4.3, 38, 85) AS beer;
 
+-- Årets konkurranse har tre bidrag, omtrent ti prosent av fjorårets tretti.
+INSERT INTO beer_entries (id, competition_id, brewer_id, name, style_id, style_version_id, abv, ibu, ebc, brew_date)
+SELECT CONCAT('f4000000-0000-4000-8000-', LPAD(ROW_NUMBER() OVER (ORDER BY source.id), 12, '0')),
+       @current_competition,
+       source.brewer_id,
+       CONCAT('Bryggetest ', YEAR(CURRENT_DATE), ' ', source.name),
+       source.style_id,
+       source.style_version_id,
+       source.abv,
+       source.ibu,
+       source.ebc,
+       source.brew_date
+FROM (SELECT ranked.*
+      FROM (SELECT e.*,
+                   ROW_NUMBER() OVER (PARTITION BY c.category_number ORDER BY e.brewer_id, e.id) AS entry_in_category,
+                   DENSE_RANK() OVER (ORDER BY c.category_number) AS category_position
+            FROM beer_entries e
+                     JOIN beer_styles b ON b.id = e.style_id
+                     JOIN style_categories c ON c.id = b.category_id
+            WHERE e.competition_id = @test_competition) AS ranked
+      WHERE ranked.entry_in_category = ranked.category_position
+      ORDER BY ranked.id) AS source;
+
 -- Opprett dømmestedene som appen normalt oppretter ved påmelding.
 INSERT INTO judging_sites (id, competition_id, version_id, category_number, name)
 SELECT DISTINCT CONCAT('e5000000-0000-4000-8000-', LPAD(c.category_number, 12, '0')),
@@ -93,11 +133,26 @@ FROM beer_entries e
          JOIN style_categories c ON c.id = s.category_id
 WHERE e.competition_id = @test_competition;
 
+INSERT INTO judging_sites (id, competition_id, version_id, category_number, name)
+SELECT DISTINCT CONCAT('f5000000-0000-4000-8000-', LPAD(c.category_number, 12, '0')),
+                @current_competition,
+                @test_version,
+                c.category_number,
+                c.name
+FROM beer_entries e
+         JOIN beer_styles s ON s.id = e.style_id
+         JOIN style_categories c ON c.id = s.category_id
+WHERE e.competition_id = @current_competition;
+
 -- Begrens konkurransen til hovedkategoriene testbidragene faktisk bruker.
 INSERT INTO competition_style_categories (competition_id, version_id, category_number)
 SELECT competition_id, version_id, category_number
 FROM judging_sites
 WHERE competition_id = @test_competition;
+INSERT INTO competition_style_categories (competition_id, version_id, category_number)
+SELECT @current_competition, version_id, category_number
+FROM judging_sites
+WHERE competition_id = @current_competition;
 
 INSERT INTO judging_site_judges (site_id, judge_id)
 SELECT s.id, CONCAT('e1000000-0000-4000-8000-', LPAD(seq, 12, '0'))
@@ -105,16 +160,58 @@ FROM judging_sites s
          CROSS JOIN seq_11_to_16
 WHERE s.competition_id = @test_competition;
 
--- Seks åpne kvalifiseringsflights: fem bidrag per flight og to flights per stilkategori.
-INSERT INTO judging_panels (id, competition_id, name)
-VALUES ('e6000000-0000-4000-8000-000000000001', @test_competition, 'Panel Nord'),
-       ('e6000000-0000-4000-8000-000000000002', @test_competition, 'Panel Sør');
+INSERT INTO judging_site_judges (site_id, judge_id)
+SELECT current_site.id, source_judges.judge_id
+FROM judging_sites current_site
+         JOIN judging_sites source_site ON source_site.version_id = current_site.version_id
+    AND source_site.category_number = current_site.category_number
+    AND source_site.competition_id = @test_competition
+         JOIN judging_site_judges source_judges ON source_judges.site_id = source_site.id
+WHERE current_site.competition_id = @current_competition;
+
+-- Hvert dømmested får to paneler, slik at alle flights og finaler bruker et panel fra samme sted.
+INSERT INTO judging_panels (id, competition_id, site_id, name)
+SELECT CONCAT('e6000000-0000-4000-8000-', LPAD(s.category_number * 10 + panel_number.seq, 12, '0')),
+       s.competition_id,
+       s.id,
+       CONCAT(CASE WHEN panel_number.seq = 1 THEN 'Panel Nord – ' ELSE 'Panel Sør – ' END, s.name)
+FROM judging_sites s
+         CROSS JOIN seq_1_to_2 panel_number
+WHERE s.competition_id = @test_competition;
+
+INSERT INTO judging_panels (id, competition_id, site_id, name)
+SELECT CONCAT('f6000000-0000-4000-8000-', LPAD(s.category_number * 10 + panel_number.seq, 12, '0')),
+       s.competition_id,
+       s.id,
+       source_panel.name
+FROM judging_sites s
+         CROSS JOIN seq_1_to_2 panel_number
+         JOIN judging_sites source_site ON source_site.competition_id = @test_competition
+    AND source_site.version_id = s.version_id AND source_site.category_number = s.category_number
+         JOIN judging_panels source_panel ON source_panel.site_id = source_site.id
+    AND source_panel.name LIKE CASE WHEN panel_number.seq = 1 THEN 'Panel Nord%' ELSE 'Panel Sør%' END
+WHERE s.competition_id = @current_competition;
 
 INSERT INTO judging_panel_members (panel_id, judge_id, member_position)
-SELECT CONCAT('e6000000-0000-4000-8000-', LPAD(1 + (seq - 11) DIV 3, 12, '0')),
-       CONCAT('e1000000-0000-4000-8000-', LPAD(seq, 12, '0')),
-       1 + MOD(seq - 11, 3)
-FROM seq_11_to_16;
+SELECT CONCAT('e6000000-0000-4000-8000-', LPAD(s.category_number * 10 + panel_number.seq, 12, '0')),
+       CONCAT('e1000000-0000-4000-8000-', LPAD(judge.seq, 12, '0')),
+       1 + MOD(judge.seq - 11, 3)
+FROM judging_sites s
+         CROSS JOIN seq_1_to_2 panel_number
+         CROSS JOIN seq_11_to_16 judge
+WHERE s.competition_id = @test_competition
+  AND panel_number.seq = 1 + (judge.seq - 11) DIV 3;
+
+INSERT INTO judging_panel_members (panel_id, judge_id, member_position)
+SELECT target_panel.id, source_member.judge_id, source_member.member_position
+FROM judging_panels target_panel
+         JOIN judging_sites target_site ON target_site.id = target_panel.site_id
+         JOIN judging_sites source_site ON source_site.competition_id = @test_competition
+    AND source_site.version_id = target_site.version_id AND source_site.category_number = target_site.category_number
+         JOIN judging_panels source_panel ON source_panel.site_id = source_site.id
+    AND source_panel.name = target_panel.name
+         JOIN judging_panel_members source_member ON source_member.panel_id = source_panel.id
+WHERE target_panel.competition_id = @current_competition;
 
 INSERT INTO judging_rounds (id, competition_id, site_id, stage, name, panel_id, panel_managed)
 SELECT CONCAT('e7000000-0000-4000-8000-', LPAD(s.category_number * 10 + seq, 12, '0')),
@@ -126,7 +223,7 @@ SELECT CONCAT('e7000000-0000-4000-8000-', LPAD(s.category_number * 10 + seq, 12,
        TRUE
 FROM judging_sites s
          CROSS JOIN seq_1_to_2
-         JOIN judging_panels p ON p.id = CONCAT('e6000000-0000-4000-8000-', LPAD(seq, 12, '0'))
+         JOIN judging_panels p ON p.id = CONCAT('e6000000-0000-4000-8000-', LPAD(s.category_number * 10 + seq, 12, '0'))
 WHERE s.competition_id = @test_competition;
 
 INSERT INTO judging_round_panel_members (round_id, judge_id, member_position)

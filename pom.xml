@@ -21,6 +21,8 @@
         <java.version>25</java.version>
         <springdoc-openapi-starter-webmvc-ui.version>3.2.1</springdoc-openapi-starter-webmvc-ui.version>
         <exec-maven-plugin.version>3.8.0</exec-maven-plugin.version>
+        <ktlint-maven-plugin.version>3.7.1</ktlint-maven-plugin.version>
+        <ktlint.includes>**/*.kt</ktlint.includes>
 
         <jackson-bom.version>3.3.0</jackson-bom.version>
         <!-- Jackson 3.3 requires annotations 2.23; Spring Boot manages an older version. -->
@@ -130,6 +132,16 @@
             </resource>
         </resources>
         <plugins>
+            <plugin>
+                <groupId>com.github.gantsign.maven</groupId>
+                <artifactId>ktlint-maven-plugin</artifactId>
+                <version>${ktlint-maven-plugin.version}</version>
+                <configuration>
+                    <sourcesIncludes>${ktlint.includes}</sourcesIncludes>
+                    <testSourcesIncludes>${ktlint.includes}</testSourcesIncludes>
+                    <includeScripts>false</includeScripts>
+                </configuration>
+            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-release-plugin</artifactId>

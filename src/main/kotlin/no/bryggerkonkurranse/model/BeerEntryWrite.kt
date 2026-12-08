@@ -1,0 +1,26 @@
+package no.bryggerkonkurranse.model
+
+import jakarta.validation.constraints.DecimalMax
+import jakarta.validation.constraints.DecimalMin
+import jakarta.validation.constraints.Digits
+import jakarta.validation.constraints.NotBlank
+import jakarta.validation.constraints.Size
+import java.time.LocalDate
+import java.util.UUID
+
+data class BeerEntryWrite(
+    @field:NotBlank @field:Size(max = 160) val name: String,
+    @field:Size(max = 8000) val description: String? = null,
+    val styleId: UUID,
+    @field:DecimalMin("0") @field:DecimalMax("100") @field:Digits(integer = 3, fraction = 3)
+    val abv: Double? = null,
+    @field:DecimalMin("0") @field:Digits(integer = 5, fraction = 3)
+    val ibu: Double? = null,
+    @field:DecimalMin("0") @field:Digits(integer = 5, fraction = 3)
+    val ebc: Double? = null,
+    val brewDate: LocalDate? = null,
+    val productionDate: LocalDate? = null,
+    val sweetness: Sweetness? = null,
+    val carbonation: Carbonation? = null,
+    @field:Size(max = 30) val fieldValues: Map<UUID, String?> = emptyMap(),
+)

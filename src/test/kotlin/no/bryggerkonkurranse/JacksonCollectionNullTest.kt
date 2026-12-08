@@ -1,6 +1,7 @@
 package no.bryggerkonkurranse
 
 import no.bryggerkonkurranse.model.BeerEntryWrite
+import no.bryggerkonkurranse.model.CompetitionStatus
 import no.bryggerkonkurranse.model.CompetitionWrite
 import no.bryggerkonkurranse.model.JudgingRound
 import no.bryggerkonkurranse.model.JudgingStage
@@ -25,20 +26,30 @@ class JacksonCollectionNullTest {
 
     @Test
     fun `explicit null and missing collection and map fields deserialize to empty defaults`() {
-        val nullCollections = mapper.readValue(
-            """{"name":"Test","styleVersionIds":null,"styleCategorySelections":null,"fieldValues":null}""",
-            CompetitionWrite::class.java,
-        )
+        val nullCollections =
+            mapper.readValue(
+                """{"name":"Test","styleVersionIds":null,"styleCategorySelections":null,"fieldValues":null}""",
+                CompetitionWrite::class.java,
+            )
         assertEquals(emptyList<Any>(), nullCollections.styleVersionIds)
         assertEquals(emptyList<Any>(), nullCollections.styleCategorySelections)
 
         val missingCollections = mapper.readValue("""{"name":"Test"}""", CompetitionWrite::class.java)
         assertEquals(emptyList<Any>(), missingCollections.styleVersionIds)
         assertEquals(JudgingStage.entries, missingCollections.judgingStages)
+        assertEquals(CompetitionStatus.PLANNING, missingCollections.status)
 
-        val nullMap = mapper.readValue("""{"name":"Test","styleId":"00000000-0000-0000-0000-000000000001","fieldValues":null}""", BeerEntryWrite::class.java)
+        val nullMap =
+            mapper.readValue(
+                """{"name":"Test","styleId":"00000000-0000-0000-0000-000000000001","fieldValues":null}""",
+                BeerEntryWrite::class.java,
+            )
         assertEquals(emptyMap<Any, Any>(), nullMap.fieldValues)
-        val missingMap = mapper.readValue("""{"name":"Test","styleId":"00000000-0000-0000-0000-000000000001"}""", BeerEntryWrite::class.java)
+        val missingMap =
+            mapper.readValue(
+                """{"name":"Test","styleId":"00000000-0000-0000-0000-000000000001"}""",
+                BeerEntryWrite::class.java,
+            )
         assertEquals(emptyMap<Any, Any>(), missingMap.fieldValues)
     }
 
