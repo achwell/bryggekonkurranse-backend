@@ -18,7 +18,9 @@ import no.bryggerkonkurranse.repository.JudgingAssignmentRepository
 import no.bryggerkonkurranse.repository.JudgingPlanRepository
 import no.bryggerkonkurranse.repository.UserRepository
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
+import org.springframework.web.server.ResponseStatusException
 import java.util.UUID
 
 class JudgingPanelServiceTest {
@@ -92,13 +94,110 @@ class JudgingPanelServiceTest {
         verify { plan.deletePanel(panel.id) }
     }
 
+    @Test
+    fun `does not allow inactive judges in a new panel`() {
+        val competitionId = UUID.randomUUID()
+        val actorId = UUID.randomUUID()
+        val judgeIds = listOf(UUID.randomUUID(), UUID.randomUUID())
+        val judges =
+            judgeIds.mapIndexed { index, judgeId ->
+                mockk<User> {
+                    every { id } returns judgeId
+                    every { judgeActive } returns (index == 0)
+                }
+            }
+        val plan = mockk<JudgingPlanRepository>(relaxed = true)
+        val users =
+            mockk<UserRepository> {
+                every { findAllWithRoleAndIdIn(Role.JUDGE, judgeIds.toSet()) } returns judges
+            }
+        val competitionService =
+            mockk<CompetitionService> {
+                every { manageableCompetition(any(), any()) } returns mockk(relaxed = true)
+                every {
+                    requireStatus(any(), CompetitionStatus.PLANNING, CompetitionStatus.REGISTRATION, CompetitionStatus.JUDGING)
+                } returns mockk(relaxed = true)
+            }
+        val service =
+            JudgingPlanService(
+                competitionService,
+                plan,
+                mockk<BeerEntryRepository>(relaxed = true),
+                mockk<JudgingAssignmentRepository>(relaxed = true),
+                users,
+                mockk<CompetitionResultRepository>(relaxed = true),
+            )
+
+        assertThrows(ResponseStatusException::class.java) {
+            service.createPanel(competitionId, actorId, JudgingPanelWrite("Panel", judgeIds))
+        }
+    }
+
+    @Test
+    fun `does not allow adding an inactive judge to an existing panel`() {
+        val competitionId = UUID.randomUUID()
+        val actorId = UUID.randomUUID()
+        val siteId = UUID.randomUUID()
+        val existingJudgeIds = listOf(UUID.randomUUID(), UUID.randomUUID())
+        val inactiveJudgeId = UUID.randomUUID()
+        val panel = JudgingPanel(UUID.randomUUID(), siteId, "Panel", existingJudgeIds)
+        val judges =
+            (existingJudgeIds + inactiveJudgeId).map { judgeId ->
+                mockk<User> {
+                    every { id } returns judgeId
+                    every { judgeActive } returns (judgeId != inactiveJudgeId)
+                }
+            }
+        val plan =
+            mockk<JudgingPlanRepository>(relaxed = true) {
+                every { panels(competitionId) } returns listOf(panel)
+                every { sites(competitionId) } returns listOf(JudgingSite(siteId, UUID.randomUUID(), 1, "Category", emptyList()))
+            }
+        val users =
+            mockk<UserRepository> {
+                every { findAllWithRoleAndIdIn(Role.JUDGE, setOf(existingJudgeIds[0], inactiveJudgeId)) } returns
+                    listOf(judges[0], judges[2])
+            }
+        val competitionService =
+            mockk<CompetitionService> {
+                every { manageableCompetition(any(), any()) } returns mockk(relaxed = true)
+                every {
+                    requireStatus(any(), CompetitionStatus.PLANNING, CompetitionStatus.REGISTRATION, CompetitionStatus.JUDGING)
+                } returns mockk(relaxed = true)
+            }
+        val service =
+            JudgingPlanService(
+                competitionService,
+                plan,
+                mockk<BeerEntryRepository>(relaxed = true),
+                mockk<JudgingAssignmentRepository>(relaxed = true),
+                users,
+                mockk<CompetitionResultRepository>(relaxed = true),
+            )
+
+        assertThrows(ResponseStatusException::class.java) {
+            service.updatePanel(
+                competitionId,
+                actorId,
+                panel.id,
+                JudgingPanelWrite("Panel", listOf(existingJudgeIds[0], inactiveJudgeId)),
+            )
+        }
+    }
+
     private fun service(
         plan: JudgingPlanRepository,
         judgeIds: List<UUID>,
     ): JudgingPlanService {
         val users =
             mockk<UserRepository> {
-                every { findAllWithRoleAndIdIn(Role.JUDGE, judgeIds.toSet()) } returns judgeIds.map { mockk<User>() }
+                every { findAllWithRoleAndIdIn(Role.JUDGE, judgeIds.toSet()) } returns
+                    judgeIds.map { judgeId ->
+                        mockk<User> {
+                            every { id } returns judgeId
+                            every { judgeActive } returns true
+                        }
+                    }
             }
         val competitionService =
             mockk<CompetitionService> {

@@ -8,6 +8,7 @@ import no.bryggerkonkurranse.configuration.backendText
 import no.bryggerkonkurranse.model.AdminUser
 import no.bryggerkonkurranse.model.AdminUserUpdate
 import no.bryggerkonkurranse.model.CompleteProfile
+import no.bryggerkonkurranse.model.JudgeActiveWrite
 import no.bryggerkonkurranse.model.ProfileFields
 import no.bryggerkonkurranse.model.Registration
 import no.bryggerkonkurranse.model.Role
@@ -43,22 +44,28 @@ class AdminUsersResource(
     @Operation(summary = "List users for administration")
     @Transactional(readOnly = true)
     fun listUsers(): ResponseEntity<List<AdminUser>> {
-        val entries = accounts.findAllByOrderByUserDisplayNameAsc().map { account ->
-            val user = account.user
-            val profile = user.profile?.toModel() ?: ProfileFields()
-            AdminUser(
-                checkNotNull(user.id), profile.fullName().ifBlank { user.displayName },
-                profile, user.roles.sorted(),
-                if (Role.JUDGE in user.roles) user.effectiveJudgeQualifications() else emptyList(),
-            )
-        }
+        val entries =
+            accounts.findAllByOrderByUserDisplayNameAsc().map { account ->
+                val user = account.user
+                val profile = user.profile?.toModel() ?: ProfileFields()
+                AdminUser(
+                    checkNotNull(user.id),
+                    profile.fullName().ifBlank { user.displayName },
+                    profile,
+                    user.roles.sorted(),
+                    if (Role.JUDGE in user.roles) user.effectiveJudgeQualifications() else emptyList(),
+                    user.judgeActive,
+                )
+            }
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(entries)
     }
 
     @PostMapping
     @Operation(summary = "Create a user")
     @ResponseStatus(HttpStatus.CREATED)
-    fun createUser(@Validated(CompleteProfile::class) @RequestBody registration: Registration) {
+    fun createUser(
+        @Validated(CompleteProfile::class) @RequestBody registration: Registration,
+    ) {
         registrations.create(registration)
     }
 
@@ -84,11 +91,29 @@ class AdminUsersResource(
         registrations.updateProfile(user, body.profile)
     }
 
+    @PutMapping("/{id}/judge-active")
+    @Operation(summary = "Set whether a judge can receive new judging assignments")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
+    fun updateJudgeActive(
+        @PathVariable id: UUID,
+        @RequestBody body: JudgeActiveWrite,
+    ) {
+        val user = users.lockById(id) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        if (Role.JUDGE !in user.roles) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendUserIsNotJudge"))
+        }
+        user.judgeActive = body.active
+    }
+
     @DeleteMapping("/{id}")
     @Operation(summary = "Delete a user")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Transactional
-    fun deleteUser(@PathVariable id: UUID, authentication: Authentication) {
+    fun deleteUser(
+        @PathVariable id: UUID,
+        authentication: Authentication,
+    ) {
         if (id == (authentication.principal as SessionUser).userId) {
             throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendOwnAccountDelete"))
         }

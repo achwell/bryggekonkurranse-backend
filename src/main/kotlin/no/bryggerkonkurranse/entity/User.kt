@@ -27,9 +27,11 @@ import java.util.UUID
 @Table(name = "app_users", uniqueConstraints = [UniqueConstraint(name = "uq_app_users_email", columnNames = ["email"])])
 class User(
     @field:Column(nullable = false, length = 255) var displayName: String,
-
     @field:Embedded var profile: ProfileFields? = null,
 ) {
+    @field:Column(name = "judge_active", nullable = false)
+    var judgeActive: Boolean = true
+
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     @JdbcTypeCode(SqlTypes.CHAR)
@@ -56,11 +58,12 @@ class User(
     var profilePictureSource: ProfilePictureSource = ProfilePictureSource.NONE
 
     fun effectiveJudgeQualifications(): List<JudgeQualification> =
-        judgeQualifications.filter { it != JudgeQualification.NOT_CERTIFIED }.sorted()
+        judgeQualifications
+            .filter { it != JudgeQualification.NOT_CERTIFIED }
+            .sorted()
             .ifEmpty { listOf(JudgeQualification.NOT_CERTIFIED) }
 
     fun breweryDisplayName(): String = profile?.breweryName?.trim()?.takeIf(String::isNotEmpty) ?: displayName
 
-    fun roleAuthorities(): List<SimpleGrantedAuthority> =
-        roles.map { SimpleGrantedAuthority("ROLE_${it.code}") }
+    fun roleAuthorities(): List<SimpleGrantedAuthority> = roles.map { SimpleGrantedAuthority("ROLE_${it.code}") }
 }

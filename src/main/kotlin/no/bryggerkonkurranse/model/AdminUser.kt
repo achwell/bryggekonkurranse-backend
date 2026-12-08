@@ -1,5 +1,6 @@
 package no.bryggerkonkurranse.model
 
+import io.swagger.v3.oas.annotations.media.Schema
 import java.util.UUID
 
 data class AdminUser(
@@ -8,4 +9,6 @@ data class AdminUser(
     val profile: ProfileFields,
     val roles: List<Role>,
     val judgeQualifications: List<JudgeQualification>,
+    @field:Schema(description = "Whether this judge can be selected for new judging assignments")
+    val judgeActive: Boolean,
 )

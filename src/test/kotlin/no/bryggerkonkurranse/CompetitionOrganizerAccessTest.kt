@@ -463,6 +463,28 @@ class CompetitionOrganizerAccessTest {
                     .required("judgeNumber")
                     .asInt(),
             )
+            jdbc.update("UPDATE app_users SET judge_active = FALSE WHERE id = ?", otherId)
+            val workspaceWithoutInactive =
+                mapper.readTree(
+                    mvc
+                        .perform(get("$base/judging").session(assigned))
+                        .andReturn()
+                        .response.contentAsByteArray,
+                )
+            assertEquals(0, workspaceWithoutInactive.required("judges").size())
+            assertEquals(
+                422,
+                mvc
+                    .perform(
+                        post("$base/judging")
+                            .session(assigned)
+                            .header("X-CSRF-TOKEN", csrf(assigned))
+                            .contentType("application/json")
+                            .content("""{"entryId":"$entryId","roundId":"$roundId","judgeId":"$otherId"}"""),
+                    ).andReturn()
+                    .response.status,
+            )
+            jdbc.update("UPDATE app_users SET judge_active = TRUE WHERE id = ?", otherId)
 
             fun invalidSite(language: String) =
                 mvc
@@ -478,6 +500,18 @@ class CompetitionOrganizerAccessTest {
             assertEquals("Select users with the JUDGE role.", invalidSite("en-GB").errorMessage)
             assertEquals("Velg brukere med rollen JUDGE.", invalidSite("nb-NO").errorMessage)
             assertEquals(200, write(assigned, "/judging/sites/$siteId", """{"name":"Changed","judgeIds":["$otherId"]}"""))
+            jdbc.update("INSERT INTO user_roles (user_id, role) VALUES (?, 'JUDGE')", assignedId)
+            jdbc.update("UPDATE app_users SET judge_active = FALSE WHERE id = ?", assignedId)
+            assertEquals(
+                422,
+                write(
+                    assigned,
+                    "/judging/sites/$siteId",
+                    """{"name":"Changed","judgeIds":["$otherId","$assignedId"]}""",
+                ),
+            )
+            jdbc.update("UPDATE app_users SET judge_active = TRUE WHERE id = ?", assignedId)
+            jdbc.update("DELETE FROM user_roles WHERE user_id = ? AND role = 'JUDGE'", assignedId)
             assertEquals(422, write(assigned, "/judging/sites/$siteId", """{"name":"Changed","judgeIds":["$ownerId"]}"""))
             assertEquals(403, write(other, "/judging/sites/$siteId", """{"name":"Denied","judgeIds":[]}"""))
             assertEquals(403, getStatus(assigned, "/organizers"))
