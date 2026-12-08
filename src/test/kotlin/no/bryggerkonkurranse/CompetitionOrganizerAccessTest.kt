@@ -212,7 +212,10 @@ class CompetitionOrganizerAccessTest {
                 )
                     .andReturn().response.status
             )
-            assertEquals(200, write(owner, "", """{"name":"Competition","styleCategorySelections":[]}"""))
+            assertEquals(
+                200,
+                write(owner, "", """{"name":"Competition","styleVersionIds":["$versionId"],"styleCategorySelections":[]}"""),
+            )
             assertEquals(
                 2, mapper.readTree(
                     mvc.perform(get("$base/entries/styles").session(brewer))
