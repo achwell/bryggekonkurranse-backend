@@ -33,9 +33,10 @@ class JudgeQualificationValidationTest {
 
     @Test
     fun `not certified must be exclusive`() {
-        val error = assertThrows(ResponseStatusException::class.java) {
-            validateJudgeQualifications(listOf(JudgeQualification.NOT_CERTIFIED, JudgeQualification.BJCP))
-        }
+        val error =
+            assertThrows(ResponseStatusException::class.java) {
+                validateJudgeQualifications(listOf(JudgeQualification.NOT_CERTIFIED, JudgeQualification.BJCP))
+            }
         assertEquals(HttpStatus.BAD_REQUEST, error.statusCode)
         assertEquals(messages.text(Locale.forLanguageTag("nb"), "backendQualificationExclusive"), error.reason)
     }
@@ -44,14 +45,16 @@ class JudgeQualificationValidationTest {
     fun `validation messages follow English locale`() {
         LocaleContextHolder.setLocale(Locale.forLanguageTag("en"))
         try {
-            val required = assertThrows(ResponseStatusException::class.java) {
-                validateJudgeQualifications(emptyList())
-            }
+            val required =
+                assertThrows(ResponseStatusException::class.java) {
+                    validateJudgeQualifications(emptyList())
+                }
             assertEquals(messages.text(Locale.forLanguageTag("en"), "backendQualificationRequired"), required.reason)
 
-            val exclusive = assertThrows(ResponseStatusException::class.java) {
-                validateJudgeQualifications(listOf(JudgeQualification.NOT_CERTIFIED, JudgeQualification.BJCP))
-            }
+            val exclusive =
+                assertThrows(ResponseStatusException::class.java) {
+                    validateJudgeQualifications(listOf(JudgeQualification.NOT_CERTIFIED, JudgeQualification.BJCP))
+                }
             assertEquals(messages.text(Locale.forLanguageTag("en"), "backendQualificationExclusive"), exclusive.reason)
         } finally {
             LocaleContextHolder.resetLocaleContext()

@@ -1,0 +1,27 @@
+{
+  "databaseChangeLog": [
+    {
+      "changeSet": {
+        "id": "008-judge-active",
+        "author": "bryggerkonkurranse",
+        "changes": [
+          {
+            "addColumn": {
+              "tableName": "app_users",
+              "columns": [
+                {
+                  "column": {
+                    "name": "judge_active",
+                    "type": "boolean",
+                    "defaultValueBoolean": true,
+                    "constraints": { "nullable": false }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -18,7 +18,6 @@ import java.util.UUID
 @Table(name = "local_accounts")
 class LocalAccount(
     @field:Column(nullable = false, length = 255) var passwordHash: String,
-
     @field:MapsId
     @field:OneToOne(fetch = FetchType.LAZY, optional = false, cascade = [CascadeType.PERSIST])
     @field:JoinColumn(name = "user_id", nullable = false) val user: User,

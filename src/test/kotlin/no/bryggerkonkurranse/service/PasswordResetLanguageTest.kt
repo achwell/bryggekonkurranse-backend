@@ -3,35 +3,37 @@ package no.bryggerkonkurranse.service
 import no.bryggerkonkurranse.configuration.LocaleConfiguration
 import no.bryggerkonkurranse.configuration.Messages
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.support.DefaultListableBeanFactory
+import org.springframework.context.i18n.LocaleContextHolder
 import org.springframework.mail.SimpleMailMessage
 import org.springframework.mail.javamail.JavaMailSender
 import org.springframework.mail.javamail.JavaMailSenderImpl
 import org.springframework.mock.web.MockHttpServletRequest
 import org.springframework.mock.web.MockMultipartFile
-import org.springframework.context.i18n.LocaleContextHolder
 import org.springframework.web.server.ResponseStatusException
-import org.junit.jupiter.api.Assertions.assertThrows
 import java.util.Locale
 
 class PasswordResetLanguageTest {
     @Test
     fun `reset mail uses the language captured when the request was made`() {
         val sent = mutableListOf<SimpleMailMessage>()
-        val smtp = object : JavaMailSenderImpl() {
-            override fun send(message: SimpleMailMessage) {
-                sent.add(message)
+        val smtp =
+            object : JavaMailSenderImpl() {
+                override fun send(message: SimpleMailMessage) {
+                    sent.add(message)
+                }
             }
-        }
         val beans = DefaultListableBeanFactory().apply { registerSingleton("smtp", smtp) }
-        val mailer = PasswordResetMailer(
-            beans.getBeanProvider(JavaMailSender::class.java),
-            Messages(),
-            "sender@example.test",
-            "https://example.test",
-        )
+        val mailer =
+            PasswordResetMailer(
+                beans.getBeanProvider(JavaMailSender::class.java),
+                Messages(),
+                "sender@example.test",
+                "https://example.test",
+            )
         mailer.send(PasswordResetEmail("user@example.test", "abc", Locale.ENGLISH))
         mailer.send(PasswordResetEmail("user@example.test", "def", Locale.forLanguageTag("nb")))
         assertEquals("Reset your password", sent[0].subject)
@@ -53,18 +55,20 @@ class PasswordResetLanguageTest {
     fun `backend errors follow request language and interpolate user fields`() {
         try {
             LocaleContextHolder.setLocale(Locale.ENGLISH)
-            val error = assertThrows(ResponseStatusException::class.java) {
-                normalizeProfilePicture(MockMultipartFile("picture", ByteArray(0)))
-            }
+            val error =
+                assertThrows(ResponseStatusException::class.java) {
+                    normalizeProfilePicture(MockMultipartFile("picture", ByteArray(0)))
+                }
             assertEquals("Invalid image file", error.reason)
             assertEquals(
                 "Complete “My field”.",
                 no.bryggerkonkurranse.configuration.backendText("backendEntryFieldRequired", "field" to "My field"),
             )
             LocaleContextHolder.setLocale(Locale.forLanguageTag("nb"))
-            val norwegian = assertThrows(ResponseStatusException::class.java) {
-                normalizeProfilePicture(MockMultipartFile("picture", ByteArray(0)))
-            }
+            val norwegian =
+                assertThrows(ResponseStatusException::class.java) {
+                    normalizeProfilePicture(MockMultipartFile("picture", ByteArray(0)))
+                }
             assertEquals("Ugyldig bildefil", norwegian.reason)
         } finally {
             LocaleContextHolder.resetLocaleContext()

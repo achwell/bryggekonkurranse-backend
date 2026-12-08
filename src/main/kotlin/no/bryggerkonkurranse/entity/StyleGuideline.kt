@@ -13,10 +13,7 @@ import org.hibernate.type.SqlTypes
 @Table(name = "style_guidelines")
 class StyleGuideline(
     @field:Column(nullable = false, length = 160) var name: String,
-
     @field:Enumerated(EnumType.STRING)
     @field:JdbcTypeCode(SqlTypes.VARCHAR)
     @field:Column(nullable = false, length = 8) var beverageType: BeverageType = BeverageType.BEER,
 ) : StyleRecord()
-
-

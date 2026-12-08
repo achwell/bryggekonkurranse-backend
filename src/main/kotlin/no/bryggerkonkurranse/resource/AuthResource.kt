@@ -1,8 +1,8 @@
 package no.bryggerkonkurranse.resource
 
 import io.swagger.v3.oas.annotations.Operation
-import io.swagger.v3.oas.annotations.tags.Tag
 import io.swagger.v3.oas.annotations.Parameter
+import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Valid
 import jakarta.validation.Validator
 import no.bryggerkonkurranse.configuration.AUTH_API_PATH
@@ -52,13 +52,16 @@ class AuthResource(
 ) {
     @GetMapping("/csrf")
     @Operation(summary = "Get a CSRF token for session-protected requests")
-    fun csrf(@Parameter(hidden = true) token: CsrfToken): CsrfResponse =
-        CsrfResponse(token.parameterName, token.token, token.headerName)
+    fun csrf(
+        @Parameter(hidden = true) token: CsrfToken,
+    ): CsrfResponse = CsrfResponse(token.parameterName, token.token, token.headerName)
 
     @Operation(summary = "Opprett lokal konto med komplett brukerprofil")
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
-    fun register(@Validated(CompleteProfile::class) @RequestBody registration: Registration) {
+    fun register(
+        @Validated(CompleteProfile::class) @RequestBody registration: Registration,
+    ) {
         registrations.create(registration)
     }
 
@@ -93,8 +96,9 @@ class AuthResource(
         authentication: Authentication,
         @Validated(CompleteProfile::class) @RequestBody fields: ProfileFields,
     ) {
-        val user = users.lockById(checkNotNull(currentUser(authentication).id))
-            ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
+        val user =
+            users.lockById(checkNotNull(currentUser(authentication).id))
+                ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
         if (Role.JUDGE in user.roles) {
             fields.judgeQualifications.takeIf { it.isNotEmpty() }?.let { registrations.updateJudgeQualifications(user, it) }
         }
@@ -118,7 +122,10 @@ class AuthResource(
     )
     @PostMapping("/me/picture", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    fun uploadPicture(authentication: Authentication, @RequestPart("file") file: MultipartFile) {
+    fun uploadPicture(
+        authentication: Authentication,
+        @RequestPart("file") file: MultipartFile,
+    ) {
         val user = currentUser(authentication)
         pictures.upload(checkNotNull(user.id), file)
     }
@@ -128,15 +135,17 @@ class AuthResource(
     fun customPicture(authentication: Authentication): ResponseEntity<ByteArray> {
         val user = currentUser(authentication)
         val image = pictures.customPicture(user) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
-        return ResponseEntity.ok()
+        return ResponseEntity
+            .ok()
             .cacheControl(CacheControl.noStore())
             .contentType(MediaType.IMAGE_PNG)
             .body(image)
     }
 
     private fun currentUser(authentication: Authentication): User {
-        val principal = authentication.principal as? SessionUser
-            ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
+        val principal =
+            authentication.principal as? SessionUser
+                ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
         return accounts.findByUserId(principal.userId)?.user
             ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
     }

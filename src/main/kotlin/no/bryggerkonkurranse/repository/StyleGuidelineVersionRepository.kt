@@ -9,9 +9,19 @@ interface StyleGuidelineVersionRepository : JpaRepository<StyleGuidelineVersion,
 
     fun findAllByGuidelineIdOrderByLabelDesc(guidelineId: UUID): List<StyleGuidelineVersion>
 
-    fun findByGuidelineIdAndId(guidelineId: UUID, id: UUID): StyleGuidelineVersion?
+    fun findByGuidelineIdAndId(
+        guidelineId: UUID,
+        id: UUID,
+    ): StyleGuidelineVersion?
 
-    fun existsByGuidelineIdAndLabel(guidelineId: UUID, label: String): Boolean
+    fun existsByGuidelineIdAndLabel(
+        guidelineId: UUID,
+        label: String,
+    ): Boolean
 
-    fun existsByGuidelineIdAndLabelAndIdNot(guidelineId: UUID, label: String, id: UUID): Boolean
+    fun existsByGuidelineIdAndLabelAndIdNot(
+        guidelineId: UUID,
+        label: String,
+        id: UUID,
+    ): Boolean
 }

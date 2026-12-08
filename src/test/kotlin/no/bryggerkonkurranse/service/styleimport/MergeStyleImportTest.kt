@@ -11,25 +11,28 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class MergeStyleImportTest {
-    private val original = BeerStyleData(
-        code = "A",
-        name = "Lager",
-        notes = "Kilden",
-        profile = StyleProfileData(aroma = "Lys malt", flavor = "Mild"),
-        vitals = StyleVitalsData(ogMin = 1040.0, ogMax = 1050.0),
-    )
+    private val original =
+        BeerStyleData(
+            code = "A",
+            name = "Lager",
+            notes = "Kilden",
+            profile = StyleProfileData(aroma = "Lys malt", flavor = "Mild"),
+            vitals = StyleVitalsData(ogMin = 1040.0, ogMax = 1050.0),
+        )
 
     @Test
     fun `merges independent changes and ignores formatting differences`() {
-        val manual = original.copy(
-            notes = "Manuell beskrivelse",
-            profile = StyleProfileData(aroma = "  Lys\nmalt ", flavor = "Mild"),
-            vitals = StyleVitalsData(ogMin = 1042.0, ogMax = 1050.0),
-        )
-        val fresh = original.copy(
-            profile = StyleProfileData(aroma = "Tydelig humle", flavor = "Mild"),
-            vitals = StyleVitalsData(ogMin = 1040.0, ogMax = 1055.0),
-        )
+        val manual =
+            original.copy(
+                notes = "Manuell beskrivelse",
+                profile = StyleProfileData(aroma = "  Lys\nmalt ", flavor = "Mild"),
+                vitals = StyleVitalsData(ogMin = 1042.0, ogMax = 1050.0),
+            )
+        val fresh =
+            original.copy(
+                profile = StyleProfileData(aroma = "Tydelig humle", flavor = "Mild"),
+                vitals = StyleVitalsData(ogMin = 1040.0, ogMax = 1055.0),
+            )
         val result = merge(fresh, manual)
         assertTrue(result.conflicts.isEmpty())
         with(result.style()) {
@@ -57,7 +60,8 @@ class MergeStyleImportTest {
         val manual = original.copy(notes = "Manuell beskrivelse", vitals = StyleVitalsData(ogMin = 1042.0, ogMax = 1050.0))
         val fresh = parsed.copy(vitals = StyleVitalsData(ogMin = 1039.0, ogMax = 1055.0))
 
-        val unchanged = mergeStyleImport(version(fresh), listOf(category(original)), version(original), false, importSource = version(parsed))
+        val unchanged =
+            mergeStyleImport(version(fresh), listOf(category(original)), version(original), false, importSource = version(parsed))
         assertTrue(unchanged.conflicts.isEmpty())
         assertEquals(fresh, unchanged.style())
 
@@ -67,7 +71,8 @@ class MergeStyleImportTest {
         assertEquals(StyleVitalsData(ogMin = 1042.0, ogMax = 1055.0), merged.style().vitals)
 
         val changed = fresh.copy(notes = "Ny beskrivelse i filen")
-        val conflict = mergeStyleImport(version(changed), listOf(category(manual)), version(original), false, importSource = version(parsed))
+        val conflict =
+            mergeStyleImport(version(changed), listOf(category(manual)), version(original), false, importSource = version(parsed))
         assertEquals("1:A:notes", conflict.conflicts.single().key)
     }
 
@@ -90,5 +95,9 @@ class MergeStyleImportTest {
 
     private fun version(style: BeerStyleData) = StyleVersionWrite("2026", listOf(category(style)))
 
-    private fun MergedStyleImport.style() = version.categories.single()!!.styles.single()!!
+    private fun MergedStyleImport.style() =
+        version.categories
+            .single()!!
+            .styles
+            .single()!!
 }

@@ -1,10 +1,10 @@
 package no.bryggerkonkurranse.resource
 
+import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
-import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
 import no.bryggerkonkurranse.configuration.AUTH_VERSION
 import no.bryggerkonkurranse.configuration.COMPETITIONS_API_PATH
@@ -32,7 +32,9 @@ import java.util.UUID
 @RestController
 @Tag(name = "Competition results")
 @RequestMapping("$COMPETITIONS_API_PATH/{competitionId}/results", version = AUTH_VERSION)
-class CompetitionResultsResource(private val results: CompetitionResultsService) {
+class CompetitionResultsResource(
+    private val results: CompetitionResultsService,
+) {
     @GetMapping
     @Operation(summary = "Get published competition results")
     fun getCompetitionResults(
@@ -56,9 +58,11 @@ class CompetitionResultsResource(private val results: CompetitionResultsService)
         @RequestParam(name = "lang", required = false) lang: String?,
         locale: Locale,
         @RequestParam(name = "roundId", required = false) roundId: String?,
-    ): ResponseEntity<ByteArray> = pdfAttachment(
-        results.downloadJudgeSheets(competitionId, entryId, authentication.userId, pdfLocale(lang, locale), roundId), "dommerskjema-$entryId.pdf",
-    )
+    ): ResponseEntity<ByteArray> =
+        pdfAttachment(
+            results.downloadJudgeSheets(competitionId, entryId, authentication.userId, pdfLocale(lang, locale), roundId),
+            "dommerskjema-$entryId.pdf",
+        )
 
     @GetMapping("/rounds/{roundId}/{entryId}/judge-sheets.pdf", produces = [MediaType.APPLICATION_PDF_VALUE])
     @Operation(summary = "Download judge sheets for an entry in a round")
@@ -75,10 +79,11 @@ class CompetitionResultsResource(private val results: CompetitionResultsService)
         @Parameter(description = "PDF language; defaults to Accept-Language", schema = Schema(allowableValues = ["nb", "en"]))
         @RequestParam(name = "lang", required = false) lang: String?,
         locale: Locale,
-    ): ResponseEntity<ByteArray> = pdfAttachment(
-        results.downloadClosedRoundJudgeSheets(competitionId, roundId, entryId, authentication.userId, pdfLocale(lang, locale)),
-        "dommerskjema-$entryId.pdf",
-    )
+    ): ResponseEntity<ByteArray> =
+        pdfAttachment(
+            results.downloadClosedRoundJudgeSheets(competitionId, roundId, entryId, authentication.userId, pdfLocale(lang, locale)),
+            "dommerskjema-$entryId.pdf",
+        )
 
     @GetMapping("/judge-sheets.pdf", produces = [MediaType.APPLICATION_PDF_VALUE])
     @Operation(summary = "Download judge sheets for the competition")
@@ -93,23 +98,51 @@ class CompetitionResultsResource(private val results: CompetitionResultsService)
         @Parameter(description = "PDF language; defaults to Accept-Language", schema = Schema(allowableValues = ["nb", "en"]))
         @RequestParam(name = "lang", required = false) lang: String?,
         locale: Locale,
-    ): ResponseEntity<ByteArray> = pdfAttachment(
-        results.downloadCompetitionJudgeSheets(competitionId, authentication.userId, pdfLocale(lang, locale)), "dommerskjema-konkurranse-$competitionId.pdf",
-    )
+    ): ResponseEntity<ByteArray> =
+        pdfAttachment(
+            results.downloadCompetitionJudgeSheets(competitionId, authentication.userId, pdfLocale(lang, locale)),
+            "dommerskjema-konkurranse-$competitionId.pdf",
+        )
 
-    private fun pdfLocale(lang: String?, locale: Locale): Locale = when (lang) {
-        null -> locale
-        "nb" -> Locale.forLanguageTag("nb")
-        "en" -> Locale.ENGLISH
-        else -> throw org.springframework.web.server.ResponseStatusException(HttpStatus.BAD_REQUEST)
-    }
+    private fun pdfLocale(
+        lang: String?,
+        locale: Locale,
+    ): Locale =
+        when (lang) {
+            null -> {
+                locale
+            }
 
-    private fun pdfAttachment(pdf: ByteArray, filename: String): ResponseEntity<ByteArray> =
-        ResponseEntity.ok()
+            "nb" -> {
+                Locale.forLanguageTag("nb")
+            }
+
+            "en" -> {
+                Locale.ENGLISH
+            }
+
+            else -> {
+                throw org.springframework.web.server
+                    .ResponseStatusException(HttpStatus.BAD_REQUEST)
+            }
+        }
+
+    private fun pdfAttachment(
+        pdf: ByteArray,
+        filename: String,
+    ): ResponseEntity<ByteArray> =
+        ResponseEntity
+            .ok()
             .contentType(MediaType.APPLICATION_PDF)
             .cacheControl(CacheControl.noStore())
-            .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(filename).build().toString())
-            .body(pdf)
+            .header(
+                HttpHeaders.CONTENT_DISPOSITION,
+                ContentDisposition
+                    .attachment()
+                    .filename(filename)
+                    .build()
+                    .toString(),
+            ).body(pdf)
 
     @GetMapping("/preview")
     @Operation(summary = "Preview competition results before publication")
@@ -122,8 +155,10 @@ class CompetitionResultsResource(private val results: CompetitionResultsService)
     @PostMapping("/publish")
     @Operation(summary = "Publish competition results")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    fun publishCompetitionResults(@PathVariable competitionId: UUID, authentication: Authentication) =
-        results.publish(competitionId, authentication.userId)
+    fun publishCompetitionResults(
+        @PathVariable competitionId: UUID,
+        authentication: Authentication,
+    ) = results.publish(competitionId, authentication.userId)
 
     private val Authentication.userId: UUID
         get() = (principal as SessionUser).userId

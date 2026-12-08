@@ -17,12 +17,10 @@ data class EntryMeasurements(
     val ebc: Double? = null,
     val brewDate: LocalDate? = null,
     val productionDate: LocalDate? = null,
-
     @field:Enumerated(EnumType.STRING)
     @field:JdbcTypeCode(SqlTypes.VARCHAR)
     @field:Column(length = 12)
     val sweetness: Sweetness? = null,
-
     @field:Enumerated(EnumType.STRING)
     @field:JdbcTypeCode(SqlTypes.VARCHAR)
     @field:Column(length = 12)

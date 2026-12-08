@@ -21,9 +21,10 @@ class RegistrationDeadlineTest {
         assertDoesNotThrow { requireOpenRegistration(deadline, deadlineDay) }
 
         val followingDay = Clock.fixed(Instant.parse("2026-12-07T23:00:00Z"), oslo)
-        val failure = assertThrows(ResponseStatusException::class.java) {
-            requireOpenRegistration(deadline, followingDay)
-        }
+        val failure =
+            assertThrows(ResponseStatusException::class.java) {
+                requireOpenRegistration(deadline, followingDay)
+            }
         assertEquals(HttpStatus.CONFLICT, failure.statusCode)
     }
 }

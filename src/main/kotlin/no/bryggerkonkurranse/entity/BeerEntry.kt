@@ -27,17 +27,12 @@ import java.util.UUID
 class BeerEntry(
     @field:ManyToOne(fetch = FetchType.LAZY, optional = false)
     @field:JoinColumn(name = "competition_id", nullable = false) val competition: Competition,
-
     @field:ManyToOne(fetch = FetchType.LAZY, optional = false)
     @field:JoinColumn(name = "brewer_id", nullable = false)
     @field:OnDelete(action = OnDeleteAction.CASCADE) val brewer: User,
-
     @field:Column(nullable = false, length = 160) var name: String,
-
     @field:Column(columnDefinition = "TEXT") var description: String?,
-
     catalogStyle: BeerStyle,
-
     @field:Embedded var measurements: EntryMeasurements? = null,
 ) {
     @Id
@@ -73,8 +68,14 @@ class BeerEntry(
             val category = catalogStyle.category
             val version = category.version
             return RegisteredBeerStyle(
-                checkNotNull(catalogStyle.id), checkNotNull(version.id), version.guideline.name, version.label,
-                category.number, category.name, catalogStyle.code, catalogStyle.name,
+                checkNotNull(catalogStyle.id),
+                checkNotNull(version.id),
+                version.guideline.name,
+                version.label,
+                category.number,
+                category.name,
+                catalogStyle.code,
+                catalogStyle.name,
             )
         }
 
@@ -86,4 +87,3 @@ class BeerEntry(
     @OneToMany(mappedBy = "entry")
     val judgingAssignments: Set<JudgingAssignment> = emptySet()
 }
-

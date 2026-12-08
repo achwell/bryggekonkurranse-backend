@@ -19,14 +19,15 @@ import java.util.UUID
 
 internal fun StyleGuideline.toSummary(defaultId: UUID?) = StyleGuidelineSummary(checkNotNull(id), name, beverageType, id == defaultId)
 
-internal fun StyleGuidelineVersion.toSummary(defaultId: UUID?, originals: Set<UUID>) =
-    StyleVersionSummary(checkNotNull(id), label, id == defaultId, id in originals)
+internal fun StyleGuidelineVersion.toSummary(
+    defaultId: UUID?,
+    originals: Set<UUID>,
+) = StyleVersionSummary(checkNotNull(id), label, id == defaultId, id in originals)
 
 internal fun StyleGuidelineVersion.toDetails() =
     StyleVersionDetails(checkNotNull(id), label, categories.sortedBy { it.number }.map { it.toData() })
 
-private fun StyleCategory.toData() =
-    StyleCategoryData(number, name, styles.sortedBy { it.code }.map { it.toData() })
+private fun StyleCategory.toData() = StyleCategoryData(number, name, styles.sortedBy { it.code }.map { it.toData() })
 
 private fun BeerStyle.toData() =
     BeerStyleData(code, name, updated, updatedNotes, notes, vitals?.toData(), profile?.toData(), entryFields.map { it.toModel() })
@@ -42,16 +43,13 @@ internal fun BeerStyleData.toEntity(category: StyleCategory) =
         entryFields.addAll(this@toEntity.entryFields.map { it.toEntity() })
     }
 
-private fun StyleVitalsData.toEntity() =
-    StyleVitals(ogMin, ogMax, fgMin, fgMax, abvMin, abvMax, ibuMin, ibuMax, ebcMin, ebcMax)
+private fun StyleVitalsData.toEntity() = StyleVitals(ogMin, ogMax, fgMin, fgMax, abvMin, abvMax, ibuMin, ibuMax, ebcMin, ebcMax)
 
-private fun StyleVitals.toData() =
-    StyleVitalsData(ogMin, ogMax, fgMin, fgMax, abvMin, abvMax, ibuMin, ibuMax, ebcMin, ebcMax)
+private fun StyleVitals.toData() = StyleVitalsData(ogMin, ogMax, fgMin, fgMax, abvMin, abvMax, ibuMin, ibuMax, ebcMin, ebcMax)
 
 private fun StyleProfileData.toEntity() = StyleProfile(aroma, look, flavor, mouthfeel, examples)
 
 internal fun StyleProfile.toData() = StyleProfileData(aroma, look, flavor, mouthfeel, examples)
-
 
 internal fun StyleFieldDefinition.toModel() = StyleEntryField(id, label, type, required)
 

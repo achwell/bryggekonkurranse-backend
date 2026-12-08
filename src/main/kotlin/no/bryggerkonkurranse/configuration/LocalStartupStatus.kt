@@ -16,16 +16,17 @@ class LocalStartupStatus(
 ) {
     @EventListener(ApplicationReadyEvent::class)
     fun logStatus() {
-        val published = jdbc.queryForObject(
-            """
-            SELECT EXISTS (
-                SELECT 1 FROM competition_result_publications p
-                JOIN competitions c ON c.id = p.competition_id
-                WHERE c.name LIKE 'Bryggetest%'
-            )
-            """.trimIndent(),
-            Boolean::class.javaObjectType,
-        ) == true
+        val published =
+            jdbc.queryForObject(
+                """
+                SELECT EXISTS (
+                    SELECT 1 FROM competition_result_publications p
+                    JOIN competitions c ON c.id = p.competition_id
+                    WHERE c.name LIKE 'Bryggetest%'
+                )
+                """.trimIndent(),
+                Boolean::class.javaObjectType,
+            ) == true
         if (!published) {
             logger.warn("Lokal oppstart fullført. Fant ingen publiserte resultater for Bryggetest.")
         } else if (dropFirst) {

@@ -18,11 +18,17 @@ import java.util.Locale
 
 @RestController
 @RequestMapping("$AUTH_API_PATH/password-reset", version = AUTH_VERSION)
-class PasswordResetResource(private val reset: PasswordResetService, private val mailer: PasswordResetMailer) {
+class PasswordResetResource(
+    private val reset: PasswordResetService,
+    private val mailer: PasswordResetMailer,
+) {
     @PostMapping("/request")
     @Operation(summary = "Request a password reset email")
     @ResponseStatus(HttpStatus.ACCEPTED)
-    fun requestPasswordReset(@Valid @RequestBody body: PasswordResetRequest, locale: Locale) {
+    fun requestPasswordReset(
+        @Valid @RequestBody body: PasswordResetRequest,
+        locale: Locale,
+    ) {
         mailer.requireConfigured()
         reset.request(body.email, locale)
     }
@@ -30,7 +36,9 @@ class PasswordResetResource(private val reset: PasswordResetService, private val
     @PostMapping("/confirm")
     @Operation(summary = "Set a new password using a reset token")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    fun confirmPasswordReset(@Valid @RequestBody body: PasswordResetConfirmation) {
+    fun confirmPasswordReset(
+        @Valid @RequestBody body: PasswordResetConfirmation,
+    ) {
         reset.confirm(body)
     }
 }

@@ -22,35 +22,37 @@ internal fun normalizeProfilePicture(file: MultipartFile): ByteArray {
         throw ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, backendText("backendImageTooLarge"))
     }
 
-    val picture = try {
-        file.inputStream.use { stream ->
-            MemoryCacheImageInputStream(stream).use { input ->
-                val reader = ImageIO.getImageReaders(input).asSequence().firstOrNull() ?: throw invalidImage()
-                try {
-                    if (reader.formatName.lowercase() !in setOf("png", "jpeg")) {
-                        throw ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, backendText("backendImageFormat"))
+    val picture =
+        try {
+            file.inputStream.use { stream ->
+                MemoryCacheImageInputStream(stream).use { input ->
+                    val reader = ImageIO.getImageReaders(input).asSequence().firstOrNull() ?: throw invalidImage()
+                    try {
+                        if (reader.formatName.lowercase() !in setOf("png", "jpeg")) {
+                            throw ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, backendText("backendImageFormat"))
+                        }
+                        reader.setInput(input, true, true)
+                        val width = reader.getWidth(0)
+                        val height = reader.getHeight(0)
+                        if (width <= 0 || height <= 0 || width.toLong() * height > MAX_IMAGE_PIXELS) {
+                            throw ResponseStatusException(HttpStatus.BAD_REQUEST, backendText("backendImageDimensions"))
+                        }
+                        val subsampling = (maxOf(width, height) / (AVATAR_SIZE * 2)).coerceAtLeast(1)
+                        val readParameters =
+                            reader.defaultReadParam.apply {
+                                setSourceSubsampling(subsampling, subsampling, 0, 0)
+                            }
+                        reader.read(0, readParameters) ?: throw invalidImage()
+                    } finally {
+                        reader.dispose()
                     }
-                    reader.setInput(input, true, true)
-                    val width = reader.getWidth(0)
-                    val height = reader.getHeight(0)
-                    if (width <= 0 || height <= 0 || width.toLong() * height > MAX_IMAGE_PIXELS) {
-                        throw ResponseStatusException(HttpStatus.BAD_REQUEST, backendText("backendImageDimensions"))
-                    }
-                    val subsampling = (maxOf(width, height) / (AVATAR_SIZE * 2)).coerceAtLeast(1)
-                    val readParameters = reader.defaultReadParam.apply {
-                        setSourceSubsampling(subsampling, subsampling, 0, 0)
-                    }
-                    reader.read(0, readParameters) ?: throw invalidImage()
-                } finally {
-                    reader.dispose()
                 }
             }
+        } catch (exception: IOException) {
+            throw invalidImage(exception)
+        } catch (exception: IllegalArgumentException) {
+            throw invalidImage(exception)
         }
-    } catch (exception: IOException) {
-        throw invalidImage(exception)
-    } catch (exception: IllegalArgumentException) {
-        throw invalidImage(exception)
-    }
 
     val scale = minOf(1.0, AVATAR_SIZE.toDouble() / maxOf(picture.width, picture.height))
     val width = (picture.width * scale).roundToInt().coerceAtLeast(1)

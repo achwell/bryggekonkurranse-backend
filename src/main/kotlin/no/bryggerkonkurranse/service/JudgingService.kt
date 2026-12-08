@@ -62,7 +62,7 @@ class JudgingService(
         val entriesInCompetition = entries.findAllByCompetitionIdOrderByNameAscIdAsc(competitionId)
         val eligibility = JudgingEligibility(entriesInCompetition, rounds)
         val judgeNumbers = plan.judgeNumbers(competitionId)
-        val judges = users.findAllWithRole(Role.JUDGE).map { it.toJudge(judgeNumbers[it.id]) }
+        val judges = users.findAllWithRole(Role.JUDGE).filter { it.judgeActive }.map { it.toJudge(judgeNumbers[it.id]) }
         val grouped = assignments.findAllByEntryCompetitionId(competitionId).groupBy { it.entry.id }
         val beers =
             entriesInCompetition.map { entry ->
@@ -126,7 +126,7 @@ class JudgingService(
             throw ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, backendText("backendAssignmentNeedsRoundSite"))
         }
         val judge = users.findById(body.judgeId).orElse(null)
-        if (judge == null || Role.JUDGE !in judge.roles) {
+        if (judge == null || Role.JUDGE !in judge.roles || !judge.judgeActive) {
             throw ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, backendText("backendSelectJudgeRole"))
         }
         val eligibility = eligibility(competitionId, rounds)

@@ -21,19 +21,12 @@ class BeerStyle(
     @field:ManyToOne(fetch = FetchType.LAZY, optional = false)
     @field:JoinColumn(name = "category_id", nullable = false)
     @field:OnDelete(action = OnDeleteAction.CASCADE) val category: StyleCategory,
-
     @field:Column(name = "style_code", nullable = false, length = 16) val code: String,
-
     @field:Column(nullable = false, length = 160) val name: String,
-
     val updated: LocalDate?,
-
     @field:Column(columnDefinition = "TEXT") val updatedNotes: String?,
-
     @field:Column(columnDefinition = "TEXT") val notes: String?,
-
     @field:Embedded val vitals: StyleVitals?,
-
     @field:Embedded val profile: StyleProfile?,
 ) : StyleRecord() {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)

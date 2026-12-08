@@ -14,10 +14,8 @@ data class CompetitionJudgingStage(
     @field:JdbcTypeCode(SqlTypes.VARCHAR)
     @field:Column(nullable = false, length = 16)
     val stage: JudgingStage,
-
     @field:Column(name = "stage_position")
     val position: Int?,
-
     @field:Column(name = "advance_count")
     val advanceCount: Int?,
 )

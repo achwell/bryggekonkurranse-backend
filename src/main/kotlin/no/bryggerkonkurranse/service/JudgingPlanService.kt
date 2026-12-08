@@ -81,7 +81,7 @@ class JudgingPlanService(
         requireNotArchived(competitionId)
         val site = plan.sites(competitionId, activeOnly = true).firstOrNull { it.id == siteId } ?: throw notFound()
         val judgeIds = distinctIds(body.judgeIds)
-        requireJudges(judgeIds)
+        val judges = requireJudges(judgeIds, requireActive = false)
 
         val openRounds =
             plan
@@ -97,6 +97,9 @@ class JudgingPlanService(
                 .toSet()
         if (!judgeIds.containsAll(activeJudges)) {
             throw conflict(backendText("backendJudgeHasOpenAssignment"))
+        }
+        if (judges.any { it.id !in site.judgeIds && !it.judgeActive }) {
+            throw invalid(backendText("backendSelectJudgesRole"))
         }
         plan.updateSite(siteId, body.name.trim(), judgeIds)
         return site.copy(name = body.name.trim(), judgeIds = judgeIds.toList())
@@ -216,7 +219,10 @@ class JudgingPlanService(
         val requestedSiteId = body.siteId ?: current.siteId
         val site = requestedSiteId?.let { id -> plan.sites(competitionId).firstOrNull { it.id == id } ?: throw notFound() }
         val judgeIds = distinctIds(body.judgeIds)
-        requireJudges(judgeIds, minimum = 2)
+        val judges = requireJudges(judgeIds, minimum = 2, requireActive = false)
+        if (judges.any { it.id !in current.judgeIds && !it.judgeActive }) {
+            throw invalid(backendText("backendPanelNeedsTwoSiteJudges"))
+        }
         val name = body.name.trim()
         if (plan.panels(competitionId).any { it.id != panelId && it.name.equals(name, ignoreCase = true) }) {
             throw conflict(backendText("backendPanelNameTaken"))
@@ -345,8 +351,10 @@ class JudgingPlanService(
         ids: Set<UUID>,
         minimum: Int = 0,
         errorKey: String = "backendSelectJudgesRole",
+        requireActive: Boolean = true,
     ) = findJudges(ids).also { judges ->
         if (ids.size < minimum || judges.size != ids.size) throw invalid(backendText(errorKey))
+        if (requireActive && judges.any { !it.judgeActive }) throw invalid(backendText(errorKey))
     }
 
     private fun manageableCompetition(

@@ -1,8 +1,8 @@
 package no.bryggerkonkurranse.service
 
+import no.bryggerkonkurranse.configuration.Messages
 import no.bryggerkonkurranse.configuration.backendText
 import no.bryggerkonkurranse.model.PasswordResetConfirmation
-import no.bryggerkonkurranse.configuration.Messages
 import no.bryggerkonkurranse.model.normalizeEmail
 import no.bryggerkonkurranse.repository.LocalAccountRepository
 import no.bryggerkonkurranse.repository.UserRepository
@@ -46,13 +46,14 @@ private val requestCooldown = Duration.ofMinutes(2)
 @EnableAsync
 class PasswordResetExecutorConfiguration {
     @Bean
-    fun passwordResetExecutor() = ThreadPoolTaskExecutor().apply {
-        corePoolSize = 2
-        maxPoolSize = 2
-        queueCapacity = 100
-        setThreadNamePrefix("password-reset-")
-        setRejectedExecutionHandler(ThreadPoolExecutor.DiscardPolicy())
-    }
+    fun passwordResetExecutor() =
+        ThreadPoolTaskExecutor().apply {
+            corePoolSize = 2
+            maxPoolSize = 2
+            queueCapacity = 100
+            setThreadNamePrefix("password-reset-")
+            setRejectedExecutionHandler(ThreadPoolExecutor.DiscardPolicy())
+        }
 }
 
 @Service
@@ -66,7 +67,10 @@ class PasswordResetService(
 
     @Async("passwordResetExecutor")
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun request(address: String, locale: Locale) {
+    fun request(
+        address: String,
+        locale: Locale,
+    ) {
         val email = normalizeEmail(address)
         val userId = accounts.findUserIdByEmail(email) ?: return
         val user = users.lockById(userId) ?: return
@@ -90,7 +94,9 @@ class PasswordResetService(
         val account = accounts.findByUserId(userId) ?: throw invalidToken()
         if (account.resetTokenHash != hash || account.resetEmail != user.profile?.email ||
             account.resetRequestedAt?.plus(resetLifetime)?.isAfter(Instant.now()) != true
-        ) throw invalidToken()
+        ) {
+            throw invalidToken()
+        }
 
         account.passwordHash = checkNotNull(passwords.encode(body.password))
         account.clearPasswordReset()
@@ -99,7 +105,11 @@ class PasswordResetService(
     private fun invalidToken() = ResponseStatusException(HttpStatus.BAD_REQUEST, backendText("backendInvalidResetLink"))
 }
 
-internal class PasswordResetEmail(val address: String, val token: String, val locale: Locale)
+internal class PasswordResetEmail(
+    val address: String,
+    val token: String,
+    val locale: Locale,
+)
 
 @Component
 class PasswordResetMailer(
@@ -109,11 +119,12 @@ class PasswordResetMailer(
     @Value($$"${app.public-url:}") publicUrl: String,
 ) {
     private val logger = LoggerFactory.getLogger(javaClass)
-    private val appUrl = publicUrl.trim().trimEnd('/').takeIf { value ->
-        val uri = runCatching { URI(value) }.getOrNull()
-        uri?.host != null && uri.userInfo == null && uri.rawQuery == null && uri.rawFragment == null &&
+    private val appUrl =
+        publicUrl.trim().trimEnd('/').takeIf { value ->
+            val uri = runCatching { URI(value) }.getOrNull()
+            uri?.host != null && uri.userInfo == null && uri.rawQuery == null && uri.rawFragment == null &&
                 (uri.scheme == "https" || (uri.scheme == "http" && uri.host in setOf("localhost", "127.0.0.1")))
-    }
+        }
 
     fun requireConfigured() {
         if (appUrl == null || from.isBlank() || smtp.ifAvailable == null) {
@@ -125,16 +136,18 @@ class PasswordResetMailer(
     internal fun send(event: PasswordResetEmail) {
         val sender = smtp.ifAvailable ?: return
         val url = appUrl ?: return
-        val message = SimpleMailMessage().apply {
-            from = from
-            setTo(event.address)
-            subject = messages.text(event.locale, "backendPasswordResetEmailSubject")
-            text = messages.text(
-                event.locale,
-                "backendPasswordResetEmailBody",
-                mapOf("url" to "$url/tilbakestill-passord#token=${event.token}"),
-            )
-        }
+        val message =
+            SimpleMailMessage().apply {
+                from = from
+                setTo(event.address)
+                subject = messages.text(event.locale, "backendPasswordResetEmailSubject")
+                text =
+                    messages.text(
+                        event.locale,
+                        "backendPasswordResetEmailBody",
+                        mapOf("url" to "$url/tilbakestill-passord#token=${event.token}"),
+                    )
+            }
         try {
             sender.send(message)
         } catch (_: MailException) {

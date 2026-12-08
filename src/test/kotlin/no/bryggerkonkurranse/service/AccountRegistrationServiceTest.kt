@@ -11,9 +11,11 @@ import java.sql.SQLException
 class AccountRegistrationServiceTest {
     @Test
     fun `email unique constraint maps to conflict`() {
-        val failure = DataIntegrityViolationException(
-            "duplicate", ConstraintViolationException("duplicate", SQLException("duplicate"), "uq_app_users_email"),
-        )
+        val failure =
+            DataIntegrityViolationException(
+                "duplicate",
+                ConstraintViolationException("duplicate", SQLException("duplicate"), "uq_app_users_email"),
+            )
 
         val mapped = emailConflictFor(failure)
 
@@ -23,9 +25,11 @@ class AccountRegistrationServiceTest {
     @Test
     fun `H2 email constraint detail maps to conflict`() {
         val h2Constraint = "PUBLIC.UQ_APP_USERS_EMAIL INDEX PUBLIC.UQ_APP_USERS_EMAIL_INDEX_4"
-        val failure = DataIntegrityViolationException(
-            "duplicate", ConstraintViolationException("duplicate", SQLException("duplicate"), h2Constraint),
-        )
+        val failure =
+            DataIntegrityViolationException(
+                "duplicate",
+                ConstraintViolationException("duplicate", SQLException("duplicate"), h2Constraint),
+            )
 
         val mapped = emailConflictFor(failure)
 

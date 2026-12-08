@@ -1,17 +1,17 @@
 package no.bryggerkonkurranse.resource
 
-import jakarta.validation.Valid
 import io.swagger.v3.oas.annotations.Operation
+import jakarta.validation.Valid
 import no.bryggerkonkurranse.configuration.AUTH_VERSION
 import no.bryggerkonkurranse.configuration.COMPETITIONS_API_PATH
 import no.bryggerkonkurranse.configuration.SessionUser
 import no.bryggerkonkurranse.model.CompetitionDetails
-import no.bryggerkonkurranse.model.CompetitionWrite
 import no.bryggerkonkurranse.model.CompetitionOrganizers
 import no.bryggerkonkurranse.model.CompetitionOrganizersWrite
+import no.bryggerkonkurranse.model.CompetitionWrite
 import no.bryggerkonkurranse.service.CompetitionService
-import org.springframework.http.HttpStatus
 import org.springframework.http.CacheControl
+import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.security.core.Authentication
 import org.springframework.web.bind.annotation.DeleteMapping
@@ -27,7 +27,9 @@ import java.util.UUID
 
 @RestController
 @RequestMapping(COMPETITIONS_API_PATH, version = AUTH_VERSION)
-class CompetitionResource(private val competitions: CompetitionService) {
+class CompetitionResource(
+    private val competitions: CompetitionService,
+) {
     @GetMapping
     @Operation(summary = "List competitions available to the current user")
     fun listCompetitions(authentication: Authentication): ResponseEntity<List<CompetitionDetails>> =
@@ -35,7 +37,10 @@ class CompetitionResource(private val competitions: CompetitionService) {
 
     @GetMapping("/{id}")
     @Operation(summary = "Get a competition")
-    fun getCompetition(@PathVariable id: UUID, authentication: Authentication): ResponseEntity<CompetitionDetails> =
+    fun getCompetition(
+        @PathVariable id: UUID,
+        authentication: Authentication,
+    ): ResponseEntity<CompetitionDetails> =
         ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(competitions.get(id, authentication.userId))
 
     @PostMapping
@@ -57,12 +62,17 @@ class CompetitionResource(private val competitions: CompetitionService) {
     @DeleteMapping("/{id}")
     @Operation(summary = "Delete a competition")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    fun deleteCompetition(authentication: Authentication, @PathVariable id: UUID) =
-        competitions.delete(id, authentication.userId)
+    fun deleteCompetition(
+        authentication: Authentication,
+        @PathVariable id: UUID,
+    ) = competitions.delete(id, authentication.userId)
 
     @GetMapping("/{id}/organizers")
     @Operation(summary = "List organizers for a competition")
-    fun getCompetitionOrganizers(authentication: Authentication, @PathVariable id: UUID): ResponseEntity<CompetitionOrganizers> =
+    fun getCompetitionOrganizers(
+        authentication: Authentication,
+        @PathVariable id: UUID,
+    ): ResponseEntity<CompetitionOrganizers> =
         ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(competitions.organizers(id, authentication.userId))
 
     @PutMapping("/{id}/organizers")

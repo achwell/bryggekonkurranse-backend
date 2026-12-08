@@ -1,8 +1,8 @@
 package no.bryggerkonkurranse.resource
 
-import jakarta.validation.Valid
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
+import jakarta.validation.Valid
 import jakarta.validation.Validator
 import no.bryggerkonkurranse.configuration.AUTH_VERSION
 import no.bryggerkonkurranse.configuration.STYLE_GUIDELINES_API_PATH
@@ -54,14 +54,16 @@ class StyleGuidelineResource(
 
     @GetMapping("/{guidelineId}")
     @Operation(summary = "Get a style guideline and its versions")
-    fun getStyleGuideline(@PathVariable guidelineId: UUID): StyleGuidelineDetails =
-        guidelines.getGuideline(guidelineId)
+    fun getStyleGuideline(
+        @PathVariable guidelineId: UUID,
+    ): StyleGuidelineDetails = guidelines.getGuideline(guidelineId)
 
     @PostMapping
     @Operation(summary = "Create a style guideline")
     @ResponseStatus(HttpStatus.CREATED)
-    fun createStyleGuideline(@Valid @RequestBody body: StyleGuidelineWrite): StyleGuidelineSummary =
-        guidelines.createGuideline(body)
+    fun createStyleGuideline(
+        @Valid @RequestBody body: StyleGuidelineWrite,
+    ): StyleGuidelineSummary = guidelines.createGuideline(body)
 
     @PutMapping("/{guidelineId}")
     @Operation(summary = "Update a style guideline")
@@ -73,12 +75,16 @@ class StyleGuidelineResource(
     @PutMapping("/{guidelineId}/default")
     @Operation(summary = "Set the default style guideline")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    fun setDefaultStyleGuideline(@PathVariable guidelineId: UUID) = guidelines.setDefaultGuideline(guidelineId)
+    fun setDefaultStyleGuideline(
+        @PathVariable guidelineId: UUID,
+    ) = guidelines.setDefaultGuideline(guidelineId)
 
     @DeleteMapping("/{guidelineId}")
     @Operation(summary = "Delete a style guideline")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    fun deleteStyleGuideline(@PathVariable guidelineId: UUID) = guidelines.deleteGuideline(guidelineId)
+    fun deleteStyleGuideline(
+        @PathVariable guidelineId: UUID,
+    ) = guidelines.deleteGuideline(guidelineId)
 
     @GetMapping("/{guidelineId}/versions/{versionId}")
     @Operation(summary = "Get a style guideline version")
@@ -109,11 +115,12 @@ class StyleGuidelineResource(
         @RequestPart("resolutions", required = false) resolutions: String?,
     ): StyleVersionDetails {
         val imported = inspectImport(guidelineId, file, label, edition)
-        val choices = try {
-            resolutions?.let { json.readValue(it, StyleImportResolution::class.java) }
-        } catch (_: JacksonException) {
-            throw ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, backendText("backendStyleImportReviewRequired"))
-        }
+        val choices =
+            try {
+                resolutions?.let { json.readValue(it, StyleImportResolution::class.java) }
+            } catch (_: JacksonException) {
+                throw ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, backendText("backendStyleImportReviewRequired"))
+            }
         return guidelines.importVersion(guidelineId, imported.version, imported.positionalCodes, choices)
     }
 
@@ -127,16 +134,29 @@ class StyleGuidelineResource(
     ): StyleImportPreview {
         val imported = inspectImport(guidelineId, file, label, edition)
         val review = guidelines.reviewImport(guidelineId, imported.version, imported.positionalCodes)
-        val categories = review.merged.version.categories.filterNotNull()
+        val categories =
+            review.merged.version.categories
+                .filterNotNull()
         return StyleImportPreview(
-            imported.format, imported.sourceEdition, imported.version.label, categories.size,
-            categories.sumOf { it.styles.size }, categories,
+            imported.format,
+            imported.sourceEdition,
+            imported.version.label,
+            categories.size,
+            categories.sumOf { it.styles.size },
+            categories,
             guidelines.versionLabelExists(guidelineId, imported.version.label),
-            review.previous, review.merged.conflicts, review.revision, review.previousSourceAvailable,
+            review.previous,
+            review.merged.conflicts,
+            review.revision,
+            review.previousSourceAvailable,
         )
     }
 
-    private data class InspectedImport(val format: String, val sourceEdition: String, val version: StyleVersionWrite) {
+    private data class InspectedImport(
+        val format: String,
+        val sourceEdition: String,
+        val version: StyleVersionWrite,
+    ) {
         val positionalCodes: Boolean get() = format == "Brewers Association PDF"
     }
 
@@ -166,17 +186,18 @@ class StyleGuidelineResource(
         val sourceEdition = edition?.trim()?.ifEmpty { null }
         if (sourceEdition != null && !Regex("[0-9]{4}").matches(sourceEdition)) throw unrecognizedGuidelines()
         val beverageType = guidelines.getGuideline(guidelineId).beverageType
-        val imported = try {
-            StyleImport.read(file.bytes, beverageType, sourceEdition, defaultBjcpEdition)
-        } catch (_: IOException) {
-            throw unrecognizedGuidelines()
-        } catch (_: SAXException) {
-            throw unrecognizedGuidelines()
-        } catch (_: IllegalArgumentException) {
-            throw unrecognizedGuidelines()
-        } catch (_: DateTimeException) {
-            throw unrecognizedGuidelines()
-        }
+        val imported =
+            try {
+                StyleImport.read(file.bytes, beverageType, sourceEdition, defaultBjcpEdition)
+            } catch (_: IOException) {
+                throw unrecognizedGuidelines()
+            } catch (_: SAXException) {
+                throw unrecognizedGuidelines()
+            } catch (_: IllegalArgumentException) {
+                throw unrecognizedGuidelines()
+            } catch (_: DateTimeException) {
+                throw unrecognizedGuidelines()
+            }
         val version = imported.version.copy(label = label?.trim()?.ifEmpty { null } ?: imported.version.label)
         if (validator.validate(version).isNotEmpty()) throw unrecognizedGuidelines()
         return InspectedImport(imported.format, imported.version.label, version)
@@ -197,12 +218,16 @@ class StyleGuidelineResource(
     @PutMapping("/{guidelineId}/versions/{versionId}/default")
     @Operation(summary = "Set the default style guideline version")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    fun setDefaultStyleVersion(@PathVariable guidelineId: UUID, @PathVariable versionId: UUID) =
-        guidelines.setDefaultVersion(guidelineId, versionId)
+    fun setDefaultStyleVersion(
+        @PathVariable guidelineId: UUID,
+        @PathVariable versionId: UUID,
+    ) = guidelines.setDefaultVersion(guidelineId, versionId)
 
     @DeleteMapping("/{guidelineId}/versions/{versionId}")
     @Operation(summary = "Delete a style guideline version")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    fun deleteStyleGuidelineVersion(@PathVariable guidelineId: UUID, @PathVariable versionId: UUID) =
-        guidelines.deleteVersion(guidelineId, versionId)
+    fun deleteStyleGuidelineVersion(
+        @PathVariable guidelineId: UUID,
+        @PathVariable versionId: UUID,
+    ) = guidelines.deleteVersion(guidelineId, versionId)
 }
