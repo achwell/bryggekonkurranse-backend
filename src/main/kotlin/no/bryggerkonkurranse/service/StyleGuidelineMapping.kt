@@ -33,13 +33,13 @@ private fun BeerStyle.toData() =
 
 internal fun StyleCategoryData.toEntity(version: StyleGuidelineVersion): StyleCategory {
     val category = StyleCategory(version, number, name.trim())
-    category.styles.addAll(styles.filterNotNull().map { it.toEntity(category) })
+    category.styles.addAll(styles.map { it.toEntity(category) })
     return category
 }
 
 internal fun BeerStyleData.toEntity(category: StyleCategory) =
     BeerStyle(category, code, name.trim(), updated, updatedNotes, notes, vitals?.toEntity(), profile?.toEntity()).apply {
-        entryFields.addAll(this@toEntity.entryFields.filterNotNull().map { it.toEntity() })
+        entryFields.addAll(this@toEntity.entryFields.map { it.toEntity() })
     }
 
 private fun StyleVitalsData.toEntity() =

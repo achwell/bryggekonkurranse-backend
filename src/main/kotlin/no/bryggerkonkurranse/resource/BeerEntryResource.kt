@@ -1,6 +1,8 @@
 package no.bryggerkonkurranse.resource
 
 import jakarta.validation.Valid
+import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.tags.Tag
 import no.bryggerkonkurranse.configuration.AUTH_VERSION
 import no.bryggerkonkurranse.configuration.COMPETITIONS_API_PATH
 import no.bryggerkonkurranse.configuration.SessionUser
@@ -26,9 +28,11 @@ import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
 
 @RestController
+@Tag(name = "Beer entries")
 @RequestMapping("$COMPETITIONS_API_PATH/{competitionId}/entries", version = AUTH_VERSION)
 class BeerEntryResource(private val entries: BeerEntryService) {
     @GetMapping
+    @Operation(summary = "List beer entries in a competition")
     fun listBeerEntries(
         @PathVariable competitionId: UUID,
         authentication: Authentication,
@@ -36,10 +40,12 @@ class BeerEntryResource(private val entries: BeerEntryService) {
         ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(entries.list(competitionId, authentication.userId))
 
     @GetMapping("/styles")
+    @Operation(summary = "List styles available for competition entries")
     fun listEntryStyles(@PathVariable competitionId: UUID, authentication: Authentication): List<EntryStyleOption> =
         entries.listStyles(competitionId, authentication.userId)
 
     @GetMapping("/styles/{styleId}/fields")
+    @Operation(summary = "Get custom entry fields for a style")
     fun getEntryStyleFields(
         @PathVariable competitionId: UUID,
         @PathVariable styleId: UUID,
@@ -48,6 +54,7 @@ class BeerEntryResource(private val entries: BeerEntryService) {
     ): EntryFieldOptions = entries.fieldOptions(competitionId, authentication.userId, styleId, entryId)
 
     @PostMapping
+    @Operation(summary = "Create a beer entry")
     @ResponseStatus(HttpStatus.CREATED)
     fun createBeerEntry(
         @PathVariable competitionId: UUID,
@@ -56,6 +63,7 @@ class BeerEntryResource(private val entries: BeerEntryService) {
     ): BeerEntryDetails = entries.create(competitionId, authentication.userId, body)
 
     @PutMapping("/{entryId}")
+    @Operation(summary = "Update a beer entry")
     fun updateBeerEntry(
         @PathVariable competitionId: UUID,
         @PathVariable entryId: UUID,
@@ -64,6 +72,7 @@ class BeerEntryResource(private val entries: BeerEntryService) {
     ): BeerEntryDetails = entries.update(competitionId, authentication.userId, entryId, body)
 
     @DeleteMapping("/{entryId}")
+    @Operation(summary = "Delete a beer entry")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun deleteBeerEntry(
         @PathVariable competitionId: UUID,

@@ -21,11 +21,11 @@ internal fun hasMatchingStyle(
     source: StyleVersionWrite,
     positionalCodes: Boolean,
 ): Boolean {
-    val sourceCategories = source.categories.filterNotNull().groupBy { categoryKey(it, positionalCodes) }
+    val sourceCategories = source.categories.groupBy { categoryKey(it, positionalCodes) }
     return current.any { category ->
         val match = sourceCategories[categoryKey(category, positionalCodes)]?.singleOrNull() ?: return@any false
-        val sourceKeys = match.styles.filterNotNull().groupingBy { styleKey(it, positionalCodes) }.eachCount()
-        category.styles.filterNotNull().any { sourceKeys[styleKey(it, positionalCodes)] == 1 }
+        val sourceKeys = match.styles.groupingBy { styleKey(it, positionalCodes) }.eachCount()
+        category.styles.any { sourceKeys[styleKey(it, positionalCodes)] == 1 }
     }
 }
 
@@ -49,18 +49,16 @@ internal fun mergeStyleImport(
         }
     }
     val previousCategories = previous.groupBy(legacyCategoryKey)
-    val sourceCategories = source?.categories.orEmpty().filterNotNull().groupBy(legacyCategoryKey)
-    val importSourceCategories = importSource?.categories.orEmpty().filterNotNull().groupBy(categoryKey)
-    val incomingCategories = incoming.categories.filterNotNull().groupingBy(categoryKey).eachCount()
+    val sourceCategories = source?.categories.orEmpty().groupBy(legacyCategoryKey)
+    val importSourceCategories = importSource?.categories.orEmpty().groupBy(categoryKey)
+    val incomingCategories = incoming.categories.groupingBy(categoryKey).eachCount()
     val conflicts = mutableListOf<StyleImportConflict>()
 
     val categories = incoming.categories.map { category ->
-        if (category == null) return@map null
         val key = categoryKey(category)
         val oldCategory = previousCategories[key]?.singleOrNull() ?: return@map category
         if (incomingCategories[key] != 1) return@map category
-        val originalImportStyles = importSourceCategories[key]?.singleOrNull()?.styles.orEmpty()
-            .filterNotNull().groupBy(styleKey)
+        val originalImportStyles = importSourceCategories[key]?.singleOrNull()?.styles.orEmpty().groupBy(styleKey)
         val legacyCodePrefix = Regex("[MC]${category.number}([A-Z])")
         val legacyStyleKey = { style: BeerStyleData ->
             if (importSource != null && !positionalCodes) {
@@ -70,11 +68,10 @@ internal fun mergeStyleImport(
                 styleKey(style)
             }
         }
-        val oldStyles = oldCategory.styles.filterNotNull().groupBy(legacyStyleKey)
-        val oldSourceStyles = sourceCategories[key]?.singleOrNull()?.styles.orEmpty().filterNotNull().groupBy(legacyStyleKey)
-        val requestedKeys = category.styles.filterNotNull().groupingBy(styleKey).eachCount()
+        val oldStyles = oldCategory.styles.groupBy(legacyStyleKey)
+        val oldSourceStyles = sourceCategories[key]?.singleOrNull()?.styles.orEmpty().groupBy(legacyStyleKey)
+        val requestedKeys = category.styles.groupingBy(styleKey).eachCount()
         category.copy(styles = category.styles.map styleMap@{ style ->
-            if (style == null) return@styleMap null
             val styleKey = styleKey(style)
             val previousStyle = oldStyles[styleKey]?.singleOrNull() ?: return@styleMap style
             if (requestedKeys[styleKey] != 1) return@styleMap style

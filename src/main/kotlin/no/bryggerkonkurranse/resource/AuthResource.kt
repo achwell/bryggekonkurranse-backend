@@ -1,6 +1,7 @@
 package no.bryggerkonkurranse.resource
 
 import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.tags.Tag
 import io.swagger.v3.oas.annotations.Parameter
 import jakarta.validation.Valid
 import jakarta.validation.Validator
@@ -40,6 +41,7 @@ import org.springframework.web.server.ResponseStatusException
 import io.swagger.v3.oas.annotations.parameters.RequestBody as OpenApiRequestBody
 
 @RestController
+@Tag(name = "Authentication and profile")
 @RequestMapping(AUTH_API_PATH, version = AUTH_VERSION)
 class AuthResource(
     private val accounts: LocalAccountRepository,
@@ -49,6 +51,7 @@ class AuthResource(
     private val pictures: ProfilePictureService,
 ) {
     @GetMapping("/csrf")
+    @Operation(summary = "Get a CSRF token for session-protected requests")
     fun csrf(@Parameter(hidden = true) token: CsrfToken): CsrfResponse =
         CsrfResponse(token.parameterName, token.token, token.headerName)
 
@@ -93,7 +96,7 @@ class AuthResource(
         val user = users.lockById(checkNotNull(currentUser(authentication).id))
             ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
         if (Role.JUDGE in user.roles) {
-            fields.judgeQualifications?.let { registrations.updateJudgeQualifications(user, it) }
+            fields.judgeQualifications.takeIf { it.isNotEmpty() }?.let { registrations.updateJudgeQualifications(user, it) }
         }
         registrations.updateProfile(user, fields)
     }

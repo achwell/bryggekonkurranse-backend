@@ -28,20 +28,21 @@ data class JudgingRound(
     val entryIds: List<UUID>,
     val ineligibleJudgeIds: List<UUID> = emptyList(),
     // Null identifies flights created before panel assignment was required.
-    val panelJudgeIds: List<UUID>? = null,
+    val panelJudgeIds: List<UUID> = emptyList(),
+    val panelManaged: Boolean = false,
     val panelId: UUID? = null,
 )
 
 data class JudgingSiteWrite(
     @field:NotBlank @field:Size(max = 160) val name: String,
-    val judgeIds: List<UUID?>,
+    val judgeIds: List<UUID>,
 )
 
 data class JudgingPanel(val id: UUID, val name: String, val judgeIds: List<UUID>)
 
 data class JudgingPanelWrite(
     @field:NotBlank @field:Size(max = 160) val name: String,
-    @field:Size(min = 2) val judgeIds: List<UUID?>,
+    @field:Size(min = 2) val judgeIds: List<UUID>,
 )
 
 data class JudgingPanelAssignment(val panelId: UUID)
@@ -50,7 +51,7 @@ data class JudgingRoundWrite(
     val siteId: UUID,
     val stage: JudgingStage,
     @field:NotBlank @field:Size(max = 160) val name: String,
-    @field:NotEmpty val entryIds: List<UUID?>,
+    @field:NotEmpty val entryIds: List<UUID>,
 )
 
 data class JudgingRoundInfo(

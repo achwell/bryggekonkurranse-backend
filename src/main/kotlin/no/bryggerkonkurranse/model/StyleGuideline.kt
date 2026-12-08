@@ -33,7 +33,7 @@ data class StyleGuidelineWrite(
 
 data class StyleVersionWrite(
     @field:NotBlank @field:Size(max = 80) val label: String,
-    val categories: List<@Valid StyleCategoryData?>,
+    val categories: List<@Valid StyleCategoryData>,
 )
 
 data class StyleVersionDetails(val id: UUID, val label: String, val categories: List<StyleCategoryData>)
@@ -70,7 +70,7 @@ data class StyleImportResolution(val revision: String, val choices: Map<String, 
 data class StyleCategoryData(
     @field:Positive val number: Int,
     @field:NotBlank @field:Size(max = 160) val name: String,
-    @field:Valid val styles: List<BeerStyleData?>,
+    @field:Valid val styles: List<BeerStyleData>,
 )
 
 data class BeerStyleData(
@@ -81,7 +81,7 @@ data class BeerStyleData(
     @field:Size(max = 8000) val notes: String? = null,
     @field:Valid val vitals: StyleVitalsData? = null,
     @field:Valid val profile: StyleProfileData? = null,
-    @field:Valid @field:Size(max = 30) val entryFields: List<StyleEntryField?> = emptyList(),
+    @field:Valid @field:Size(max = 30) val entryFields: List<StyleEntryField> = emptyList(),
 )
 
 data class StyleVitalsData(

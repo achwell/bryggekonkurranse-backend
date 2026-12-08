@@ -27,6 +27,8 @@ class CompetitionServiceTest {
         val oldVersionId = UUID.randomUUID()
         val oldVersion = mockk<StyleGuidelineVersion> {
             every { id } returns oldVersionId
+            every { label } returns "2026"
+            every { guideline } returns mockk(relaxed = true)
         }
         val existingVersions = mutableSetOf(oldVersion)
         val competition = mockk<Competition>(relaxed = true) {

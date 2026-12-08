@@ -22,7 +22,7 @@ data class BeerEntryWrite(
     val productionDate: LocalDate? = null,
     val sweetness: Sweetness? = null,
     val carbonation: Carbonation? = null,
-    @field:Size(max = 30) val fieldValues: Map<UUID, String?>? = null,
+    @field:Size(max = 30) val fieldValues: Map<UUID, String?> = emptyMap(),
 )
 
 data class BeerEntryDetails(

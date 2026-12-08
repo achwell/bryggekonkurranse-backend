@@ -223,7 +223,7 @@ class StyleGuidelineService(
                 version.categories.add(data.toEntity(version))
             } else {
                 category.name = data.name.trim()
-                category.styles.addAll(data.styles.filterNotNull().map { it.toEntity(category) })
+                category.styles.addAll(data.styles.map { it.toEntity(category) })
             }
         }
         versions.flush()
