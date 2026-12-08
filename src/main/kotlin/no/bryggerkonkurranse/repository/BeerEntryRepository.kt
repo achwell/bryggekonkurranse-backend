@@ -5,6 +5,7 @@ import no.bryggerkonkurranse.entity.CompetitionStyleCategory
 import org.springframework.data.jpa.repository.EntityGraph
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
+import org.springframework.data.repository.query.Param
 import java.util.UUID
 
 interface BeerEntryRepository : JpaRepository<BeerEntry, UUID> {
@@ -13,13 +14,28 @@ interface BeerEntryRepository : JpaRepository<BeerEntry, UUID> {
 
     fun findAllByCompetitionIdOrderByNameAscIdAsc(competitionId: UUID): List<BeerEntry>
 
-    fun findByIdAndCompetitionId(id: UUID, competitionId: UUID): BeerEntry?
+    fun findByIdAndCompetitionId(
+        id: UUID,
+        competitionId: UUID,
+    ): BeerEntry?
 
-    fun findAllByCompetitionIdAndBrewerIdOrderByNameAscIdAsc(competitionId: UUID, brewerId: UUID): List<BeerEntry>
+    fun findAllByCompetitionIdAndBrewerIdOrderByNameAscIdAsc(
+        competitionId: UUID,
+        brewerId: UUID,
+    ): List<BeerEntry>
 
-    fun findByIdAndCompetitionIdAndBrewerId(id: UUID, competitionId: UUID, brewerId: UUID): BeerEntry?
+    fun findByIdAndCompetitionIdAndBrewerId(
+        id: UUID,
+        competitionId: UUID,
+        brewerId: UUID,
+    ): BeerEntry?
 
     fun existsByCompetitionId(competitionId: UUID): Boolean
+
+    @Query("select distinct e.competition.id from BeerEntry e where e.competition.id in :competitionIds")
+    fun findCompetitionIdsWithEntries(
+        @Param("competitionIds") competitionIds: Set<UUID>,
+    ): Set<UUID>
 
     @Query("select distinct e.styleVersion.id from BeerEntry e where e.competition.id = :competitionId")
     fun findUsedVersionIds(competitionId: UUID): Set<UUID>
@@ -28,10 +44,9 @@ interface BeerEntryRepository : JpaRepository<BeerEntry, UUID> {
         """
         select distinct new no.bryggerkonkurranse.entity.CompetitionStyleCategory(e.styleVersion.id, c.number)
         from BeerEntry e join e.catalogStyle s join s.category c where e.competition.id = :competitionId
-    """
+    """,
     )
     fun findUsedCategories(competitionId: UUID): List<CompetitionStyleCategory>
 
     fun existsByStyleVersionGuidelineId(guidelineId: UUID): Boolean
 }
-

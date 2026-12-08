@@ -3,6 +3,9 @@
     { "include": { "file": "001-create-schema.json", "relativeToChangelogFile": true } },
     { "include": { "file": "002-import-norbrygg.json", "relativeToChangelogFile": true } },
     { "include": { "file": "003-import-brewers-association.json", "relativeToChangelogFile": true } },
-    { "include": { "file": "004-import-bjcp.json", "relativeToChangelogFile": true } }
+    { "include": { "file": "004-import-bjcp.json", "relativeToChangelogFile": true } },
+    { "include": { "file": "005-judging-panel-sites.json", "relativeToChangelogFile": true } },
+    { "include": { "file": "006-competition-status.json", "relativeToChangelogFile": true } },
+    { "include": { "file": "007-completed-competition-status.json", "relativeToChangelogFile": true } }
   ]
 }

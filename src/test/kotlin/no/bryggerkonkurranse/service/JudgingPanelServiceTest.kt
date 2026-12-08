@@ -1,0 +1,119 @@
+package no.bryggerkonkurranse.service
+
+import io.mockk.every
+import io.mockk.just
+import io.mockk.mockk
+import io.mockk.runs
+import io.mockk.slot
+import io.mockk.verify
+import no.bryggerkonkurranse.entity.User
+import no.bryggerkonkurranse.model.CompetitionStatus
+import no.bryggerkonkurranse.model.JudgingPanel
+import no.bryggerkonkurranse.model.JudgingPanelWrite
+import no.bryggerkonkurranse.model.JudgingSite
+import no.bryggerkonkurranse.model.Role
+import no.bryggerkonkurranse.repository.BeerEntryRepository
+import no.bryggerkonkurranse.repository.CompetitionResultRepository
+import no.bryggerkonkurranse.repository.JudgingAssignmentRepository
+import no.bryggerkonkurranse.repository.JudgingPlanRepository
+import no.bryggerkonkurranse.repository.UserRepository
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+import java.util.UUID
+
+class JudgingPanelServiceTest {
+    @Test
+    fun `creates and links a site when the competition has none`() {
+        val competitionId = UUID.randomUUID()
+        val actorId = UUID.randomUUID()
+        val site = JudgingSite(UUID.randomUUID(), UUID.randomUUID(), 1, "Category", emptyList())
+        val judgeIds = listOf(UUID.randomUUID(), UUID.randomUUID())
+        val panelSlot = slot<JudgingPanel>()
+        val plan =
+            mockk<JudgingPlanRepository>(relaxed = true) {
+                every { sites(competitionId) } returns emptyList()
+                every { ensureSiteForPanel(competitionId) } returns site
+                every { panels(competitionId) } returns emptyList()
+                every { insertPanel(competitionId, capture(panelSlot)) } just runs
+            }
+        val service = service(plan, judgeIds)
+
+        val created = service.createPanel(competitionId, actorId, JudgingPanelWrite("Panel", judgeIds))
+
+        assertEquals(site.id, created.siteId)
+        assertEquals(site.id, panelSlot.captured.siteId)
+        verify { plan.updateSite(site.id, site.name, judgeIds.toSet()) }
+        verify { plan.insertPanel(competitionId, any()) }
+    }
+
+    @Test
+    fun `updates panel name and members`() {
+        val competitionId = UUID.randomUUID()
+        val actorId = UUID.randomUUID()
+        val siteId = UUID.randomUUID()
+        val panel = JudgingPanel(UUID.randomUUID(), siteId, "Old name", listOf(UUID.randomUUID(), UUID.randomUUID()))
+        val judgeIds = listOf(UUID.randomUUID(), UUID.randomUUID())
+        val updatedPanel = slot<JudgingPanel>()
+        val plan =
+            mockk<JudgingPlanRepository>(relaxed = true) {
+                every { panels(competitionId) } returns listOf(panel)
+                every { sites(competitionId) } returns listOf(JudgingSite(siteId, UUID.randomUUID(), 1, "Category", emptyList()))
+                every { updatePanel(capture(updatedPanel)) } just runs
+            }
+        val service = service(plan, judgeIds)
+
+        val updated =
+            service.updatePanel(
+                competitionId,
+                actorId,
+                panel.id,
+                JudgingPanelWrite("  New name  ", judgeIds),
+            )
+
+        assertEquals("New name", updated.name)
+        assertEquals(judgeIds, updated.judgeIds)
+        assertEquals(siteId, updated.siteId)
+        assertEquals(updated, updatedPanel.captured)
+    }
+
+    @Test
+    fun `deletes an existing panel`() {
+        val competitionId = UUID.randomUUID()
+        val actorId = UUID.randomUUID()
+        val panel = JudgingPanel(UUID.randomUUID(), UUID.randomUUID(), "Panel", listOf(UUID.randomUUID(), UUID.randomUUID()))
+        val plan =
+            mockk<JudgingPlanRepository>(relaxed = true) {
+                every { panels(competitionId) } returns listOf(panel)
+            }
+        val service = service(plan, panel.judgeIds)
+
+        service.deletePanel(competitionId, actorId, panel.id)
+
+        verify { plan.deletePanel(panel.id) }
+    }
+
+    private fun service(
+        plan: JudgingPlanRepository,
+        judgeIds: List<UUID>,
+    ): JudgingPlanService {
+        val users =
+            mockk<UserRepository> {
+                every { findAllWithRoleAndIdIn(Role.JUDGE, judgeIds.toSet()) } returns judgeIds.map { mockk<User>() }
+            }
+        val competitionService =
+            mockk<CompetitionService> {
+                every { manageableCompetition(any(), any()) } returns mockk(relaxed = true)
+                every {
+                    requireStatus(any(), CompetitionStatus.PLANNING, CompetitionStatus.REGISTRATION, CompetitionStatus.JUDGING)
+                } returns mockk(relaxed = true)
+            }
+        return JudgingPlanService(
+            competitionService,
+            plan,
+            mockk<BeerEntryRepository>(relaxed = true),
+            mockk<JudgingAssignmentRepository>(relaxed = true),
+            users,
+            mockk<CompetitionResultRepository>(relaxed = true),
+        )
+    }
+}

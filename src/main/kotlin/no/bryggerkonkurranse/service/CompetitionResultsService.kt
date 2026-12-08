@@ -8,6 +8,7 @@ import no.bryggerkonkurranse.entity.JudgingAssignment
 import no.bryggerkonkurranse.entity.PublishedReview
 import no.bryggerkonkurranse.model.ClosedRoundResults
 import no.bryggerkonkurranse.model.CompetitionResultsPreview
+import no.bryggerkonkurranse.model.CompetitionStatus
 import no.bryggerkonkurranse.model.JudgingRound
 import no.bryggerkonkurranse.model.JudgingStage
 import no.bryggerkonkurranse.model.OwnBeerResult
@@ -40,31 +41,57 @@ class CompetitionResultsService(
     private val judgingPlan: JudgingPlanRepository,
     private val judgeSheetPdf: JudgeSheetPdf,
 ) {
-    fun getPublished(competitionId: UUID, actorId: UUID): PublishedCompetitionResults {
+    fun getPublished(
+        competitionId: UUID,
+        actorId: UUID,
+    ): PublishedCompetitionResults {
         val competition = competitionService.visibleCompetition(competitionId, actorId)
         val publication = publications.findByCompetitionId(competitionId)
-        val isBrewer = users.findById(actorId).orElseThrow { ResponseStatusException(HttpStatus.UNAUTHORIZED) }
-            .roles.contains(Role.BREWER)
+        val isBrewer =
+            users
+                .findById(actorId)
+                .orElseThrow { ResponseStatusException(HttpStatus.UNAUTHORIZED) }
+                .roles
+                .contains(Role.BREWER)
         val brewerId = actorId.takeIf { isBrewer }
         val categories = brewerId?.let { entrantCategories(competitionId, it) }.orEmpty()
         val sharedCategories = categories.takeIf { competition.shareCategoryReviews }.orEmpty()
-        val published = publication?.toModel(brewerId, sharedCategories)
-            ?: PublishedCompetitionResults(null, emptyList(), 0)
-        return if (brewerId == null || categories.isEmpty()) published else published.copy(
-            closedRounds = closedRoundResults(
-                competitionId, brewerId, categories, competition.shareCategoryReviews, competition.showJudgeNames,
-                published.publishedRounds.map { it.id }.toSet(),
-            ),
-        )
+        val published =
+            publication?.toModel(brewerId, sharedCategories)
+                ?: PublishedCompetitionResults(null, emptyList(), 0)
+        return if (brewerId == null || categories.isEmpty()) {
+            published
+        } else {
+            published.copy(
+                closedRounds =
+                    closedRoundResults(
+                        competitionId,
+                        brewerId,
+                        categories,
+                        competition.shareCategoryReviews,
+                        competition.showJudgeNames,
+                        published.publishedRounds.map { it.id }.toSet(),
+                    ),
+            )
+        }
     }
 
-    private fun entrantCategories(competitionId: UUID, brewerId: UUID): Set<JudgingCategory> =
-        entries.findAllByCompetitionIdAndBrewerIdOrderByNameAscIdAsc(competitionId, brewerId)
-            .map { it.catalogStyle.category() }.toSet()
+    private fun entrantCategories(
+        competitionId: UUID,
+        brewerId: UUID,
+    ): Set<JudgingCategory> =
+        entries
+            .findAllByCompetitionIdAndBrewerIdOrderByNameAscIdAsc(competitionId, brewerId)
+            .map { it.catalogStyle.category() }
+            .toSet()
 
     private fun closedRoundResults(
-        competitionId: UUID, brewerId: UUID, categories: Set<JudgingCategory>,
-        shareCategoryReviews: Boolean, showJudgeNames: Boolean, publishedRoundIds: Set<String>,
+        competitionId: UUID,
+        brewerId: UUID,
+        categories: Set<JudgingCategory>,
+        shareCategoryReviews: Boolean,
+        showJudgeNames: Boolean,
+        publishedRoundIds: Set<String>,
     ): List<ClosedRoundResults> {
         val rounds = judgingPlan.rounds(competitionId)
         val unpublishedClosedRounds = rounds.filter { it.closed && it.id.toString() !in publishedRoundIds }
@@ -81,63 +108,113 @@ class CompetitionResultsService(
             if (ranked.isEmpty()) return@mapNotNull null
             val (own, other) = ranked.partition { it.scored.entry.brewer.id == brewerId }
             ClosedRoundResults(
-                round.id, round.name, round.stage, ranked.map { it.toModel() },
+                round.id,
+                round.name,
+                round.stage,
+                ranked.map { it.toModel() },
                 own.map { it.withReviews(showJudgeNames) },
-                if (shareCategoryReviews) other.filter { it.scored.entry.catalogStyle.category() in categories }
-                    .map { it.withReviews(showJudgeNames) } else emptyList(),
+                if (shareCategoryReviews) {
+                    other
+                        .filter {
+                            it.scored.entry.catalogStyle
+                                .category() in categories
+                        }.map { it.withReviews(showJudgeNames) }
+                } else {
+                    emptyList()
+                },
             )
         }
     }
 
     fun downloadClosedRoundJudgeSheets(
-        competitionId: UUID, roundId: UUID, entryId: UUID, actorId: UUID, locale: Locale,
+        competitionId: UUID,
+        roundId: UUID,
+        entryId: UUID,
+        actorId: UUID,
+        locale: Locale,
     ): ByteArray {
         val actor = users.findById(actorId).orElseThrow { ResponseStatusException(HttpStatus.UNAUTHORIZED) }
         val notFound = ResponseStatusException(HttpStatus.NOT_FOUND)
         if (Role.BREWER !in actor.roles) throw notFound
-        val entry = entries.findByIdAndCompetitionId(entryId, competitionId)
-            ?.takeIf { it.disqualificationComment == null } ?: throw notFound
-        if (entry.brewer.id != actorId && (!entry.competition.shareCategoryReviews ||
-                    entry.catalogStyle.category() !in entrantCategories(competitionId, actorId))
-        ) throw notFound
+        val entry =
+            entries
+                .findByIdAndCompetitionId(entryId, competitionId)
+                ?.takeIf { it.disqualificationComment == null } ?: throw notFound
+        if (entry.brewer.id != actorId && (
+                !entry.competition.shareCategoryReviews ||
+                    entry.catalogStyle.category() !in entrantCategories(competitionId, actorId)
+            )
+        ) {
+            throw notFound
+        }
         val rounds = judgingPlan.rounds(competitionId)
         val round = rounds.firstOrNull { it.id == roundId && it.closed } ?: throw notFound
         val eligibility = JudgingEligibility(entries.findAllByCompetitionIdOrderByNameAscIdAsc(competitionId), rounds)
         val judgeNumbers = judgingPlan.judgeNumbers(competitionId)
-        val reviews = entry.judgingAssignments.filter {
-            it.roundId == roundId && it.score != null && it.sheet != null &&
-                    !eligibility.ineligibleForAssignment(entryId, roundId, checkNotNull(it.judge.id))
-        }.sortedBy { it.id }.map { it.toPublishedReview(round, judgeNumbers) }
+        val reviews =
+            entry.judgingAssignments
+                .filter {
+                    it.roundId == roundId && it.score != null && it.sheet != null &&
+                        !eligibility.ineligibleForAssignment(entryId, roundId, checkNotNull(it.judge.id))
+                }.sortedBy { it.id }
+                .map { it.toPublishedReview(round, judgeNumbers) }
         if (reviews.isEmpty()) throw notFound
-        return judgeSheetPdf.render(entry.competition.name, listOf(JudgeSheetGroup(entryId, entry.style, reviews, entry.competition.showJudgeNames)), locale)
+        return judgeSheetPdf.render(
+            entry.competition.name,
+            listOf(JudgeSheetGroup(entryId, entry.style, reviews, entry.competition.showJudgeNames)),
+            locale,
+        )
     }
 
-    fun downloadJudgeSheets(competitionId: UUID, entryId: UUID, actorId: UUID, locale: Locale, roundId: String? = null): ByteArray {
+    fun downloadJudgeSheets(
+        competitionId: UUID,
+        entryId: UUID,
+        actorId: UUID,
+        locale: Locale,
+        roundId: String? = null,
+    ): ByteArray {
         val actor = users.findById(actorId).orElseThrow { ResponseStatusException(HttpStatus.UNAUTHORIZED) }
         if (Role.BREWER !in actor.roles) throw ResponseStatusException(HttpStatus.NOT_FOUND)
         val publication = publications.findByCompetitionId(competitionId) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
-        val row = publication.rows.firstOrNull { it.entryId == entryId && !it.disqualified }
-            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
-        if (row.brewerId != actorId && (!publication.competition.shareCategoryReviews ||
-                    row.category() !in entrantCategories(competitionId, actorId))
-        ) throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        val row =
+            publication.rows.firstOrNull { it.entryId == entryId && !it.disqualified }
+                ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        if (row.brewerId != actorId && (
+                !publication.competition.shareCategoryReviews ||
+                    row.category() !in entrantCategories(competitionId, actorId)
+            )
+        ) {
+            throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        }
         val reviews = row.reviews.filter { it.sheet != null && (roundId == null || it.publishedRoundId() == roundId) }
         if (reviews.isEmpty()) throw ResponseStatusException(HttpStatus.NOT_FOUND)
-        return judgeSheetPdf.render(publication.competition.name, listOf(JudgeSheetGroup(entryId, row.style, reviews, publication.competition.showJudgeNames)), locale)
+        return judgeSheetPdf.render(
+            publication.competition.name,
+            listOf(JudgeSheetGroup(entryId, row.style, reviews, publication.competition.showJudgeNames)),
+            locale,
+        )
     }
 
-    fun downloadCompetitionJudgeSheets(competitionId: UUID, actorId: UUID, locale: Locale): ByteArray {
+    fun downloadCompetitionJudgeSheets(
+        competitionId: UUID,
+        actorId: UUID,
+        locale: Locale,
+    ): ByteArray {
         val competition = competitionService.manageableCompetition(competitionId, actorId, lock = false)
         val publication = publications.findByCompetitionId(competitionId) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
-        val groups = publication.rows.filterNot { it.disqualified }.sortedWith(compareBy({ it.placing }, { it.entryId })).mapNotNull { row ->
-            val reviews = row.reviews.filter { it.sheet != null }
-            if (reviews.isEmpty()) null else JudgeSheetGroup(row.entryId, row.style, reviews, competition.showJudgeNames)
-        }
+        val groups =
+            publication.rows.filterNot { it.disqualified }.sortedWith(compareBy({ it.placing }, { it.entryId })).mapNotNull { row ->
+                val reviews = row.reviews.filter { it.sheet != null }
+                if (reviews.isEmpty()) null else JudgeSheetGroup(row.entryId, row.style, reviews, competition.showJudgeNames)
+            }
         if (groups.isEmpty()) throw ResponseStatusException(HttpStatus.NOT_FOUND)
         return judgeSheetPdf.render(competition.name, groups, locale)
     }
 
-    fun preview(competitionId: UUID, actorId: UUID): CompetitionResultsPreview {
+    fun preview(
+        competitionId: UUID,
+        actorId: UUID,
+    ): CompetitionResultsPreview {
         competitionService.manageableCompetition(competitionId, actorId, lock = false)
         val rounds = judgingPlan.rounds(competitionId)
         val beers = entries.findAllForResultsByCompetitionId(competitionId)
@@ -145,10 +222,15 @@ class CompetitionResultsService(
         val ranking = rank(rounds, beers, eligibility, emptyMap())
         val activeBeers = beers.filter { it.disqualificationComment == null }
         return CompetitionResultsPreview(
-            ranking.ranked.map { it.toModel() }, ranking.unscored, ranking.pending,
+            ranking.ranked.map { it.toModel() },
+            ranking.unscored,
+            ranking.pending,
             rounds.map { round ->
                 RoundResultsPreview(
-                    round.id, round.name, round.stage, round.closed,
+                    round.id,
+                    round.name,
+                    round.stage,
+                    round.closed,
                     rankedBeers(scoreRound(round, activeBeers, eligibility, emptyMap())).map { it.toModel() },
                 )
             },
@@ -156,8 +238,12 @@ class CompetitionResultsService(
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun publish(competitionId: UUID, actorId: UUID) {
+    fun publish(
+        competitionId: UUID,
+        actorId: UUID,
+    ) {
         val competition = competitionService.manageableCompetition(competitionId, actorId)
+        competitionService.requireStatus(competitionId, CompetitionStatus.JUDGING)
         val rounds = judgingPlan.rounds(competitionId)
         val beers = entries.findAllForResultsByCompetitionId(competitionId)
         val ranking = rank(rounds, beers, JudgingEligibility(beers, rounds), judgingPlan.judgeNumbers(competitionId))
@@ -166,8 +252,9 @@ class CompetitionResultsService(
         }
 
         val now = Instant.now()
-        val publication = publications.findByCompetitionId(competitionId)
-            ?: CompetitionResultPublication(competition, now, ranking.unscored)
+        val publication =
+            publications.findByCompetitionId(competitionId)
+                ?: CompetitionResultPublication(competition, now, ranking.unscored)
 
         // Clear the previous edition before reusing its entry IDs within the publication.
         if (publication.id != null) {
@@ -176,66 +263,95 @@ class CompetitionResultsService(
         }
         publication.publishedAt = now
         publication.unscoredEntries = ranking.unscored
-        publication.rows.addAll(ranking.ranked.map { ranked ->
-            val entry = ranked.scored.entry
-            CompetitionResultRow(
-                publication, checkNotNull(entry.id), checkNotNull(entry.brewer.id), ranked.position, entry.name,
-                ranked.scored.displayAverage(), ranked.scored.rankingReviews.size, entry.style, ranked.scored.stage,
-                entry.brewer.breweryDisplayName(),
-            ).apply { reviews.addAll(ranked.scored.reviews) }
-        })
+        publication.rows.addAll(
+            ranking.ranked.map { ranked ->
+                val entry = ranked.scored.entry
+                CompetitionResultRow(
+                    publication,
+                    checkNotNull(entry.id),
+                    checkNotNull(entry.brewer.id),
+                    ranked.position,
+                    entry.name,
+                    ranked.scored.displayAverage(),
+                    ranked.scored.rankingReviews.size,
+                    entry.style,
+                    ranked.scored.stage,
+                    entry.brewer.breweryDisplayName(),
+                ).apply { reviews.addAll(ranked.scored.reviews) }
+            },
+        )
         publications.saveAndFlush(publication)
     }
 
     private fun scoreRound(
-        round: JudgingRound, beers: List<BeerEntry>, eligibility: JudgingEligibility, judgeNumbers: Map<UUID, Int>,
+        round: JudgingRound,
+        beers: List<BeerEntry>,
+        eligibility: JudgingEligibility,
+        judgeNumbers: Map<UUID, Int>,
     ): List<ScoredBeer> {
         val assignmentsByEntry = assignmentsByEntry(beers)
         return beers.mapNotNull { beer ->
-        val reviews = assignmentsByEntry[checkNotNull(beer.id)].orEmpty().filter {
-            it.roundId == round.id && it.score != null &&
-                    !eligibility.ineligibleForAssignment(checkNotNull(beer.id), round.id, checkNotNull(it.judge.id))
-        }.map { it.toPublishedReview(round, judgeNumbers) }
-        if (reviews.isEmpty()) null else ScoredBeer(beer, round.stage, reviews, reviews)
+            val reviews =
+                assignmentsByEntry[checkNotNull(beer.id)]
+                    .orEmpty()
+                    .filter {
+                        it.roundId == round.id && it.score != null &&
+                            !eligibility.ineligibleForAssignment(checkNotNull(beer.id), round.id, checkNotNull(it.judge.id))
+                    }.map { it.toPublishedReview(round, judgeNumbers) }
+            if (reviews.isEmpty()) null else ScoredBeer(beer, round.stage, reviews, reviews)
         }
     }
 
     private fun rank(
-        judgingRounds: List<JudgingRound>, allBeers: List<BeerEntry>, eligibility: JudgingEligibility,
+        judgingRounds: List<JudgingRound>,
+        allBeers: List<BeerEntry>,
+        eligibility: JudgingEligibility,
         judgeNumbers: Map<UUID, Int>,
     ): Ranking {
         val rounds = judgingRounds.associateBy { it.id }
         val assignmentsByEntry = assignmentsByEntry(allBeers)
         val beers = allBeers.filter { it.disqualificationComment == null }
-        val scoredBeers = beers.mapNotNull { beer ->
-            val assignments = assignmentsByEntry[checkNotNull(beer.id)].orEmpty()
-            val completed = assignments.filter { assignment ->
-                assignment.score != null && rounds[assignment.roundId]?.closed == true &&
-                        !eligibility.ineligibleForAssignment(checkNotNull(beer.id), assignment.roundId, checkNotNull(assignment.judge.id))
-            }
-            if (completed.isEmpty()) return@mapNotNull null
+        val scoredBeers =
+            beers.mapNotNull { beer ->
+                val assignments = assignmentsByEntry[checkNotNull(beer.id)].orEmpty()
+                val completed =
+                    assignments.filter { assignment ->
+                        assignment.score != null && rounds[assignment.roundId]?.closed == true &&
+                            !eligibility.ineligibleForAssignment(
+                                checkNotNull(beer.id),
+                                assignment.roundId,
+                                checkNotNull(assignment.judge.id),
+                            )
+                    }
+                if (completed.isEmpty()) return@mapNotNull null
 
-            val stage = completed.mapNotNull { rounds[it.roundId]?.stage }.maxOrNull()
-            val reviews = completed.map { it.toPublishedReview(rounds.getValue(it.roundId), judgeNumbers) }
-            val rankingReviews = completed.zip(reviews).filter { (assignment, _) ->
-                rounds[assignment.roundId]?.stage == stage
-            }.map { it.second }
-            ScoredBeer(beer, stage, reviews, rankingReviews)
-        }
+                val stage = completed.mapNotNull { rounds[it.roundId]?.stage }.maxOrNull()
+                val reviews = completed.map { it.toPublishedReview(rounds.getValue(it.roundId), judgeNumbers) }
+                val rankingReviews =
+                    completed
+                        .zip(reviews)
+                        .filter { (assignment, _) ->
+                            rounds[assignment.roundId]?.stage == stage
+                        }.map { it.second }
+                ScoredBeer(beer, stage, reviews, rankingReviews)
+            }
         return Ranking(
-            rankedBeers(scoredBeers), beers.size - scoredBeers.size,
+            rankedBeers(scoredBeers),
+            beers.size - scoredBeers.size,
             beers.sumOf { beer -> assignmentsByEntry[checkNotNull(beer.id)].orEmpty().count { it.score == null } },
         )
     }
 
-    private fun assignmentsByEntry(beers: List<BeerEntry>) = beers.associate { beer ->
-        checkNotNull(beer.id) to beer.judgingAssignments.sortedBy { it.id }
-    }
+    private fun assignmentsByEntry(beers: List<BeerEntry>) =
+        beers.associate { beer ->
+            checkNotNull(beer.id) to beer.judgingAssignments.sortedBy { it.id }
+        }
 
     private fun rankedBeers(beers: List<ScoredBeer>): List<RankedBeer> {
-        val sorted = beers.sortedWith { first, second ->
-            second.compareRank(first).takeIf { it != 0 } ?: checkNotNull(first.entry.id).compareTo(second.entry.id)
-        }
+        val sorted =
+            beers.sortedWith { first, second ->
+                second.compareRank(first).takeIf { it != 0 } ?: checkNotNull(first.entry.id).compareTo(second.entry.id)
+            }
         var position = 0
         return sorted.mapIndexed { index, scored ->
             if (index == 0 || scored.compareRank(sorted[index - 1]) != 0) position = index + 1
@@ -246,27 +362,48 @@ class CompetitionResultsService(
     private fun RankedBeer.withReviews(showJudgeNames: Boolean) =
         OwnBeerResult(toModel(), scored.reviews.mapIndexed { index, review -> review.toModel(showJudgeNames, index + 1) })
 
-    private fun JudgingAssignment.toPublishedReview(round: JudgingRound, judgeNumbers: Map<UUID, Int>) = PublishedReview(
-        checkNotNull(score), feedback, round.name, sheet, reviewDate, round.id, round.stage,
-        judge.displayName, judgeNumbers[judge.id],
+    private fun JudgingAssignment.toPublishedReview(
+        round: JudgingRound,
+        judgeNumbers: Map<UUID, Int>,
+    ) = PublishedReview(
+        checkNotNull(score),
+        feedback,
+        round.name,
+        sheet,
+        reviewDate,
+        round.id,
+        round.stage,
+        judge.displayName,
+        judgeNumbers[judge.id],
     )
 
-    private fun PublishedReview.toModel(showJudgeNames: Boolean, fallbackNumber: Int) =
-        PublishedJudgeReview(
-            score, feedback, roundName, sheet, sheet?.date ?: reviewDate,
-            judgeLabel(showJudgeNames, fallbackNumber) { backendText("backendPdfAnonymous", "number" to it) })
+    private fun PublishedReview.toModel(
+        showJudgeNames: Boolean,
+        fallbackNumber: Int,
+    ) = PublishedJudgeReview(
+        score,
+        feedback,
+        roundName,
+        sheet,
+        sheet?.date ?: reviewDate,
+        judgeLabel(showJudgeNames, fallbackNumber) { backendText("backendPdfAnonymous", "number" to it) },
+    )
 
     private fun CompetitionResultPublication.toModel(
-        brewerId: UUID?, sharedCategories: Set<JudgingCategory>,
+        brewerId: UUID?,
+        sharedCategories: Set<JudgingCategory>,
     ): PublishedCompetitionResults {
         val ordered = rows.filterNot { it.disqualified }.sortedWith(compareBy({ it.placing }, { it.entryId }))
         var placing = 0
-        val results = ordered.mapIndexed { index, row ->
-            if (index == 0 || ordered[index - 1].placing != row.placing) placing = index + 1
-            row.toModel().copy(rank = placing)
-        }
+        val results =
+            ordered.mapIndexed { index, row ->
+                if (index == 0 || ordered[index - 1].placing != row.placing) placing = index + 1
+                row.toModel().copy(rank = placing)
+            }
         return PublishedCompetitionResults(
-            publishedAt, results, unscoredEntries,
+            publishedAt,
+            results,
+            unscoredEntries,
             ownEntryIds = ordered.filter { it.brewerId == brewerId }.map { it.entryId },
             hasJudgeSheets = ordered.any { row -> row.reviews.any { it.sheet != null } },
             publishedRounds = publishedRoundResults(ordered, brewerId, sharedCategories, competition.showJudgeNames),
@@ -279,36 +416,49 @@ class CompetitionResultsService(
         sharedCategories: Set<JudgingCategory>,
         showJudgeNames: Boolean,
     ): List<PublishedRoundResults> {
-        val reviewsByRound = rows.flatMap { row ->
-            row.reviews.mapNotNull { review ->
-                val name = review.roundName ?: return@mapNotNull null
-                val key = PublishedRoundKey(checkNotNull(review.publishedRoundId()), name, review.roundStage)
-                key to (row to review)
-            }
-        }.groupBy({ it.first }, { it.second })
+        val reviewsByRound =
+            rows
+                .flatMap { row ->
+                    row.reviews.mapNotNull { review ->
+                        val name = review.roundName ?: return@mapNotNull null
+                        val key = PublishedRoundKey(checkNotNull(review.publishedRoundId()), name, review.roundStage)
+                        key to (row to review)
+                    }
+                }.groupBy({ it.first }, { it.second })
         return reviewsByRound.entries.sortedWith(compareBy({ it.key.stage }, { it.key.name }, { it.key.id })).map { (round, reviews) ->
             val reviewsByEntry = reviews.groupBy({ it.first }, { it.second })
-            val scores = reviewsByEntry.map { (row, entryReviews) -> row to ReviewScore(entryReviews) }
-                .sortedWith(compareByDescending<Pair<CompetitionResultRow, ReviewScore>> { it.second }.thenBy { it.first.entryId })
+            val scores =
+                reviewsByEntry
+                    .map { (row, entryReviews) -> row to ReviewScore(entryReviews) }
+                    .sortedWith(compareByDescending<Pair<CompetitionResultRow, ReviewScore>> { it.second }.thenBy { it.first.entryId })
             var position = 0
-            val results = scores.mapIndexed { index, (row, score) ->
-                if (index == 0 || score.compareTo(scores[index - 1].second) != 0) position = index + 1
-                row.toModel().copy(
-                    rank = position, averageScore = score.displayAverage(), reviewCount = score.count, judgingStage = round.stage,
-                )
-            }
+            val results =
+                scores.mapIndexed { index, (row, score) ->
+                    if (index == 0 || score.compareTo(scores[index - 1].second) != 0) position = index + 1
+                    row.toModel().copy(
+                        rank = position,
+                        averageScore = score.displayAverage(),
+                        reviewCount = score.count,
+                        judgingStage = round.stage,
+                    )
+                }
             val myResults = mutableListOf<OwnBeerResult>()
             val categoryReviews = mutableListOf<OwnBeerResult>()
             for ((index, rowAndScore) in scores.withIndex()) {
                 val row = rowAndScore.first
-                val destination = when {
-                    row.brewerId == brewerId -> myResults
-                    row.category() in sharedCategories -> categoryReviews
-                    else -> continue
-                }
-                destination += OwnBeerResult(results[index], reviewsByEntry.getValue(row).mapIndexed { reviewIndex, review ->
-                    review.toModel(showJudgeNames, reviewIndex + 1)
-                })
+                val destination =
+                    when {
+                        row.brewerId == brewerId -> myResults
+                        row.category() in sharedCategories -> categoryReviews
+                        else -> continue
+                    }
+                destination +=
+                    OwnBeerResult(
+                        results[index],
+                        reviewsByEntry.getValue(row).mapIndexed { reviewIndex, review ->
+                            review.toModel(showJudgeNames, reviewIndex + 1)
+                        },
+                    )
             }
             PublishedRoundResults(round.id, round.name, round.stage, results, myResults, categoryReviews)
         }
@@ -316,20 +466,38 @@ class CompetitionResultsService(
 
     private fun PublishedReview.publishedRoundId() = roundId?.toString() ?: roundName?.let { "legacy:$it" }
 
-    private data class PublishedRoundKey(val id: String, val name: String, val stage: JudgingStage?)
+    private data class PublishedRoundKey(
+        val id: String,
+        val name: String,
+        val stage: JudgingStage?,
+    )
 
     private fun CompetitionResultRow.category() = JudgingCategory(style.versionId, style.categoryNumber)
 
     private fun CompetitionResultRow.toModel() =
         RankedBeerResult(entryId, placing, entryName, style.toModel(), averageScore, reviewCount, judgingStage, breweryName)
 
-    private data class Ranking(val ranked: List<RankedBeer>, val unscored: Int, val pending: Int)
+    private data class Ranking(
+        val ranked: List<RankedBeer>,
+        val unscored: Int,
+        val pending: Int,
+    )
 
-    private data class RankedBeer(val position: Int, val scored: ScoredBeer) {
-        fun toModel() = RankedBeerResult(
-            checkNotNull(scored.entry.id), position, scored.entry.name, scored.entry.style.toModel(),
-            scored.displayAverage(), scored.rankingReviews.size, scored.stage, scored.entry.brewer.breweryDisplayName(),
-        )
+    private data class RankedBeer(
+        val position: Int,
+        val scored: ScoredBeer,
+    ) {
+        fun toModel() =
+            RankedBeerResult(
+                checkNotNull(scored.entry.id),
+                position,
+                scored.entry.name,
+                scored.entry.style.toModel(),
+                scored.displayAverage(),
+                scored.rankingReviews.size,
+                scored.stage,
+                scored.entry.brewer.breweryDisplayName(),
+            )
     }
 
     private data class ScoredBeer(
@@ -348,12 +516,13 @@ class CompetitionResultsService(
         fun displayAverage(): Double = score.displayAverage()
     }
 
-    private class ReviewScore(reviews: List<PublishedReview>) : Comparable<ReviewScore> {
+    private class ReviewScore(
+        reviews: List<PublishedReview>,
+    ) : Comparable<ReviewScore> {
         val count: Int = reviews.size
         private val total = reviews.sumOf { it.score.toLong() }
 
-        override fun compareTo(other: ReviewScore): Int =
-            (total * other.count).compareTo(other.total * count)
+        override fun compareTo(other: ReviewScore): Int = (total * other.count).compareTo(other.total * count)
 
         fun displayAverage(): Double {
             val hundredths = (total * 100 + count / 2) / count

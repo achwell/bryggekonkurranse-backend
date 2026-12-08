@@ -1,0 +1,20 @@
+{
+  "databaseChangeLog": [
+    {
+      "changeSet": {
+        "id": "005-judging-panel-site",
+        "author": "bryggerkonkurranse",
+        "changes": [
+          { "sql": "ALTER TABLE judging_panels ADD COLUMN site_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL AFTER competition_id" },
+          {
+            "sql": "INSERT INTO judging_sites (id, competition_id, version_id, category_number, name) SELECT UUID(), chosen.competition_id, chosen.version_id, chosen.category_number, sc.name FROM (SELECT c.competition_id, c.version_id, c.category_number, ROW_NUMBER() OVER (PARTITION BY c.competition_id ORDER BY c.version_id, c.category_number) AS row_num FROM competition_style_categories c) chosen JOIN style_categories sc ON sc.version_id = chosen.version_id AND sc.category_number = chosen.category_number WHERE chosen.row_num = 1 AND EXISTS (SELECT 1 FROM judging_panels p WHERE p.competition_id = chosen.competition_id) AND NOT EXISTS (SELECT 1 FROM judging_sites s WHERE s.competition_id = chosen.competition_id)"
+          },
+          {
+            "sql": "UPDATE judging_panels p SET p.site_id = COALESCE((SELECT s.id FROM judging_rounds r JOIN judging_sites s ON s.id = r.site_id WHERE r.panel_id = p.id ORDER BY r.id LIMIT 1), (SELECT s.id FROM judging_sites s WHERE s.competition_id = p.competition_id ORDER BY s.name, s.id LIMIT 1))"
+          },
+          { "sql": "ALTER TABLE judging_panels ADD CONSTRAINT fk_judging_panel_site FOREIGN KEY (competition_id, site_id) REFERENCES judging_sites (competition_id, id) ON DELETE CASCADE" }
+        ]
+      }
+    }
+  ]
+}

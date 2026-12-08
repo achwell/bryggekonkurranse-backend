@@ -46,13 +46,16 @@ class BryggetestEndToEndIT {
             startApplication(jdbcUrl, password, "test").use { context ->
                 val jdbc = context.getBean(JdbcTemplate::class.java)
                 val plans = context.getBean(JudgingPlanRepository::class.java)
-                val versionId = UUID.fromString(
-                    jdbc.queryForObject("SELECT id FROM style_guideline_versions ORDER BY id LIMIT 1", String::class.java)!!
-                )
-                val categoryNumber = jdbc.queryForObject(
-                    "SELECT category_number FROM style_categories WHERE version_id = ? ORDER BY category_number LIMIT 1",
-                    Int::class.java, versionId.toString(),
-                )!!
+                val versionId =
+                    UUID.fromString(
+                        jdbc.queryForObject("SELECT id FROM style_guideline_versions ORDER BY id LIMIT 1", String::class.java)!!,
+                    )
+                val categoryNumber =
+                    jdbc.queryForObject(
+                        "SELECT category_number FROM style_categories WHERE version_id = ? ORDER BY category_number LIMIT 1",
+                        Int::class.java,
+                        versionId.toString(),
+                    )!!
                 val firstCompetition = UUID.randomUUID()
                 val secondCompetition = UUID.randomUUID()
                 val firstSite = UUID.randomUUID()
@@ -64,28 +67,40 @@ class BryggetestEndToEndIT {
                     jdbc.update("INSERT INTO competitions (id, name) VALUES (?, ?)", competitionId.toString(), "Trigger ownership test")
                     jdbc.update(
                         "INSERT INTO competition_style_versions (competition_id, version_id) VALUES (?, ?)",
-                        competitionId.toString(), versionId.toString(),
+                        competitionId.toString(),
+                        versionId.toString(),
                     )
                 }
                 jdbc.update(
                     "INSERT INTO judging_sites (id, competition_id, version_id, category_number, name) VALUES (?, ?, ?, ?, ?)",
-                    firstSite.toString(), firstCompetition.toString(), versionId.toString(), categoryNumber, "First site",
+                    firstSite.toString(),
+                    firstCompetition.toString(),
+                    versionId.toString(),
+                    categoryNumber,
+                    "First site",
                 )
                 jdbc.update(
                     "INSERT INTO judging_sites (id, competition_id, version_id, category_number, name) VALUES (?, ?, ?, ?, ?)",
-                    secondSite.toString(), secondCompetition.toString(), versionId.toString(), categoryNumber, "Second site",
+                    secondSite.toString(),
+                    secondCompetition.toString(),
+                    versionId.toString(),
+                    categoryNumber,
+                    "Second site",
                 )
                 jdbc.update(
-                    "INSERT INTO judging_panels (id, competition_id, name) VALUES (?, ?, ?)",
-                    foreignPanelId.toString(), secondCompetition.toString(), "Second competition panel",
+                    "INSERT INTO judging_panels (id, competition_id, site_id, name) VALUES (?, ?, ?, ?)",
+                    foreignPanelId.toString(),
+                    secondCompetition.toString(),
+                    secondSite.toString(),
+                    "Second competition panel",
                 )
 
                 plans.insertRound(
-                    JudgingRound(roundId, firstSite, JudgingStage.PRELIMINARY, "First round", false, emptyList())
+                    JudgingRound(roundId, firstSite, JudgingStage.PRELIMINARY, "First round", false, emptyList()),
                 )
 
                 assertThrows(TransientDataAccessResourceException::class.java) {
-                    plans.assignPanel(roundId, JudgingPanel(foreignPanelId, "Second competition panel", emptyList()))
+                    plans.assignPanel(roundId, JudgingPanel(foreignPanelId, secondSite, "Second competition panel", emptyList()))
                 }
                 assertEquals(
                     null,
@@ -99,7 +114,9 @@ class BryggetestEndToEndIT {
                         INSERT INTO judging_rounds (id, site_id, stage, name, panel_managed, panel_id)
                         VALUES (?, ?, 'PRELIMINARY', 'Invalid cross-competition round', TRUE, ?)
                         """.trimIndent(),
-                        invalidRoundId.toString(), firstSite.toString(), foreignPanelId.toString(),
+                        invalidRoundId.toString(),
+                        firstSite.toString(),
+                        foreignPanelId.toString(),
                     )
                 }
                 assertEquals(
@@ -122,33 +139,57 @@ class BryggetestEndToEndIT {
         withMariaDb { jdbcUrl, password ->
             startApplication(jdbcUrl, password, "test").use { context ->
                 val competitionId = "e3000000-0000-4000-8000-000000000001"
+                val currentCompetitionId = "e3000000-0000-4000-8000-000000000002"
                 val jdbc = context.getBean(JdbcTemplate::class.java)
                 assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM competitions", Int::class.java))
                 val env = mapOf("MYSQL_PWD" to password)
                 runCommand(backend, "bash", "scripts/setup-testdata.sh", "--socket=$socket", "--user=root", database, env = env)
                 val categoryCompetition = verifyCategorySelections(jdbc, context.getBean(CompetitionService::class.java), competitionId)
                 runCommand(
-                    backend, "bash", "scripts/setup-testdata.sh", "--reset", "--socket=$socket", "--user=root", database, env = env,
+                    backend,
+                    "bash",
+                    "scripts/setup-testdata.sh",
+                    "--reset",
+                    "--socket=$socket",
+                    "--user=root",
+                    database,
+                    env = env,
                 )
                 assertEquals(
-                    1, jdbc.queryForObject(
-                        "SELECT COUNT(*) FROM competition_style_categories WHERE competition_id = ?", Int::class.java, categoryCompetition.toString(),
-                    )
+                    1,
+                    jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM competition_style_categories WHERE competition_id = ?",
+                        Int::class.java,
+                        categoryCompetition.toString(),
+                    ),
                 )
-                val rounds = jdbc.queryForList(
-                    """
-                    SELECT r.id, r.name FROM judging_rounds r JOIN judging_sites s ON s.id = r.site_id
-                    WHERE s.competition_id = ?
-                """.trimIndent(), competitionId
-                ).associate { it.getValue("id").toString() to it.getValue("name").toString() }
+                val rounds =
+                    jdbc
+                        .queryForList(
+                            """
+                            SELECT r.id, r.name FROM judging_rounds r JOIN judging_sites s ON s.id = r.site_id
+                            WHERE s.competition_id = ?
+                            """.trimIndent(),
+                            competitionId,
+                        ).associate { it.getValue("id").toString() to it.getValue("name").toString() }
                 assertEquals(10, rounds.size)
                 val mapper = context.getBean(ObjectMapper::class.java)
                 mapper.writeValue(temp.resolve("rounds.json").toFile(), rounds)
                 val backendPort = checkNotNull((context as WebServerApplicationContext).webServer).port
-                runCommand(frontend, "node", "tests/bryggetest-e2e.mjs", "$backendPort", "$temp", database, competitionId, env = env)
+                runCommand(
+                    frontend,
+                    "node",
+                    "tests/bryggetest-e2e.mjs",
+                    "$backendPort",
+                    "$temp",
+                    database,
+                    competitionId,
+                    currentCompetitionId,
+                    env = env,
+                )
 
                 val downloads = mapper.readTree(temp.resolve("downloads.json").toFile()).toList()
-                assertEquals(42, downloads.size)
+                assertEquals(43, downloads.size)
                 for (download in downloads) {
                     val name = rounds.getValue(download.required("roundId").asString())
                     val pdfFile = temp.resolve(download.required("file").asString()).toFile()
@@ -170,46 +211,58 @@ class BryggetestEndToEndIT {
         withMariaDb { jdbcUrl, password ->
             val logger = LoggerFactory.getLogger(LocalStartupStatus::class.java) as Logger
             val logs = ListAppender<ILoggingEvent>()
-            val application = SpringApplication(BryggerkonkurranseApplication::class.java).apply {
-                addInitializers(ApplicationContextInitializer<ConfigurableApplicationContext> {
-                    logs.start()
-                    logger.addAppender(logs)
-                })
-            }
+            val application =
+                SpringApplication(BryggerkonkurranseApplication::class.java).apply {
+                    addInitializers(
+                        ApplicationContextInitializer<ConfigurableApplicationContext> {
+                            logs.start()
+                            logger.addAppender(logs)
+                        },
+                    )
+                }
             try {
                 startApplication(
-                    jdbcUrl, password, "local", "--spring.liquibase.drop-first=true", application = application,
+                    jdbcUrl,
+                    password,
+                    "local",
+                    "--spring.liquibase.drop-first=true",
+                    application = application,
                 ).use { context ->
                     val jdbc = context.getBean(JdbcTemplate::class.java)
                     assertEquals(
-                        1, jdbc.queryForObject(
+                        1,
+                        jdbc.queryForObject(
                             """
-                        SELECT COUNT(*) FROM competition_result_publications p
-                        JOIN competitions c ON c.id = p.competition_id
-                        WHERE c.name = 'Bryggetest' AND p.published_at IS NOT NULL
-                        """.trimIndent(),
+                            SELECT COUNT(*) FROM competition_result_publications p
+                            JOIN competitions c ON c.id = p.competition_id
+                            WHERE c.name LIKE 'Bryggetest %' AND p.published_at IS NOT NULL
+                            """.trimIndent(),
                             Int::class.java,
-                        )
+                        ),
                     )
                     assertEquals(
-                        1, jdbc.queryForObject(
+                        1,
+                        jdbc.queryForObject(
                             """
-                        SELECT COUNT(*) FROM app_users u
-                        JOIN local_accounts a ON a.user_id = u.id
-                        JOIN user_roles r ON r.user_id = u.id
-                        WHERE u.email = 'axelwulff@mac.com' AND r.role = 'BREWER'
-                        """.trimIndent(),
+                            SELECT COUNT(*) FROM app_users u
+                            JOIN local_accounts a ON a.user_id = u.id
+                            JOIN user_roles r ON r.user_id = u.id
+                            WHERE u.email = 'axelwulff@mac.com' AND r.role = 'BREWER'
+                            """.trimIndent(),
                             Int::class.java,
-                        )
+                        ),
                     )
-                    assertTrue(logs.list.any {
-                        it.formattedMessage == "Lokal oppstart fullført. Databasen er nullstilt og Bryggetest er publisert."
-                    })
+                    assertTrue(
+                        logs.list.any {
+                            it.formattedMessage == "Lokal oppstart fullført. Databasen er nullstilt og Bryggetest er publisert."
+                        },
+                    )
                     assertEquals(
-                        7, jdbc.queryForObject(
+                        7,
+                        jdbc.queryForObject(
                             "SELECT COUNT(*) FROM style_version_sources WHERE original_file = TRUE",
                             Int::class.java,
-                        )
+                        ),
                     )
                 }
             } finally {
@@ -227,20 +280,19 @@ class BryggetestEndToEndIT {
         profile: String,
         vararg extraArgs: String,
         application: SpringApplication = SpringApplication(BryggerkonkurranseApplication::class.java),
-    ) =
-        application.run(
-            "--spring.config.location=classpath:/application.yaml",
-            "--spring.profiles.active=$profile",
-            *extraArgs,
-            "--spring.datasource.url=$jdbcUrl",
-            "--spring.datasource.username=root",
-            "--spring.datasource.password=$password",
-            "--server.address=127.0.0.1",
-            "--server.port=0",
-            "--spring.mail.host=localhost",
-            "--app.public-url=http://localhost",
-            "--app.password-reset.from=noreply@example.test",
-        )
+    ) = application.run(
+        "--spring.config.location=classpath:/application.yaml",
+        "--spring.profiles.active=$profile",
+        *extraArgs,
+        "--spring.datasource.url=$jdbcUrl",
+        "--spring.datasource.username=root",
+        "--spring.datasource.password=$password",
+        "--server.address=127.0.0.1",
+        "--server.port=0",
+        "--spring.mail.host=localhost",
+        "--app.public-url=http://localhost",
+        "--app.password-reset.from=noreply@example.test",
+    )
 
     private fun withMariaDb(action: (jdbcUrl: String, password: String) -> Unit) {
         val backend = Path.of("").toAbsolutePath()
@@ -251,24 +303,33 @@ class BryggetestEndToEndIT {
         val port = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { it.localPort }
         val jdbcUrl = "jdbc:mariadb://127.0.0.1:$port/$database?sslMode=disable"
         Files.writeString(
-            init, """
+            init,
+            """
             ALTER USER 'root'@'localhost' IDENTIFIED BY '$password';
             CREATE DATABASE $database CHARACTER SET utf8mb4 COLLATE utf8mb4_uca1400_ai_ci;
-        """.trimIndent()
+            """.trimIndent(),
         )
 
         runCommand(backend, "mariadb-install-db", "--no-defaults", "--datadir=$data", "--auth-root-authentication-method=normal")
         val databaseLog = temp.resolve("mariadb.log")
-        val maria = ProcessBuilder(
-            "mariadbd", "--no-defaults", "--datadir=$data", "--socket=$socket", "--pid-file=${temp.resolve("db.pid")}",
-            "--bind-address=127.0.0.1", "--port=$port", "--init-file=$init",
-        ).redirectErrorStream(true).redirectOutput(databaseLog.toFile()).start()
+        val maria =
+            ProcessBuilder(
+                "mariadbd",
+                "--no-defaults",
+                "--datadir=$data",
+                "--socket=$socket",
+                "--pid-file=${temp.resolve("db.pid")}",
+                "--bind-address=127.0.0.1",
+                "--port=$port",
+                "--init-file=$init",
+            ).redirectErrorStream(true).redirectOutput(databaseLog.toFile()).start()
         try {
             var ready = false
             for (attempt in 1..100) {
                 check(maria.isAlive) { databaseLog.readText() }
-                ready = runCatching { DriverManager.getConnection(jdbcUrl, "root", password).use { it.isValid(1) } }
-                    .getOrDefault(false)
+                ready =
+                    runCatching { DriverManager.getConnection(jdbcUrl, "root", password).use { it.isValid(1) } }
+                        .getOrDefault(false)
                 if (ready) break
                 Thread.sleep(100)
             }
@@ -283,41 +344,71 @@ class BryggetestEndToEndIT {
         }
     }
 
-    private fun verifyCategorySelections(jdbc: JdbcTemplate, competitions: CompetitionService, fixtureId: String): UUID {
-        val version = jdbc.queryForObject(
-            "SELECT version_id FROM competition_style_versions WHERE competition_id = ?", String::class.java, fixtureId,
-        )!!
+    private fun verifyCategorySelections(
+        jdbc: JdbcTemplate,
+        competitions: CompetitionService,
+        fixtureId: String,
+    ): UUID {
+        val version =
+            jdbc.queryForObject(
+                "SELECT version_id FROM competition_style_versions WHERE competition_id = ?",
+                String::class.java,
+                fixtureId,
+            )!!
         val owner = UUID.randomUUID()
         jdbc.update("INSERT INTO app_users (id, display_name) VALUES (?, 'Category test organizer')", owner.toString())
         jdbc.update("INSERT INTO user_roles (user_id, role) VALUES (?, 'ORGANIZER')", owner.toString())
-        val restricted = CompetitionWrite(
-            "Category selection check", styleVersionIds = listOf(UUID.fromString(version)),
-            styleCategorySelections = listOf(CompetitionCategorySelection(UUID.fromString(version), listOf(1))),
-        )
+        val restricted =
+            CompetitionWrite(
+                "Category selection check",
+                styleVersionIds = listOf(UUID.fromString(version)),
+                styleCategorySelections = listOf(CompetitionCategorySelection(UUID.fromString(version), listOf(1))),
+            )
         val competition = competitions.create(owner, restricted)
         assertEquals(listOf(1), competition.styleVersions.single().categoryNumbers)
         assertTrue(
-            competitions.update(
-                competition.id, owner, restricted.copy(
-                    styleVersionIds = emptyList(), styleCategorySelections = emptyList(),
-                )
-            ).styleVersions.isEmpty()
+            competitions
+                .update(
+                    competition.id,
+                    owner,
+                    restricted.copy(
+                        styleVersionIds = emptyList(),
+                        styleCategorySelections = emptyList(),
+                    ),
+                ).styleVersions
+                .isEmpty(),
         )
         assertThrows(DataIntegrityViolationException::class.java) {
             jdbc.update(
                 "INSERT INTO competition_style_categories (competition_id, version_id, category_number) VALUES (?, ?, 1)",
-                competition.id.toString(), version,
+                competition.id.toString(),
+                version,
             )
         }
-        assertEquals(listOf(1), competitions.update(competition.id, owner, restricted).styleVersions.single().categoryNumbers)
+        assertEquals(
+            listOf(1),
+            competitions
+                .update(competition.id, owner, restricted)
+                .styleVersions
+                .single()
+                .categoryNumbers,
+        )
         return competition.id
     }
 
-    private fun runCommand(directory: Path, vararg command: String, env: Map<String, String> = emptyMap()) {
+    private fun runCommand(
+        directory: Path,
+        vararg command: String,
+        env: Map<String, String> = emptyMap(),
+    ) {
         val log = Files.createTempFile(temp, "command-", ".log")
-        val process = ProcessBuilder(*command).directory(directory.toFile())
-            .redirectErrorStream(true).redirectOutput(log.toFile())
-            .apply { environment().putAll(env) }.start()
+        val process =
+            ProcessBuilder(*command)
+                .directory(directory.toFile())
+                .redirectErrorStream(true)
+                .redirectOutput(log.toFile())
+                .apply { environment().putAll(env) }
+                .start()
         if (!process.waitFor(120, TimeUnit.SECONDS)) {
             process.destroyForcibly()
             error("Timed out running ${command.first()}\n${log.readText()}")

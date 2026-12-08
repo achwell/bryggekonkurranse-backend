@@ -22,7 +22,7 @@ SELECT CONCAT('e8000000-0000-4000-8000-', LPAD(s.category_number, 12, '0')),
        p.id,
        TRUE
 FROM judging_sites s
-         JOIN judging_panels p ON p.id = CASE WHEN MOD(s.category_number, 2) = 1 THEN 'e6000000-0000-4000-8000-000000000001' ELSE 'e6000000-0000-4000-8000-000000000002' END
+         JOIN judging_panels p ON p.id = CONCAT('e6000000-0000-4000-8000-', LPAD(s.category_number * 10 + 1, 12, '0'))
 WHERE s.competition_id = @test_competition
   AND @test_final_ready;
 

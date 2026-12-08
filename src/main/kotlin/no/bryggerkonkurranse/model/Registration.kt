@@ -12,7 +12,6 @@ data class Registration(
     @field:Size(min = 12, max = 128)
     @field:Schema(format = "password", accessMode = AccessMode.WRITE_ONLY)
     val password: String,
-
     @field:Valid
     @field:NotNull
     val profile: ProfileFields,

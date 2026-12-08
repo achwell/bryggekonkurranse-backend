@@ -1,6 +1,8 @@
 package no.bryggerkonkurranse
 
 import no.bryggerkonkurranse.entity.User
+import no.bryggerkonkurranse.model.CompetitionStatus
+import no.bryggerkonkurranse.model.JudgingStage
 import no.bryggerkonkurranse.model.ProfilePictureSource
 import no.bryggerkonkurranse.model.Role
 import no.bryggerkonkurranse.repository.UserRepository
@@ -21,22 +23,30 @@ import tools.jackson.databind.ObjectMapper
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class EnumCodeContractTest {
-    private val roleCodes = mapOf(
-        Role.ADMIN to "ADMIN",
-        Role.ORGANIZER to "ORGANIZER",
-        Role.BREWER to "BREWER",
-        Role.JUDGE to "JUDGE",
-    )
-    private val pictureCodes = mapOf(
-        ProfilePictureSource.CUSTOM to "CUSTOM",
-        ProfilePictureSource.NONE to "NONE",
-    )
+    private val roleCodes =
+        mapOf(
+            Role.ADMIN to "ADMIN",
+            Role.ORGANIZER to "ORGANIZER",
+            Role.BREWER to "BREWER",
+            Role.JUDGE to "JUDGE",
+        )
+    private val pictureCodes =
+        mapOf(
+            ProfilePictureSource.CUSTOM to "CUSTOM",
+            ProfilePictureSource.NONE to "NONE",
+        )
 
     private lateinit var context: ConfigurableApplicationContext
 
     @BeforeAll
     fun startApplication() {
-        context = startTestApplication("enum-contract", "create-drop", "--springdoc.api-docs.enabled=true", "--springdoc.api-docs.path=/v3/api-docs")
+        context =
+            startTestApplication(
+                "enum-contract",
+                "create-drop",
+                "--springdoc.api-docs.enabled=true",
+                "--springdoc.api-docs.path=/v3/api-docs",
+            )
     }
 
     @AfterAll
@@ -55,16 +65,27 @@ class EnumCodeContractTest {
 
     @Test
     fun `OpenAPI publishes reusable enum schemas and required references`() {
-        val response = MockMvcBuilders.webAppContextSetup(context as WebApplicationContext)
-            .build()
-            .perform(get("/v3/api-docs"))
-            .andReturn()
-            .response
+        val response =
+            MockMvcBuilders
+                .webAppContextSetup(context as WebApplicationContext)
+                .build()
+                .perform(get("/v3/api-docs"))
+                .andReturn()
+                .response
         assertEquals(200, response.status)
         val document = context.getBean(ObjectMapper::class.java).readTree(response.contentAsByteArray)
         val schemas = document.at("/components/schemas")
         assertEquals(roleCodes.values.toList(), schemas.at("/Role/enum").toList().map { it.asString() })
         assertEquals(pictureCodes.values.toList(), schemas.at("/ProfilePictureSource/enum").toList().map { it.asString() })
+        assertEquals(CompetitionStatus.entries.map { it.name }, schemas.at("/CompetitionStatus/enum").toList().map { it.asString() })
+        assertEquals(JudgingStage.entries.map { it.name }, schemas.at("/JudgingStage/enum").toList().map { it.asString() })
+        val competitionWrite = schemas.at("/CompetitionWrite")
+        assertTrue(competitionWrite.at("/required").any { it.asString() == "status" })
+        assertEquals("PLANNING", competitionWrite.at("/properties/status/default").asString())
+        assertEquals(
+            "#/components/schemas/CompetitionStatus",
+            competitionWrite.at($$"/properties/status/$ref").asString(),
+        )
         assertEquals("array", schemas.at("/Profile/properties/roles/type").asString())
         assertEquals("#/components/schemas/Role", schemas.at($$"/Profile/properties/roles/items/$ref").asString())
         assertEquals(
@@ -77,7 +98,13 @@ class EnumCodeContractTest {
             preference.path($$"$ref").asString() == pictureSourceRef ||
                 preference.path("oneOf").any { it.path($$"$ref").asString() == pictureSourceRef },
         )
-        assertTrue(schemas.at("/Profile/required").toList().map { it.asString() }.containsAll(listOf("roles", "pictureSource")))
+        assertTrue(
+            schemas
+                .at("/Profile/required")
+                .toList()
+                .map { it.asString() }
+                .containsAll(listOf("roles", "pictureSource")),
+        )
         assertTrue(schemas.at("/ProfilePicturePreference/required").any { it.asString() == "source" })
     }
 
@@ -119,7 +146,11 @@ class EnumCodeContractTest {
         }
     }
 
-    private inline fun <reified E : Enum<E>> assertJsonCode(mapper: ObjectMapper, value: E, code: String) {
+    private inline fun <reified E : Enum<E>> assertJsonCode(
+        mapper: ObjectMapper,
+        value: E,
+        code: String,
+    ) {
         val json = "\"$code\""
         assertEquals(json, mapper.writeValueAsString(value))
         assertEquals(value, mapper.readValue(json, E::class.java))
