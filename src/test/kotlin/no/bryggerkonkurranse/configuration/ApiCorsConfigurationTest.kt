@@ -29,4 +29,17 @@ class ApiCorsConfigurationTest {
             assertFalse(configuration?.allowedOrigins?.contains("*") ?: true)
         }
     }
+
+    @Test
+    fun `cors allows loopback origins on dynamic ports`() {
+        val source =
+            ApiCorsConfiguration(
+                ApiCorsProperties(allowedOriginPatterns = listOf("http://127.0.0.1:*")),
+            ).corsConfigurationSource()
+        val origin = "http://127.0.0.1:43127"
+        val configuration = source.getCorsConfiguration(MockHttpServletRequest("GET", "/api/v1/auth/me"))
+
+        assertEquals(origin, configuration?.checkOrigin(origin))
+        assertNull(configuration?.checkOrigin("http://untrusted.example:43127"))
+    }
 }

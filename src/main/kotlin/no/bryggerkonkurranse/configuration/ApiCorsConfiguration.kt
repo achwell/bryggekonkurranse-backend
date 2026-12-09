@@ -11,6 +11,7 @@ import org.springframework.web.cors.CorsConfiguration as SpringCorsConfiguration
 @ConfigurationProperties("app.cors")
 data class ApiCorsProperties(
     val allowedOrigins: List<String> = emptyList(),
+    val allowedOriginPatterns: List<String> = emptyList(),
 )
 
 @Configuration
@@ -23,6 +24,7 @@ class ApiCorsConfiguration(
         val configuration =
             SpringCorsConfiguration().apply {
                 allowedOrigins = properties.allowedOrigins
+                allowedOriginPatterns = properties.allowedOriginPatterns
                 allowedMethods = listOf("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
                 allowedHeaders = listOf("Accept", "Content-Type", "Accept-Language", "X-CSRF-TOKEN")
                 allowCredentials = true

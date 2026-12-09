@@ -16,6 +16,8 @@ app:
   cors:
     allowed-origins:
       - https://test.bryggerkonkurranse.no
+    allowed-origin-patterns:
+      - http://127.0.0.1:*
   public-url: ${PUBLIC_APP_URL:https://test.bryggerkonkurranse.no}
   password-reset:
     from: ${PASSWORD_RESET_FROM:noreply@test.bryggerkonkurranse.no}
