@@ -26,6 +26,7 @@ spring:
     hibernate:
       ddl-auto: validate
 server:
+  port: ${SERVER_PORT:8080}
   servlet:
     session:
       tracking-modes: cookie
@@ -34,6 +35,11 @@ server:
         same-site: lax
         secure: ${SESSION_COOKIE_SECURE:false}
 app:
+  cors:
+    allowed-origins:
+      - http://localhost:5173
+      - https://test.bryggerkonkurranse.no
+      - https://bryggerkonkurranse.no
   public-url: ${PUBLIC_APP_URL}
   password-reset:
     from: ${PASSWORD_RESET_FROM}
@@ -43,7 +49,28 @@ spring:
     activate:
       on-profile: local
   datasource:
+    url: ${DB_URL:jdbc:mariadb://127.0.0.1:3306/bryggerkonkurranse}
+    username: ${DB_USER:bryggerkonkurranse}
+    password: ${DB_PASSWORD}
     hikari:
       connection-init-sql: SET SESSION lock_wait_timeout = 5
   liquibase:
     change-log: classpath:db/changelog/db.changelog-local.json
+    drop-first: ${LOCAL_LIQUIBASE_DROP_FIRST:false}
+  mail:
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:1025}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+server:
+  servlet:
+    session:
+      cookie:
+        secure: false
+app:
+  cors:
+    allowed-origins:
+      - http://localhost:5173
+  public-url: ${PUBLIC_APP_URL:http://localhost:5173}
+  password-reset:
+    from: ${PASSWORD_RESET_FROM:noreply@example.test}

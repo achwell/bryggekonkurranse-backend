@@ -23,24 +23,21 @@ GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER
 
 Brukerens vertsdel angir hvor backenden kobler til **fra**. Eksemplet bruker lokal TCP. Hvis backenden kjører på en annen maskin, bruk backendens vertsnavn eller IP-adresse i både `CREATE USER` og `GRANT`. Finnes brukeren allerede for samme vert, bruker du det eksisterende passordet.
 
-Sett miljøvariablene og start backenden fra dette repoet. Tilpass vert, port og brukernavn til MariaDB-instansen din.
+Sett Spring-profilen `local`, angi databasepassordet og start backenden fra dette repoet. Tilpass vert, port og brukernavn til MariaDB-instansen din.
 
 ```sh
-export DB_URL='jdbc:mariadb://127.0.0.1:3306/bryggerkonkurranse'
-export DB_USER='bryggerkonkurranse'
 printf 'MariaDB-passord: '
 IFS= read -rs DB_PASSWORD
 printf '\n'
 export DB_PASSWORD
-export PUBLIC_APP_URL=http://localhost:5173
-export PASSWORD_RESET_FROM=noreply@example.test
-mvn spring-boot:run
+SPRING_PROFILES_ACTIVE=local ./mvnw spring-boot:run
 ```
 
 Liquibase oppretter skjemaet fra `001-create-schema.sql` ved første oppstart mot en tom database. `002-import-norbrygg.sql`, `003-import-brewers-association.sql` og `004-import-bjcp.sql` legger inn typedefinisjonene. Hovedchangeloggen støtter ikke oppgradering av tidligere databaseskjemaer: bruk en ny, tom database. Hvis du bare har slettet radene i en tidligere database, må du også bruke en ny database eller fjerne det gamle skjemaet før oppstart.
 
-Med Spring-profilen `local` kjører Liquibase også de fem Bryggetest-skriptene i rekkefølge etter skjema og stildata. Start med `mvn spring-boot:run -Dspring-boot.run.arguments=--spring.profiles.active=local` eller velg `local`
-i IDE-en. Når `spring.liquibase.drop-first: true` er satt lokalt, slettes tabellene i den konfigurerte databasen og Bryggetest opprettes og publiseres på nytt ved hver oppstart.
+Med Spring-profilen `local` kjører Liquibase også de fem Bryggetest-skriptene i rekkefølge etter skjema og stildata. Profilen bruker `http://localhost:5173` som standard frontendadresse og lokal MariaDB på port 3306. For å nullstille skjema og testdata ved hver oppstart, sett `LOCAL_LIQUIBASE_DROP_FIRST=true`; standarden er å beholde databasen mellom oppstarter. Lokalt brukes SMTP på `localhost:1025` som standard. Sett `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME` og `MAIL_PASSWORD` hvis du vil sende e-post via en annen SMTP-tjeneste.
+
+Test- og produksjonsprofilene aktiveres med `SPRING_PROFILES_ACTIVE=test` eller `SPRING_PROFILES_ACTIVE=prod`. Test lytter som standard på port 9090, produksjon på 8080; begge kan overstyres med `SERVER_PORT`. Begge krever `DB_URL`, `DB_USER` og `DB_PASSWORD`. Testprofilen bruker SMTP på `localhost:1025` som standard; produksjonsprofilen krever `MAIL_HOST`, `MAIL_USERNAME` og `MAIL_PASSWORD` (`MAIL_PORT` standarder til 587). Sesjonscookies krever HTTPS i disse profilene. CORS tillater frontend-originen for aktivt miljø, og sesjonscookies støttes på tvers av portene. Standard offentlig adresse er henholdsvis `https://test.bryggerkonkurranse.no` og `https://bryggerkonkurranse.no`; disse kan overstyres med `PUBLIC_APP_URL`. Sett `PASSWORD_RESET_FROM` for avsenderadressen ved behov. Ingen test- eller produksjonshemmeligheter skal legges i profilfilene.
 
 Med `local` venter databasetilkoblingene i opptil fem sekunder på en metadata-lås. Hvis Liquibase får `Lock wait timeout exceeded` ved oppstart, avslutt transaksjonen som holder låsen og start appen
 på nytt.
