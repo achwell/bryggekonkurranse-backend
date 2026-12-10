@@ -104,6 +104,14 @@ class CompetitionResultsResource(
             "dommerskjema-konkurranse-$competitionId.pdf",
         )
 
+    @GetMapping("/report.pdf", produces = [MediaType.APPLICATION_PDF_VALUE])
+    fun downloadCompetitionReport(@PathVariable competitionId: UUID, authentication: Authentication, locale: Locale): ResponseEntity<ByteArray> =
+        pdfAttachment(results.downloadCompetitionReport(competitionId, authentication.userId, locale), "konkurranserapport-$competitionId.pdf")
+
+    @GetMapping("/report.csv", produces = ["text/csv"])
+    fun downloadCompetitionReportCsv(@PathVariable competitionId: UUID, authentication: Authentication): ResponseEntity<ByteArray> =
+        ResponseEntity.ok().cacheControl(CacheControl.noStore()).header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=konkurranserapport-$competitionId.csv").contentType(MediaType.parseMediaType("text/csv;charset=UTF-8")).body(results.competitionReportCsv(competitionId, authentication.userId))
+
     private fun pdfLocale(
         lang: String?,
         locale: Locale,
