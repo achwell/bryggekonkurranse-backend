@@ -10,7 +10,7 @@
     </parent>
     <groupId>no.bryggerkonkurranse</groupId>
     <artifactId>bryggerkonkurranse</artifactId>
-    <version>1.0.9-SNAPSHOT</version>
+    <version>1.0.10-SNAPSHOT</version>
     <scm>
         <connection>scm:git:https://github.com/achwell/bryggekonkurranse-backend.git</connection>
         <developerConnection>scm:git:https://github.com/achwell/bryggekonkurranse-backend.git</developerConnection>
