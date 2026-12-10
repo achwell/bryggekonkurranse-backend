@@ -40,7 +40,30 @@ class CompetitionResultsService(
     private val users: UserRepository,
     private val judgingPlan: JudgingPlanRepository,
     private val judgeSheetPdf: JudgeSheetPdf,
+    private val reportPdf: CompetitionReportPdf,
+    private val reportCsv: CompetitionReportCsv,
 ) {
+    fun competitionReport(competitionId: UUID, actorId: UUID): CompetitionReportData {
+        val competition = competitionService.manageableCompetition(competitionId, actorId, lock = false)
+        val publication = publications.findByCompetitionId(competitionId) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        val visibleRows = publication.rows.filterNot { it.disqualified }.sortedWith(compareBy({ it.placing }, { it.entryId }))
+        val result = publication.toModel(null, emptySet())
+        val reviews = visibleRows.associate { row ->
+            row.entryId.toString() to row.reviews.mapIndexed { index, (val score, val feedback, val roundName) ->
+                CompetitionReportReview(roundName ?: backendText("backendReportReviewFallback", "number" to "${index + 1}"), score, feedback.orEmpty())
+            }
+        }
+        return CompetitionReportData(competition.name, result, reviews)
+    }
+
+    fun downloadCompetitionReport(competitionId: UUID, actorId: UUID, locale: Locale): ByteArray {
+        (val name, val results, val reviews) = competitionReport(competitionId, actorId)
+        return reportPdf.render(name, results, reviews, locale)
+    }
+
+    fun competitionReportCsv(competitionId: UUID, actorId: UUID): ByteArray {
+        return reportCsv.render(competitionReport(competitionId, actorId))
+    }
     fun getPublished(
         competitionId: UUID,
         actorId: UUID,
@@ -94,7 +117,7 @@ class CompetitionResultsService(
         publishedRoundIds: Set<String>,
     ): List<ClosedRoundResults> {
         val rounds = judgingPlan.rounds(competitionId)
-        val unpublishedClosedRounds = rounds.filter { it.closed && it.id.toString() !in publishedRoundIds }
+        val unpublishedClosedRounds = rounds.filter { (val id, val closed) -> closed && id.toString() !in publishedRoundIds }
         if (unpublishedClosedRounds.isEmpty()) return emptyList()
         val beers = entries.findAllForResultsByCompetitionId(competitionId)
         val eligibility = JudgingEligibility(beers, rounds)
@@ -106,7 +129,7 @@ class CompetitionResultsService(
             val eligibleBeers = if (round.stage == JudgingStage.OVERALL_FINAL) activeBeers else visibleBeers
             val ranked = rankedBeers(scoreRound(round, eligibleBeers, eligibility, judgeNumbers))
             if (ranked.isEmpty()) return@mapNotNull null
-            val (own, other) = ranked.partition { it.scored.entry.brewer.id == brewerId }
+            val [own, other] = ranked.partition { it.scored.entry.brewer.id == brewerId }
             ClosedRoundResults(
                 round.id,
                 round.name,
@@ -148,7 +171,7 @@ class CompetitionResultsService(
             throw notFound
         }
         val rounds = judgingPlan.rounds(competitionId)
-        val round = rounds.firstOrNull { it.id == roundId && it.closed } ?: throw notFound
+        val round = rounds.firstOrNull { (val id, val closed) -> id == roundId && closed } ?: throw notFound
         val eligibility = JudgingEligibility(entries.findAllByCompetitionIdOrderByNameAscIdAsc(competitionId), rounds)
         val judgeNumbers = judgingPlan.judgeNumbers(competitionId)
         val reviews =
@@ -219,12 +242,12 @@ class CompetitionResultsService(
         val rounds = judgingPlan.rounds(competitionId)
         val beers = entries.findAllForResultsByCompetitionId(competitionId)
         val eligibility = JudgingEligibility(beers, rounds)
-        val ranking = rank(rounds, beers, eligibility, emptyMap())
+        (val ranked, val unscored, val pending) = rank(rounds, beers, eligibility, emptyMap())
         val activeBeers = beers.filter { it.disqualificationComment == null }
         return CompetitionResultsPreview(
-            ranking.ranked.map { it.toModel() },
-            ranking.unscored,
-            ranking.pending,
+            ranked.map { it.toModel() },
+            unscored,
+            pending,
             rounds.map { round ->
                 RoundResultsPreview(
                     round.id,
@@ -246,15 +269,15 @@ class CompetitionResultsService(
         competitionService.requireStatus(competitionId, CompetitionStatus.JUDGING)
         val rounds = judgingPlan.rounds(competitionId)
         val beers = entries.findAllForResultsByCompetitionId(competitionId)
-        val ranking = rank(rounds, beers, JudgingEligibility(beers, rounds), judgingPlan.judgeNumbers(competitionId))
-        if (ranking.ranked.isEmpty()) {
+        (val ranked, val unscored) = rank(rounds, beers, JudgingEligibility(beers, rounds), judgingPlan.judgeNumbers(competitionId))
+        if (ranked.isEmpty()) {
             throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendCompletedReviewRequired"))
         }
 
         val now = Instant.now()
         val publication =
             publications.findByCompetitionId(competitionId)
-                ?: CompetitionResultPublication(competition, now, ranking.unscored)
+                ?: CompetitionResultPublication(competition, now, unscored)
 
         // Clear the previous edition before reusing its entry IDs within the publication.
         if (publication.id != null) {
@@ -262,22 +285,22 @@ class CompetitionResultsService(
             publications.flush()
         }
         publication.publishedAt = now
-        publication.unscoredEntries = ranking.unscored
+        publication.unscoredEntries = unscored
         publication.rows.addAll(
-            ranking.ranked.map { ranked ->
-                val entry = ranked.scored.entry
+            ranked.map { (val position, val scored) ->
+                val entry = scored.entry
                 CompetitionResultRow(
                     publication,
                     checkNotNull(entry.id),
                     checkNotNull(entry.brewer.id),
-                    ranked.position,
+                    position,
                     entry.name,
-                    ranked.scored.displayAverage(),
-                    ranked.scored.rankingReviews.size,
+                    scored.displayAverage(),
+                    scored.rankingReviews.size,
                     entry.style,
-                    ranked.scored.stage,
+                    scored.stage,
                     entry.brewer.breweryDisplayName(),
-                ).apply { reviews.addAll(ranked.scored.reviews) }
+                ).apply { reviews.addAll(scored.reviews) }
             },
         )
         publications.saveAndFlush(publication)
@@ -330,7 +353,7 @@ class CompetitionResultsService(
                 val rankingReviews =
                     completed
                         .zip(reviews)
-                        .filter { (assignment, _) ->
+                        .filter { [assignment, _] ->
                             rounds[assignment.roundId]?.stage == stage
                         }.map { it.second }
                 ScoredBeer(beer, stage, reviews, rankingReviews)
@@ -425,15 +448,15 @@ class CompetitionResultsService(
                         key to (row to review)
                     }
                 }.groupBy({ it.first }, { it.second })
-        return reviewsByRound.entries.sortedWith(compareBy({ it.key.stage }, { it.key.name }, { it.key.id })).map { (round, reviews) ->
+        return reviewsByRound.entries.sortedWith(compareBy({ it.key.stage }, { it.key.name }, { it.key.id })).map { [round, reviews] ->
             val reviewsByEntry = reviews.groupBy({ it.first }, { it.second })
             val scores =
                 reviewsByEntry
-                    .map { (row, entryReviews) -> row to ReviewScore(entryReviews) }
+                    .map { [row, entryReviews] -> row to ReviewScore(entryReviews) }
                     .sortedWith(compareByDescending<Pair<CompetitionResultRow, ReviewScore>> { it.second }.thenBy { it.first.entryId })
             var position = 0
             val results =
-                scores.mapIndexed { index, (row, score) ->
+                scores.mapIndexed { index, [row, score] ->
                     if (index == 0 || score.compareTo(scores[index - 1].second) != 0) position = index + 1
                     row.toModel().copy(
                         rank = position,
@@ -444,7 +467,7 @@ class CompetitionResultsService(
                 }
             val myResults = mutableListOf<OwnBeerResult>()
             val categoryReviews = mutableListOf<OwnBeerResult>()
-            for ((index, rowAndScore) in scores.withIndex()) {
+            for ([index, rowAndScore] in scores.withIndex()) {
                 val row = rowAndScore.first
                 val destination =
                     when {
