@@ -83,7 +83,7 @@ class PasswordResetService(
         account.resetTokenHash = credentialDigest(token)
         account.resetRequestedAt = now
         account.resetEmail = email
-        events.publishEvent(PasswordResetEmail(email, token, locale))
+        events.publishEvent(PasswordResetEmail(address = email, token = token, locale = locale))
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)

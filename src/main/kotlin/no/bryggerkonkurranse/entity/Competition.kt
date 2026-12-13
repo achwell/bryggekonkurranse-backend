@@ -32,7 +32,7 @@ import java.util.UUID
 class Competition(
     @field:ManyToOne(fetch = FetchType.LAZY)
     @field:JoinColumn(name = "organizer_id")
-    @field:OnDelete(action = OnDeleteAction.SET_NULL) val organizer: User?,
+    @field:OnDelete(action = OnDeleteAction.SET_NULL) var organizer: User?,
     @field:Column(nullable = false, length = 160) var name: String,
     var eventDate: LocalDate?,
     @field:Column(columnDefinition = "TEXT") var description: String?,
@@ -60,7 +60,7 @@ class Competition(
     @CollectionTable(name = "competition_judging_stages", joinColumns = [JoinColumn(name = "competition_id")])
     @Bag
     @BatchSize(size = 32)
-    private val judgingStageSettings: MutableList<CompetitionJudgingStage> = mutableListOf()
+    private var judgingStageSettings: MutableList<CompetitionJudgingStage> = mutableListOf()
 
     @Column(name = "judging_started", nullable = false)
     var judgingStarted: Boolean = false
@@ -84,7 +84,7 @@ class Competition(
                         JudgingStage.CATEGORY_FINAL -> categoryFinalAdvances
                         JudgingStage.OVERALL_FINAL -> null
                     }
-                CompetitionJudgingStage(stage, position, advances)
+                CompetitionJudgingStage(stage = stage, position = position, advanceCount = advances)
             },
         )
     }
@@ -95,12 +95,12 @@ class Competition(
         joinColumns = [JoinColumn(name = "competition_id")],
         inverseJoinColumns = [JoinColumn(name = "version_id")],
     )
-    val styleVersions: MutableSet<StyleGuidelineVersion> = mutableSetOf()
+    var styleVersions: MutableSet<StyleGuidelineVersion> = mutableSetOf()
 
     @ElementCollection
     @CollectionTable(name = "competition_style_categories", joinColumns = [JoinColumn(name = "competition_id")])
     @BatchSize(size = 32)
-    val styleCategories: MutableSet<CompetitionStyleCategory> = mutableSetOf()
+    var styleCategories: MutableSet<CompetitionStyleCategory> = mutableSetOf()
 
     @ManyToMany
     @JoinTable(
@@ -108,12 +108,12 @@ class Competition(
         joinColumns = [JoinColumn(name = "competition_id")],
         inverseJoinColumns = [JoinColumn(name = "user_id")],
     )
-    val coOrganizers: MutableSet<User> = mutableSetOf()
+    var coOrganizers: MutableSet<User> = mutableSetOf()
 }
 
 @Embeddable
 data class CompetitionStyleCategory(
     @field:JdbcTypeCode(SqlTypes.CHAR)
-    @field:Column(nullable = false, length = 36) val versionId: UUID,
-    @field:Column(nullable = false) val categoryNumber: Int,
+    @field:Column(nullable = false, length = 36) var versionId: UUID,
+    @field:Column(nullable = false) var categoryNumber: Int,
 )

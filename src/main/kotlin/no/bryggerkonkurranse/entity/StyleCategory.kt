@@ -18,12 +18,12 @@ import org.hibernate.annotations.OnDeleteAction
 class StyleCategory(
     @field:ManyToOne(fetch = FetchType.LAZY, optional = false)
     @field:JoinColumn(name = "version_id", nullable = false)
-    @field:OnDelete(action = OnDeleteAction.CASCADE) val version: StyleGuidelineVersion,
-    @field:Column(name = "category_number", nullable = false) val number: Int,
+    @field:OnDelete(action = OnDeleteAction.CASCADE) var version: StyleGuidelineVersion,
+    @field:Column(name = "category_number", nullable = false) var number: Int,
     @field:Column(nullable = false, length = 160) var name: String,
 ) : StyleRecord() {
     @OneToMany(mappedBy = "category", cascade = [CascadeType.ALL], orphanRemoval = true)
     @OrderBy("code")
     @BatchSize(size = 32)
-    val styles: MutableList<BeerStyle> = mutableListOf()
+    var styles: MutableList<BeerStyle> = mutableListOf()
 }

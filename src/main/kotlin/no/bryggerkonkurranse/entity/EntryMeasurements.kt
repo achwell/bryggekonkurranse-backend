@@ -12,17 +12,17 @@ import java.time.LocalDate
 
 @Embeddable
 data class EntryMeasurements(
-    val abv: Double,
-    val ibu: Double? = null,
-    val ebc: Double? = null,
-    val brewDate: LocalDate? = null,
-    val productionDate: LocalDate? = null,
+    var abv: Double,
+    var ibu: Double? = null,
+    var ebc: Double? = null,
+    var brewDate: LocalDate? = null,
+    var productionDate: LocalDate? = null,
     @field:Enumerated(EnumType.STRING)
     @field:JdbcTypeCode(SqlTypes.VARCHAR)
     @field:Column(length = 12)
-    val sweetness: Sweetness? = null,
+    var sweetness: Sweetness? = null,
     @field:Enumerated(EnumType.STRING)
     @field:JdbcTypeCode(SqlTypes.VARCHAR)
     @field:Column(length = 12)
-    val carbonation: Carbonation? = null,
+    var carbonation: Carbonation? = null,
 )

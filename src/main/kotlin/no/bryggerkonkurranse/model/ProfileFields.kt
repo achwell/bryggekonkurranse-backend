@@ -6,7 +6,6 @@ import jakarta.validation.constraints.Email
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Size
-import jakarta.validation.groups.Default
 import tools.jackson.databind.PropertyNamingStrategies.SnakeCaseStrategy
 import tools.jackson.databind.annotation.JsonNaming
 import java.util.Locale

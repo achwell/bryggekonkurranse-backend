@@ -26,10 +26,10 @@ import java.util.UUID
 @Table(name = "beer_entries")
 class BeerEntry(
     @field:ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @field:JoinColumn(name = "competition_id", nullable = false) val competition: Competition,
+    @field:JoinColumn(name = "competition_id", nullable = false) var competition: Competition,
     @field:ManyToOne(fetch = FetchType.LAZY, optional = false)
     @field:JoinColumn(name = "brewer_id", nullable = false)
-    @field:OnDelete(action = OnDeleteAction.CASCADE) val brewer: User,
+    @field:OnDelete(action = OnDeleteAction.CASCADE) var brewer: User,
     @field:Column(nullable = false, length = 160) var name: String,
     @field:Column(columnDefinition = "TEXT") var description: String?,
     catalogStyle: BeerStyle,
@@ -49,7 +49,7 @@ class BeerEntry(
     @CollectionTable(name = "beer_entry_field_values", joinColumns = [JoinColumn(name = "entry_id")])
     @Bag
     @BatchSize(size = 32)
-    val fieldValues: MutableList<RecordedEntryField> = mutableListOf()
+    var fieldValues: MutableList<RecordedEntryField> = mutableListOf()
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "style_id", nullable = false)
@@ -61,21 +61,22 @@ class BeerEntry(
     var styleVersion: StyleGuidelineVersion = catalogStyle.category.version
         protected set
 
-    val beverageType: BeverageType get() = catalogStyle.category.version.guideline.beverageType
+    val beverageType: BeverageType
+        get() = catalogStyle.category.version.guideline.beverageType
 
     val style: RegisteredBeerStyle
         get() {
             val category = catalogStyle.category
             val version = category.version
             return RegisteredBeerStyle(
-                checkNotNull(catalogStyle.id),
-                checkNotNull(version.id),
-                version.guideline.name,
-                version.label,
-                category.number,
-                category.name,
-                catalogStyle.code,
-                catalogStyle.name,
+                styleId = checkNotNull(catalogStyle.id),
+                versionId = checkNotNull(version.id),
+                guidelineName = version.guideline.name,
+                versionLabel = version.label,
+                categoryNumber = category.number,
+                categoryName = category.name,
+                code = catalogStyle.code,
+                name = catalogStyle.name,
             )
         }
 
@@ -85,5 +86,5 @@ class BeerEntry(
     }
 
     @OneToMany(mappedBy = "entry")
-    val judgingAssignments: Set<JudgingAssignment> = emptySet()
+    var judgingAssignments: MutableSet<JudgingAssignment> = mutableSetOf()
 }

@@ -22,7 +22,7 @@ class OrganizationJudgeMembershipTest {
             val organizations = context.getBean(OrganizationRepository::class.java)
             val transactions = TransactionTemplate(context.getBean(PlatformTransactionManager::class.java))
 
-            val (judgeId, firstOrganizationId, secondOrganizationId) =
+            val [judgeId, firstOrganizationId, secondOrganizationId] =
                 transactions.execute {
                     val judge = users.saveAndFlush(User("Multi-org judge"))
                     val first = organizations.saveAndFlush(Organization("Judge Org One ${UUID.randomUUID()}", "123456789"))
@@ -31,7 +31,7 @@ class OrganizationJudgeMembershipTest {
                     judge.organizations.add(OrganizationMembership(second, judge, OrganizationRole.JUDGE))
                     users.saveAndFlush(judge)
                     Triple(checkNotNull(judge.id), checkNotNull(first.id), checkNotNull(second.id))
-                }!!
+                }
 
             transactions.executeWithoutResult {
                 assertEquals(listOf(judgeId), users.findAllWithOrganizationRole(OrganizationRole.JUDGE, firstOrganizationId).mapNotNull { it.id })

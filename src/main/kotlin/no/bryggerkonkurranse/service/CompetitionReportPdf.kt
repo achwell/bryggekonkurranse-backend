@@ -1,7 +1,7 @@
 package no.bryggerkonkurranse.service
 
-import no.bryggerkonkurranse.model.PublishedCompetitionResults
 import no.bryggerkonkurranse.configuration.Messages
+import no.bryggerkonkurranse.model.PublishedCompetitionResults
 import org.apache.pdfbox.pdmodel.PDDocument
 import org.apache.pdfbox.pdmodel.PDPage
 import org.apache.pdfbox.pdmodel.PDPageContentStream
@@ -18,7 +18,6 @@ class CompetitionReportPdf {
     private val messages = Messages()
     fun render(name: String, results: PublishedCompetitionResults, reviews: Map<String, List<CompetitionReportReview>>, locale: Locale): ByteArray = PDDocument().use { doc ->
         val regular = loadFont(doc, "LiberationSans-Regular.ttf")
-        val bold = regular
         doc.documentInformation.title = messages.text(locale, "backendReportTitle", mapOf("competition" to name))
         var page = PDPage(PDRectangle.A4)
         doc.addPage(page)
@@ -38,22 +37,25 @@ class CompetitionReportPdf {
             stream = PDPageContentStream(doc, page)
             y = 790f
         }
-        text(name, 42f, 20f, bold); y -= 28f
+        text(name, 42f, 20f, regular); y -= 28f
         text(messages.text(locale, "backendReportSubtitle", mapOf("count" to "${results.results.size}")), 42f, 11f); y -= 24f
-        text(messages.text(locale, "backendReportRank"), 42f, 9f, bold); text(messages.text(locale, "backendReportBeerBrewery"), 90f, 9f, bold); text(messages.text(locale, "backendReportStyle"), 335f, 9f, bold); text(messages.text(locale, "backendReportScore"), 465f, 9f, bold); text(messages.text(locale, "backendReportReviews"), 520f, 9f, bold); y -= 18f
-        results.results.forEach { row ->
+        text(messages.text(locale, "backendReportRank"), 42f, 9f, regular); text(messages.text(locale, "backendReportBeerBrewery"), 90f, 9f, regular); text(
+        messages.text(locale, "backendReportStyle"), 335f, 9f,
+        regular
+    ); text(messages.text(locale, "backendReportScore"), 465f, 9f, regular); text(messages.text(locale, "backendReportReviews"), 520f, 9f, regular); y -= 18f
+        results.results.forEach { (val entryId, val rank, val name1 = name, val style, val averageScore, val reviewCount, val breweryName) ->
             if (y < 48f) nextPage()
-            text("${row.rank}.", 42f)
-            text(row.name + (row.breweryName?.let { " / $it" } ?: ""), 90f)
-            text("${row.style.categoryNumber}${row.style.code} ${row.style.name}", 335f)
-            text(String.format(locale, "%.2f", row.averageScore), 465f)
-            text(row.reviewCount.toString(), 520f)
+            text("$rank.", 42f)
+            text(name1 + (breweryName?.let { " / $it" } ?: ""), 90f)
+            text("${style.categoryNumber}${style.code} ${style.name}", 335f)
+            text(String.format(locale, "%.2f", averageScore), 465f)
+            text(reviewCount.toString(), 520f)
             y -= 17f
-            reviews[row.entryId.toString()].orEmpty().forEach { review ->
+            reviews[entryId.toString()].orEmpty().forEach { (val round, val score, val feedback) ->
                 if (y < 60f) nextPage()
-                text(messages.text(locale, "backendReportRoundScore", mapOf("round" to review.round, "score" to "${review.score}")), 90f, 8f)
+                text(messages.text(locale, "backendReportRoundScore", mapOf("round" to round, "score" to "$score")), 90f, 8f)
                 y -= 12f
-                review.feedback.lineSequence().forEach { feedbackLine ->
+                feedback.lineSequence().forEach { feedbackLine ->
                     if (y < 48f) nextPage()
                     text(messages.text(locale, "backendReportFeedback", mapOf("feedback" to feedbackLine)), 105f, 8f)
                     y -= 12f

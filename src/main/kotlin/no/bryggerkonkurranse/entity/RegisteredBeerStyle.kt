@@ -10,20 +10,20 @@ import java.util.UUID
 data class RegisteredBeerStyle(
     @field:JdbcTypeCode(SqlTypes.CHAR)
     @field:Column(nullable = false, length = 36)
-    val styleId: UUID,
+    var styleId: UUID,
     @field:JdbcTypeCode(SqlTypes.CHAR)
     @field:Column(name = "style_version_id", nullable = false, length = 36)
-    val versionId: UUID,
+    var versionId: UUID,
     @field:Column(nullable = false, length = 160)
-    val guidelineName: String,
+    var guidelineName: String,
     @field:Column(nullable = false, length = 80)
-    val versionLabel: String,
+    var versionLabel: String,
     @field:Column(nullable = false)
-    val categoryNumber: Int,
+    var categoryNumber: Int,
     @field:Column(nullable = false, length = 160)
-    val categoryName: String,
+    var categoryName: String,
     @field:Column(name = "style_code", nullable = false, length = 16)
-    val code: String,
+    var code: String,
     @field:Column(name = "style_name", nullable = false, length = 160)
-    val name: String,
+    var name: String,
 )

@@ -1,10 +1,10 @@
 package no.bryggerkonkurranse.model
 
-import jakarta.validation.constraints.NotBlank
-import jakarta.validation.constraints.Size
-import jakarta.validation.constraints.Pattern
 import jakarta.validation.Valid
+import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotNull
+import jakarta.validation.constraints.Pattern
+import jakarta.validation.constraints.Size
 
 data class OrganizationWrite(
     @field:NotBlank @field:Size(max = 160) val name: String,
@@ -14,8 +14,8 @@ data class OrganizationWrite(
 )
 
 data class OrganizationRegistration(
-    @field:Valid @field:NotNull val account: Registration,
-    @field:Valid @field:NotNull val organization: OrganizationWrite,
+    @field:Valid @field:NotNull var account: Registration,
+    @field:Valid @field:NotNull var organization: OrganizationWrite,
 )
 
 data class OrganizationView(val id: java.util.UUID, val name: String, val organizationNumber: String, val logoDataUrl: String?, val locked: Boolean)

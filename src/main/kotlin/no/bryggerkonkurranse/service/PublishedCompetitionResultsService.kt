@@ -25,16 +25,16 @@ class PublishedCompetitionResultsService(
         competitionId: UUID,
         actorId: UUID,
     ): PublishedCompetitionResults {
-        val competition = competitionService.visibleCompetition(competitionId, actorId)
+        val competition = competitionService.visibleCompetition(id = competitionId, actorId = actorId)
         val publication = publications.findByCompetitionId(competitionId)
         val actor = users.findById(actorId).orElseThrow { ResponseStatusException(HttpStatus.UNAUTHORIZED) }
         val isBrewer = actor.isMaster() || Role.BREWER in actor.roles
         val brewerId = actorId.takeIf { isBrewer }
-        val categories = brewerId?.let { entrantCategories(competitionId, it) }.orEmpty()
+        val categories = brewerId?.let { brewer -> entrantCategories(competitionId = competitionId, brewerId = brewer) }.orEmpty()
         val sharedCategories = categories.takeIf { competition.shareCategoryReviews }.orEmpty()
         val published =
-            publication?.let { publishedResultsMapper.toModel(it, brewerId, sharedCategories) }
-                ?: PublishedCompetitionResults(null, emptyList(), 0)
+            publication?.let { publishedResultsMapper.toModel(publication = it, brewerId = brewerId, sharedCategories = sharedCategories) }
+                ?: PublishedCompetitionResults(publishedAt = null, results = emptyList(), unscoredEntries = 0)
         if (brewerId == null || categories.isEmpty()) return published
         return published.copy(
             closedRounds =

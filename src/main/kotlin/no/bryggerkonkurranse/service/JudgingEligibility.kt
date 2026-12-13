@@ -11,7 +11,8 @@ internal data class JudgingCategory(
     val number: Int,
 )
 
-internal fun BeerStyle.category() = JudgingCategory(checkNotNull(category.version.id), category.number)
+internal fun BeerStyle.category() =
+    JudgingCategory(versionId = checkNotNull(category.version.id), number = category.number)
 
 internal class JudgingEligibility(
     entries: List<BeerEntry>,
@@ -21,11 +22,11 @@ internal class JudgingEligibility(
     private val entrantsByCategory =
         entries
             .groupBy { it.catalogStyle.category() }
-            .mapValues { (_, entrants) -> entrants.map { checkNotNull(it.brewer.id) }.toSet() }
+            .mapValues { [_, entrants] -> entrants.map { checkNotNull(it.brewer.id) }.toSet() }
     private val overallCategories =
         rounds
             .filter { it.stage == JudgingStage.OVERALL_FINAL }
-            .associate { round -> round.id to round.entryIds.mapNotNull(categoriesByEntry::get).toSet() }
+            .associate { (val id, val entryIds) -> id to entryIds.mapNotNull(categoriesByEntry::get).toSet() }
 
     fun categoriesFor(
         entryId: UUID,

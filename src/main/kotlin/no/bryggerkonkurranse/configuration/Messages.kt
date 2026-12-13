@@ -15,7 +15,7 @@ class Messages {
             ClassPathResource("i18n/$language.json").inputStream.use { mapper.readTree(it) }
         }
     private val texts =
-        catalogs.mapValues { (language, catalog) ->
+        catalogs.mapValues { [language, catalog] ->
             val result = mutableMapOf<String, String>()
 
             fun collect(node: JsonNode) {

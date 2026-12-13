@@ -1,6 +1,7 @@
 package no.bryggerkonkurranse.repository
 
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.jdbc.core.queryForList
 import org.springframework.stereotype.Repository
 import java.util.UUID
 
@@ -10,7 +11,7 @@ class ProfilePictureRepository(
 ) {
     fun revision(userId: UUID): String? =
         jdbc
-            .queryForList("SELECT revision FROM profile_pictures WHERE user_id = ?", String::class.java, userId.toString())
+            .queryForList<String>("SELECT revision FROM profile_pictures WHERE user_id = ?", userId.toString())
             .singleOrNull()
 
     fun content(userId: UUID): ByteArray? =

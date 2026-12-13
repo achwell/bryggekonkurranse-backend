@@ -20,22 +20,22 @@ import java.time.LocalDate
 class BeerStyle(
     @field:ManyToOne(fetch = FetchType.LAZY, optional = false)
     @field:JoinColumn(name = "category_id", nullable = false)
-    @field:OnDelete(action = OnDeleteAction.CASCADE) val category: StyleCategory,
-    @field:Column(name = "style_code", nullable = false, length = 16) val code: String,
-    @field:Column(nullable = false, length = 160) val name: String,
-    val updated: LocalDate?,
-    @field:Column(columnDefinition = "TEXT") val updatedNotes: String?,
-    @field:Column(columnDefinition = "TEXT") val notes: String?,
-    @field:Embedded val vitals: StyleVitals?,
-    @field:Embedded val profile: StyleProfile?,
+    @field:OnDelete(action = OnDeleteAction.CASCADE) var category: StyleCategory,
+    @field:Column(name = "style_code", nullable = false, length = 16) var code: String,
+    @field:Column(nullable = false, length = 160) var name: String,
+    var updated: LocalDate?,
+    @field:Column(columnDefinition = "TEXT") var updatedNotes: String?,
+    @field:Column(columnDefinition = "TEXT") var notes: String?,
+    @field:Embedded var vitals: StyleVitals?,
+    @field:Embedded var profile: StyleProfile?,
 ) : StyleRecord() {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "version_id", nullable = false)
-    val version: StyleGuidelineVersion = category.version
+    var version: StyleGuidelineVersion = category.version
 
     @ElementCollection
     @CollectionTable(name = "style_entry_fields", joinColumns = [JoinColumn(name = "style_id")])
     @OrderColumn(name = "field_order")
     @BatchSize(size = 32)
-    val entryFields: MutableList<StyleFieldDefinition> = mutableListOf()
+    var entryFields: MutableList<StyleFieldDefinition> = mutableListOf()
 }

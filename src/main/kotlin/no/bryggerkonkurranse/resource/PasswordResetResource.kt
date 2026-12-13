@@ -30,7 +30,7 @@ class PasswordResetResource(
         locale: Locale,
     ) {
         mailer.requireConfigured()
-        reset.request(body.email, locale)
+        reset.request(address = body.email, locale = locale)
     }
 
     @PostMapping("/confirm")

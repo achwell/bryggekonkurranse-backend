@@ -1,6 +1,5 @@
 package no.bryggerkonkurranse.service
 
-import no.bryggerkonkurranse.configuration.backendText
 import no.bryggerkonkurranse.entity.CompetitionResultRow
 import no.bryggerkonkurranse.entity.JudgingAssignment
 import no.bryggerkonkurranse.entity.PublishedReview
@@ -31,7 +30,9 @@ class JudgeSheetDownloadService(
         competitionId: UUID,
         brewerId: UUID,
     ): Set<JudgingCategory> =
-        entries.findAllByCompetitionIdAndBrewerIdOrderByNameAscIdAsc(competitionId, brewerId).map { it.catalogStyle.category() }.toSet()
+        entries.findAllByCompetitionIdAndBrewerIdOrderByNameAscIdAsc(competitionId = competitionId, brewerId = brewerId)
+            .map { it.catalogStyle.category() }
+            .toSet()
 
     fun downloadClosedRoundJudgeSheets(
         competitionId: UUID,
@@ -45,30 +46,37 @@ class JudgeSheetDownloadService(
         if (!actor.isMaster() && Role.BREWER !in actor.roles) throw notFound
         val entry =
             entries
-                .findByIdAndCompetitionId(entryId, competitionId)
+                .findByIdAndCompetitionId(id = entryId, competitionId = competitionId)
                 ?.takeIf { it.disqualificationComment == null } ?: throw notFound
         if (!actor.isMaster() && entry.brewer.id != actorId && (
                 !entry.competition.shareCategoryReviews ||
-                    entry.catalogStyle.category() !in entrantCategories(competitionId, actorId)
+                        entry.catalogStyle.category() !in entrantCategories(competitionId = competitionId, brewerId = actorId)
             )
         ) {
             throw notFound
         }
         val rounds = judgingPlan.rounds(competitionId)
-        val round = rounds.firstOrNull { round -> round.id == roundId && round.closed } ?: throw notFound
-        val eligibility = JudgingEligibility(entries.findAllByCompetitionIdOrderByNameAscIdAsc(competitionId), rounds)
+        val round = rounds.firstOrNull { (val id, val closed) -> id == roundId && closed } ?: throw notFound
+        val eligibility = JudgingEligibility(entries = entries.findAllByCompetitionIdOrderByNameAscIdAsc(competitionId), rounds = rounds)
         val judgeNumbers = judgingPlan.judgeNumbers(competitionId)
         val reviews =
             entry.judgingAssignments
                 .filter {
                     it.roundId == roundId && it.score != null && it.sheet != null &&
-                        !eligibility.ineligibleForAssignment(entryId, roundId, checkNotNull(it.judge.id))
+                            !eligibility.ineligibleForAssignment(entryId = entryId, roundId = roundId, judgeId = checkNotNull(it.judge.id))
                 }.sortedBy { it.id }
                 .map { it.toPublishedReview(round, judgeNumbers) }
         if (reviews.isEmpty()) throw notFound
         return judgeSheetPdf.render(
             entry.competition.name,
-            listOf(JudgeSheetGroup(entryId, entry.style, reviews, entry.competition.showJudgeNames)),
+            listOf(
+                JudgeSheetGroup(
+                    entryId = entryId,
+                    style = entry.style,
+                    reviews = reviews,
+                    showJudgeNames = entry.competition.showJudgeNames,
+                ),
+            ),
             locale,
         )
     }
@@ -88,7 +96,7 @@ class JudgeSheetDownloadService(
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
         if (!actor.isMaster() && row.brewerId != actorId && (
                 !publication.competition.shareCategoryReviews ||
-                    row.category() !in entrantCategories(competitionId, actorId)
+                        row.category() !in entrantCategories(competitionId = competitionId, brewerId = actorId)
             )
         ) {
             throw ResponseStatusException(HttpStatus.NOT_FOUND)
@@ -97,7 +105,14 @@ class JudgeSheetDownloadService(
         if (reviews.isEmpty()) throw ResponseStatusException(HttpStatus.NOT_FOUND)
         return judgeSheetPdf.render(
             publication.competition.name,
-            listOf(JudgeSheetGroup(entryId, row.style, reviews, publication.competition.showJudgeNames)),
+            listOf(
+                JudgeSheetGroup(
+                    entryId = entryId,
+                    style = row.style,
+                    reviews = reviews,
+                    showJudgeNames = publication.competition.showJudgeNames,
+                ),
+            ),
             locale,
         )
     }
@@ -107,15 +122,17 @@ class JudgeSheetDownloadService(
         actorId: UUID,
         locale: Locale,
     ): ByteArray {
-        val competition = competitionService.manageableCompetition(competitionId, actorId, lock = false)
+        val competition = competitionService.manageableCompetition(id = competitionId, actorId = actorId, lock = false)
         val publication = publications.findByCompetitionId(competitionId) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
         val groups =
             publication.rows.filterNot { it.disqualified }.sortedWith(compareBy({ it.placing }, { it.entryId })).mapNotNull { row ->
                 val reviews = row.reviews.filter { it.sheet != null }
-                if (reviews.isEmpty()) null else JudgeSheetGroup(row.entryId, row.style, reviews, competition.showJudgeNames)
+                if (reviews.isEmpty()) null else {
+                    JudgeSheetGroup(entryId = row.entryId, style = row.style, reviews = reviews, showJudgeNames = competition.showJudgeNames)
+                }
             }
         if (groups.isEmpty()) throw ResponseStatusException(HttpStatus.NOT_FOUND)
-        return judgeSheetPdf.render(competition.name, groups, locale)
+        return judgeSheetPdf.render(competition = competition.name, groups = groups, locale = locale)
     }
 
     private fun JudgingAssignment.toPublishedReview(
@@ -135,5 +152,5 @@ class JudgeSheetDownloadService(
 
     private fun PublishedReview.publishedRoundId() = roundId?.toString() ?: roundName?.let { "legacy:$it" }
 
-    private fun CompetitionResultRow.category() = JudgingCategory(style.versionId, style.categoryNumber)
+    private fun CompetitionResultRow.category() = JudgingCategory(versionId = style.versionId, number = style.categoryNumber)
 }

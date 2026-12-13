@@ -20,7 +20,7 @@ data class CompetitionWrite(
     val shareCategoryReviews: Boolean? = null,
     @field:ValidElements @field:Size(max = 100) val styleCategorySelections: List<CompetitionCategorySelection> = emptyList(),
     val showJudgeNames: Boolean? = null,
-    @field:Schema(required = true, defaultValue = "PLANNING")
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED, defaultValue = "PLANNING")
     val status: CompetitionStatus = CompetitionStatus.PLANNING,
     val copyFromCompetitionId: UUID? = null,
     val organizationId: UUID? = null,

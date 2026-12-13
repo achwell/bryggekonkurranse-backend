@@ -28,11 +28,17 @@ class CompetitionResultPublicationService(
         competitionId: UUID,
         actorId: UUID,
     ) {
-        val competition = competitionService.manageableCompetition(competitionId, actorId)
+        val competition = competitionService.manageableCompetition(id = competitionId, actorId = actorId)
         competitionService.requireStatus(competitionId, CompetitionStatus.JUDGING)
         val rounds = judgingPlan.rounds(competitionId)
         val beers = entries.findAllForResultsByCompetitionId(competitionId)
-        val (ranked, unscored) = ranking.rank(rounds, beers, JudgingEligibility(beers, rounds), judgingPlan.judgeNumbers(competitionId))
+        val (ranked, unscored) =
+            ranking.rank(
+                judgingRounds = rounds,
+                allBeers = beers,
+                eligibility = JudgingEligibility(entries = beers, rounds = rounds),
+                judgeNumbers = judgingPlan.judgeNumbers(competitionId),
+            )
         if (ranked.isEmpty()) {
             throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendCompletedReviewRequired"))
         }
@@ -40,7 +46,7 @@ class CompetitionResultPublicationService(
         val now = Instant.now()
         val publication =
             publications.findByCompetitionId(competitionId)
-                ?: CompetitionResultPublication(competition, now, unscored)
+                ?: CompetitionResultPublication(competition = competition, publishedAt = now, unscoredEntries = unscored)
 
         // Clear the previous edition before reusing its entry IDs within the publication.
         if (publication.id != null) {
@@ -53,16 +59,16 @@ class CompetitionResultPublicationService(
             ranked.map { (position, scored) ->
                 val entry = scored.entry
                 CompetitionResultRow(
-                    publication,
-                    checkNotNull(entry.id),
-                    checkNotNull(entry.brewer.id),
-                    position,
-                    entry.name,
-                    scored.displayAverage(),
-                    scored.rankingReviews.size,
-                    entry.style,
-                    scored.stage,
-                    entry.brewer.breweryDisplayName(),
+                    publication = publication,
+                    entryId = checkNotNull(entry.id),
+                    brewerId = checkNotNull(entry.brewer.id),
+                    placing = position,
+                    entryName = entry.name,
+                    averageScore = scored.displayAverage(),
+                    reviewCount = scored.rankingReviews.size,
+                    style = entry.style,
+                    judgingStage = scored.stage,
+                    breweryName = entry.brewer.breweryDisplayName(),
                 ).apply { reviews.addAll(scored.reviews) }
             },
         )

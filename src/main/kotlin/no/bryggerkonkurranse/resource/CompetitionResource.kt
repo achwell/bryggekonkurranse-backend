@@ -21,9 +21,9 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
-import org.springframework.web.bind.annotation.RequestParam
 import java.util.UUID
 
 @RestController
@@ -34,7 +34,7 @@ class CompetitionResource(
     @GetMapping
     @Operation(summary = "List competitions available to the current user")
     fun listCompetitions(authentication: Authentication, @RequestParam(required = false) organizationId: UUID?): ResponseEntity<List<CompetitionDetails>> =
-        ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(competitions.list(authentication.userId, organizationId))
+        ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(competitions.list(actorId = authentication.userId, organizationId = organizationId))
 
     @GetMapping("/{id}")
     @Operation(summary = "Get a competition")
@@ -42,7 +42,7 @@ class CompetitionResource(
         @PathVariable id: UUID,
         authentication: Authentication,
     ): ResponseEntity<CompetitionDetails> =
-        ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(competitions.get(id, authentication.userId))
+        ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(competitions.get(id = id, actorId = authentication.userId))
 
     @PostMapping
     @Operation(summary = "Create a competition")
@@ -50,7 +50,7 @@ class CompetitionResource(
     fun createCompetition(
         authentication: Authentication,
         @Valid @RequestBody body: CompetitionWrite,
-    ): CompetitionDetails = competitions.create(authentication.userId, body)
+    ): CompetitionDetails = competitions.create(actorId = authentication.userId, body = body)
 
     @PutMapping("/{id}")
     @Operation(summary = "Update a competition")
@@ -58,7 +58,7 @@ class CompetitionResource(
         authentication: Authentication,
         @PathVariable id: UUID,
         @Valid @RequestBody body: CompetitionWrite,
-    ): CompetitionDetails = competitions.update(id, authentication.userId, body)
+    ): CompetitionDetails = competitions.update(id = id, actorId = authentication.userId, body = body)
 
     @DeleteMapping("/{id}")
     @Operation(summary = "Delete a competition")
@@ -66,7 +66,7 @@ class CompetitionResource(
     fun deleteCompetition(
         authentication: Authentication,
         @PathVariable id: UUID,
-    ) = competitions.delete(id, authentication.userId)
+    ) = competitions.delete(id = id, actorId = authentication.userId)
 
     @GetMapping("/{id}/organizers")
     @Operation(summary = "List organizers for a competition")
@@ -74,7 +74,7 @@ class CompetitionResource(
         authentication: Authentication,
         @PathVariable id: UUID,
     ): ResponseEntity<CompetitionOrganizers> =
-        ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(competitions.organizers(id, authentication.userId))
+        ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(competitions.organizers(id = id, actorId = authentication.userId))
 
     @PutMapping("/{id}/organizers")
     @Operation(summary = "Replace the co-organizers for a competition")
@@ -83,7 +83,7 @@ class CompetitionResource(
         authentication: Authentication,
         @PathVariable id: UUID,
         @Valid @RequestBody body: CompetitionOrganizersWrite,
-    ) = competitions.updateOrganizers(id, authentication.userId, body)
+    ) = competitions.updateOrganizers(id = id, actorId = authentication.userId, body = body)
 
     private val Authentication.userId: UUID
         get() = (principal as SessionUser).userId

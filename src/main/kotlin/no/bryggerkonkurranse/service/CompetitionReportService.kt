@@ -22,32 +22,35 @@ class CompetitionReportService(
         competitionId: UUID,
         actorId: UUID,
     ): CompetitionReportData {
-        val competition = competitionService.manageableCompetition(competitionId, actorId, lock = false)
+        val competition = competitionService.manageableCompetition(id = competitionId, actorId = actorId, lock = false)
         val publication = publications.findByCompetitionId(competitionId) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
         val rows = publication.rows.filterNot { it.disqualified }.sortedWith(compareBy({ it.placing }, { it.entryId }))
-        val results = publishedResultsMapper.toModel(publication, null, emptySet())
+        val results = publishedResultsMapper.toModel(publication = publication, brewerId = null, sharedCategories = emptySet())
         val reviews =
             rows.associate { row ->
                 row.entryId.toString() to
-                    row.reviews.mapIndexed { index, review ->
+                        row.reviews.mapIndexed { index, (val score, val feedback, val roundName) ->
                         CompetitionReportReview(
-                            review.roundName ?: backendText("backendReportReviewFallback", "number" to "${index + 1}"),
-                            review.score,
-                            review.feedback.orEmpty(),
+                            round = roundName ?: backendText("backendReportReviewFallback", "number" to "${index + 1}"),
+                            score = score,
+                            feedback = feedback.orEmpty(),
                         )
                     }
             }
-        return CompetitionReportData(competition.name, results, reviews)
+        return CompetitionReportData(name = competition.name, results = results, reviews = reviews)
     }
 
     fun downloadPdf(
         competitionId: UUID,
         actorId: UUID,
         locale: Locale,
-    ): ByteArray = report(competitionId, actorId).let { reportPdf.render(it.name, it.results, it.reviews, locale) }
+    ): ByteArray =
+        report(competitionId = competitionId, actorId = actorId).let { (val name, val results, val reviews) ->
+            reportPdf.render(name = name, results = results, reviews = reviews, locale = locale)
+        }
 
     fun downloadCsv(
         competitionId: UUID,
         actorId: UUID,
-    ): ByteArray = reportCsv.render(report(competitionId, actorId))
+    ): ByteArray = reportCsv.render(report = report(competitionId = competitionId, actorId = actorId))
 }

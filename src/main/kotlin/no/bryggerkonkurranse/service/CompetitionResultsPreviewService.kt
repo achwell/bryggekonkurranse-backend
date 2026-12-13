@@ -20,23 +20,27 @@ class CompetitionResultsPreviewService(
         competitionId: UUID,
         actorId: UUID,
     ): CompetitionResultsPreview {
-        competitionService.manageableCompetition(competitionId, actorId, lock = false)
+        competitionService.manageableCompetition(id = competitionId, actorId = actorId, lock = false)
         val rounds = judgingPlan.rounds(competitionId)
         val beers = entries.findAllForResultsByCompetitionId(competitionId)
-        val eligibility = JudgingEligibility(beers, rounds)
-        val (ranked, unscored, pending) = ranking.rank(rounds, beers, eligibility, emptyMap())
+        val eligibility = JudgingEligibility(entries = beers, rounds = rounds)
+        val (ranked, unscored, pending) =
+            ranking.rank(judgingRounds = rounds, allBeers = beers, eligibility = eligibility, judgeNumbers = emptyMap())
         val activeBeers = beers.filter { it.disqualificationComment == null }
         return CompetitionResultsPreview(
-            ranked.map { it.toModel() },
-            unscored,
-            pending,
-            rounds.map { round ->
+            results = ranked.map { it.toModel() },
+            unscoredEntries = unscored,
+            pendingReviews = pending,
+            rounds = rounds.map { round ->
                 RoundResultsPreview(
-                    round.id,
-                    round.name,
-                    round.stage,
-                    round.closed,
-                    ranking.rankedBeers(ranking.scoreRound(round, activeBeers, eligibility, emptyMap())).map { it.toModel() },
+                    id = round.id,
+                    name = round.name,
+                    stage = round.stage,
+                    closed = round.closed,
+                    results =
+                        ranking.rankedBeers(
+                            ranking.scoreRound(round = round, beers = activeBeers, eligibility = eligibility, judgeNumbers = emptyMap()),
+                        ).map { it.toModel() },
                 )
             },
         )

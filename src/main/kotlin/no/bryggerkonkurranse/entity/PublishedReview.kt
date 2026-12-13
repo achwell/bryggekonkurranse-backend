@@ -14,21 +14,21 @@ import java.util.UUID
 @Embeddable
 data class PublishedReview(
     @field:Column(nullable = false)
-    val score: Int,
+    var score: Int,
     @field:Column(columnDefinition = "TEXT")
-    val feedback: String?,
+    var feedback: String?,
     @field:Column(length = 160)
-    val roundName: String? = null,
+    var roundName: String? = null,
     @field:JdbcTypeCode(SqlTypes.JSON)
     @field:Column(columnDefinition = "json")
-    val sheet: CompletedJudgeSheet? = null,
-    val reviewDate: LocalDate? = null,
+    var sheet: CompletedJudgeSheet? = null,
+    var reviewDate: LocalDate? = null,
     @field:JdbcTypeCode(SqlTypes.CHAR)
     @field:Column(length = 36)
-    val roundId: UUID? = null,
+    var roundId: UUID? = null,
     @field:Enumerated(EnumType.STRING)
     @field:Column(length = 16)
-    val roundStage: JudgingStage? = null,
-    @field:Column(length = 255) val judgeName: String? = null,
-    val judgeNumber: Int? = null,
+    var roundStage: JudgingStage? = null,
+    @field:Column(length = 255) var judgeName: String? = null,
+    var judgeNumber: Int? = null,
 )

@@ -5,6 +5,6 @@ import jakarta.validation.constraints.NotNull
 
 data class ProfilePicturePreference(
     @field:NotNull
-    @field:Schema(implementation = ProfilePictureSource::class, required = true)
-    val source: ProfilePictureSource?,
+    @field:Schema(implementation = ProfilePictureSource::class, requiredMode = Schema.RequiredMode.REQUIRED)
+    var source: ProfilePictureSource?,
 )

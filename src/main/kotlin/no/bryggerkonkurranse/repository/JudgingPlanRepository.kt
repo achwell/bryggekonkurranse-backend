@@ -5,6 +5,7 @@ import no.bryggerkonkurranse.model.JudgingRound
 import no.bryggerkonkurranse.model.JudgingSite
 import no.bryggerkonkurranse.model.JudgingStage
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.jdbc.core.queryForObject
 import org.springframework.stereotype.Repository
 import java.util.UUID
 
@@ -13,7 +14,7 @@ class JudgingPlanRepository(
     private val jdbc: JdbcTemplate,
 ) {
     fun hasJudgingBeenDone(competitionId: UUID): Boolean =
-        jdbc.queryForObject(
+        jdbc.queryForObject<Boolean>(
             """
             SELECT EXISTS (
                 SELECT 1 FROM judging_assignments a
@@ -21,7 +22,6 @@ class JudgingPlanRepository(
                 WHERE e.competition_id = ? AND a.score IS NOT NULL
             )
             """.trimIndent(),
-            Boolean::class.java,
             competitionId.toString(),
         ) == true
 
@@ -52,7 +52,7 @@ class JudgingPlanRepository(
                     listOf(row.getString("id"), row.getString("version_id"), row.getInt("category_number"), row.getString("name"))
                 },
                 sourceCompetitionId.toString(),
-            )
+            ).toList()
         val siteIds =
             sourceSites.associate { row ->
                 val sourceId = UUID.fromString(row[0] as String)
@@ -68,7 +68,7 @@ class JudgingPlanRepository(
                 sourceId to targetId
             }
 
-        siteIds.forEach { (sourceId, targetId) ->
+        siteIds.forEach { [sourceId, targetId] ->
             jdbc.update(
                 "INSERT INTO judging_site_judges (site_id, judge_id) SELECT ?, judge_id FROM judging_site_judges WHERE site_id = ?",
                 targetId.toString(),
@@ -81,12 +81,12 @@ class JudgingPlanRepository(
                 "SELECT id, site_id, name FROM judging_panels WHERE competition_id = ? ORDER BY id",
                 { row, _ -> listOf(row.getString("id"), row.getString("site_id"), row.getString("name")) },
                 sourceCompetitionId.toString(),
-            )
+            ).toList()
         val panelIds =
             sourcePanels.associate { row ->
                 val sourceId = UUID.fromString(row[0] as String)
                 val targetId = UUID.randomUUID()
-                val targetSiteId = (row[1] as String?)?.let { siteIds[UUID.fromString(it)] }
+                val targetSiteId = (row[1])?.let { siteIds[UUID.fromString(it)] }
                 jdbc.update(
                     "INSERT INTO judging_panels (id, competition_id, site_id, name) VALUES (?, ?, ?, ?)",
                     targetId.toString(),
@@ -97,7 +97,7 @@ class JudgingPlanRepository(
                 sourceId to targetId
             }
 
-        panelIds.forEach { (sourceId, targetId) ->
+        panelIds.forEach { [sourceId, targetId] ->
             jdbc.update(
                 "INSERT INTO judging_panel_members (panel_id, judge_id, member_position) SELECT ?, judge_id, member_position FROM judging_panel_members WHERE panel_id = ?",
                 targetId.toString(),
@@ -163,11 +163,11 @@ class JudgingPlanRepository(
             { row, _ ->
                 val id = UUID.fromString(row.getString("id"))
                 JudgingSite(
-                    id,
-                    UUID.fromString(row.getString("version_id")),
-                    row.getInt("category_number"),
-                    row.getString("name"),
-                    judges[id].orEmpty(),
+                    id = id,
+                    versionId = UUID.fromString(row.getString("version_id")),
+                    categoryNumber = row.getInt("category_number"),
+                    name = row.getString("name"),
+                    judgeIds = judges[id].orEmpty(),
                 )
             },
             competitionId.toString(),
@@ -192,7 +192,12 @@ class JudgingPlanRepository(
             "SELECT id, site_id, name FROM judging_panels WHERE competition_id = ? ORDER BY name, id",
             { row, _ ->
                 val id = UUID.fromString(row.getString("id"))
-                JudgingPanel(id, row.getString("site_id")?.let(UUID::fromString), row.getString("name"), members[id].orEmpty())
+                JudgingPanel(
+                    id = id,
+                    siteId = row.getString("site_id")?.let(UUID::fromString),
+                    name = row.getString("name"),
+                    judgeIds = members[id].orEmpty(),
+                )
             },
             competitionId.toString(),
         )
@@ -283,12 +288,12 @@ class JudgingPlanRepository(
                 { row, _ ->
                     val id = UUID.fromString(row.getString("id"))
                     JudgingRound(
-                        id,
-                        UUID.fromString(row.getString("site_id")),
-                        JudgingStage.valueOf(row.getString("stage")),
-                        row.getString("name"),
-                        row.getBoolean("closed"),
-                        entries[id].orEmpty(),
+                        id = id,
+                        siteId = UUID.fromString(row.getString("site_id")),
+                        stage = JudgingStage.valueOf(row.getString("stage")),
+                        name = row.getString("name"),
+                        closed = row.getBoolean("closed"),
+                        entryIds = entries[id].orEmpty(),
                         panelJudgeIds = panelMembers[id].orEmpty(),
                         panelManaged = row.getBoolean("panel_managed"),
                         panelId = row.getString("panel_id")?.let(UUID::fromString),
@@ -347,17 +352,22 @@ class JudgingPlanRepository(
     }
 
     fun insertRound(round: JudgingRound) {
+        val competitionId = jdbc.queryForObject<UUID>(
+            "SELECT competition_id FROM judging_sites WHERE id = ?",
+            round.siteId.toString(),
+        )
         jdbc.update(
-            "INSERT INTO judging_rounds (id, site_id, stage, name, panel_managed) VALUES (?, ?, ?, ?, ?)",
+            "INSERT INTO judging_rounds (id, competition_id, site_id, stage, name, panel_managed) VALUES (?, ?, ?, ?, ?, ?)",
             round.id.toString(),
+            competitionId.toString(),
             round.siteId.toString(),
             round.stage.name,
             round.name,
             round.panelManaged,
         )
         jdbc.batchUpdate(
-            "INSERT INTO judging_round_entries (round_id, entry_id) VALUES (?, ?)",
-            round.entryIds.map { arrayOf<Any>(round.id.toString(), it.toString()) },
+            "INSERT INTO judging_round_entries (competition_id, round_id, entry_id) VALUES (?, ?, ?)",
+            round.entryIds.map { arrayOf<Any>(competitionId.toString(), round.id.toString(), it.toString()) },
         )
     }
 
