@@ -1,5 +1,6 @@
 package no.bryggerkonkurranse.service
 
+import no.bryggerkonkurranse.model.OrganizationRole
 import no.bryggerkonkurranse.configuration.backendText
 import no.bryggerkonkurranse.entity.BeerEntry
 import no.bryggerkonkurranse.entity.BeerStyle
@@ -62,7 +63,8 @@ class JudgingService(
         val entriesInCompetition = entries.findAllByCompetitionIdOrderByNameAscIdAsc(competitionId)
         val eligibility = JudgingEligibility(entriesInCompetition, rounds)
         val judgeNumbers = plan.judgeNumbers(competitionId)
-        val judges = users.findAllWithRole(Role.JUDGE).filter { it.judgeActive }.map { it.toJudge(judgeNumbers[it.id]) }
+        val organizationId = competition.organization?.id
+        val judges = organizationId?.let { users.findAllWithOrganizationRole(OrganizationRole.JUDGE, it) }.orEmpty().filter { it.judgeActive }.map { it.toJudge(judgeNumbers[it.id]) }
         val grouped = assignments.findAllByEntryCompetitionId(competitionId).groupBy { it.entry.id }
         val beers =
             entriesInCompetition.map { entry ->
@@ -126,7 +128,7 @@ class JudgingService(
             throw ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, backendText("backendAssignmentNeedsRoundSite"))
         }
         val judge = users.findById(body.judgeId).orElse(null)
-        if (judge == null || Role.JUDGE !in judge.roles || !judge.judgeActive) {
+        if (judge == null || (!judge.isMaster() && judge.organizations.none { it.organization.id == competitionService.organizationId(competitionId) && it.role == OrganizationRole.JUDGE }) || !judge.judgeActive) {
             throw ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, backendText("backendSelectJudgeRole"))
         }
         val eligibility = eligibility(competitionId, rounds)
@@ -163,7 +165,7 @@ class JudgingService(
         competitionId: UUID,
         judgeId: UUID,
     ): List<JudgeAssignment> {
-        val judge = requireJudge(users.findById(judgeId).orElse(null))
+        val judge = requireJudge(users.findById(judgeId).orElse(null), competitionId)
         val qualifications = judge.effectiveJudgeQualifications()
         if (!competitions.existsById(competitionId)) throw notFound()
         val rounds = plan.rounds(competitionId)
@@ -194,7 +196,7 @@ class JudgingService(
         assignmentId: UUID,
         body: JudgeReviewWrite,
     ): JudgeAssignment {
-        val judge = requireJudge(users.lockById(judgeId))
+        val judge = requireJudge(users.lockById(judgeId), competitionId)
         competitions.lockById(competitionId) ?: throw notFound()
         competitionService.requireStatus(competitionId, CompetitionStatus.JUDGING)
         val assignment =
@@ -243,7 +245,7 @@ class JudgingService(
         assignmentId: UUID,
         body: DisqualificationWrite,
     ) {
-        requireJudge(users.lockById(judgeId))
+        requireJudge(users.lockById(judgeId), competitionId)
         competitions.lockById(competitionId) ?: throw notFound()
         competitionService.requireStatus(competitionId, CompetitionStatus.JUDGING)
         val assignment =
@@ -298,9 +300,10 @@ class JudgingService(
 
     private fun invalidSheet(message: String) = ResponseStatusException(HttpStatus.BAD_REQUEST, message)
 
-    private fun requireJudge(user: User?): User {
+    private fun requireJudge(user: User?, competitionId: UUID): User {
         if (user == null) throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
-        if (Role.JUDGE !in user.roles) throw ResponseStatusException(HttpStatus.FORBIDDEN)
+        if (competitionService.isOrganizationLocked(competitionId)) throw notFound()
+        if (!user.isMaster() && user.organizations.none { it.organization.id == competitionService.organizationId(competitionId) && it.role == OrganizationRole.JUDGE }) throw ResponseStatusException(HttpStatus.FORBIDDEN)
         return user
     }
 

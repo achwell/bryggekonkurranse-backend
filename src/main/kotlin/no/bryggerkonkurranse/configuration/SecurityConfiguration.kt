@@ -1,5 +1,6 @@
 package no.bryggerkonkurranse.configuration
 
+import no.bryggerkonkurranse.model.OrganizationRole
 import jakarta.servlet.DispatcherType
 import jakarta.servlet.http.HttpServletResponse
 import no.bryggerkonkurranse.model.Role
@@ -17,6 +18,7 @@ import org.springframework.security.core.Authentication
 import org.springframework.security.core.GrantedAuthority
 import org.springframework.security.core.userdetails.UserDetailsService
 import org.springframework.security.core.userdetails.UsernameNotFoundException
+import org.springframework.security.authentication.DisabledException
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.security.crypto.password.Pbkdf2PasswordEncoder
 import org.springframework.security.web.SecurityFilterChain
@@ -46,6 +48,9 @@ class SecurityConfiguration(
             val account =
                 accounts.findByEmail(normalized)
                     ?: throw UsernameNotFoundException("Unknown account")
+            if (account.user.locked || (!account.user.isMaster() && account.user.organizations.isNotEmpty() && account.user.organizations.none { !it.organization.locked })) {
+                throw DisabledException("Account is locked")
+            }
             SessionUser(
                 checkNotNull(account.user.id),
                 normalized,
@@ -72,6 +77,7 @@ class SecurityConfiguration(
                 .requestMatchers(
                     "$AUTH_API_PATH/csrf",
                     "$AUTH_API_PATH/register",
+                    "$AUTH_API_PATH/register-organization",
                     LOGIN_PATH,
                     "$AUTH_API_PATH/password-reset/request",
                     "$AUTH_API_PATH/password-reset/confirm",
@@ -85,6 +91,8 @@ class SecurityConfiguration(
                 .permitAll()
                 .requestMatchers(HttpMethod.HEAD, "$MESSAGES_API_PATH/{language}")
                 .permitAll()
+                .requestMatchers(ADMIN_ORGANIZATIONS_API_PATH, "$ADMIN_ORGANIZATIONS_API_PATH/**")
+                .access { authentication, _ -> authorize(authentication.get(), masterOnly = true) }
                 .requestMatchers(HttpMethod.GET, STYLE_GUIDELINES_API_PATH, "$STYLE_GUIDELINES_API_PATH/**")
                 .access { authentication, _ -> authorize(authentication.get()) }
                 .requestMatchers(HttpMethod.HEAD, STYLE_GUIDELINES_API_PATH, "$STYLE_GUIDELINES_API_PATH/**")
@@ -94,7 +102,7 @@ class SecurityConfiguration(
                     "$ADMIN_USERS_API_PATH/**",
                     STYLE_GUIDELINES_API_PATH,
                     "$STYLE_GUIDELINES_API_PATH/**",
-                ).access { authentication, _ -> authorize(authentication.get(), Role.ADMIN) }
+                ).access { authentication, _ -> authorize(authentication.get(), OrganizationRole.ADMIN) }
                 .anyRequest()
                 .access { authentication, _ -> authorize(authentication.get()) }
         }
@@ -107,7 +115,8 @@ class SecurityConfiguration(
 
     private fun authorize(
         authentication: Authentication,
-        requiredRole: Role? = null,
+        requiredRole: OrganizationRole? = null,
+        masterOnly: Boolean = false,
     ): AuthorizationDecision {
         val principal = authentication.principal
         if (principal !is SessionUser) {
@@ -119,7 +128,12 @@ class SecurityConfiguration(
             throw CredentialsExpiredException("Sign in again")
         }
         val user = account.user
-        return AuthorizationDecision(requiredRole == null || requiredRole in user.roles)
+        if (user.locked || (!user.isMaster() && user.organizations.isNotEmpty() && user.organizations.none { !it.organization.locked })) {
+            throw CredentialsExpiredException("Account is locked")
+        }
+        if (user.isMaster()) return AuthorizationDecision(true)
+        if (masterOnly) return AuthorizationDecision(false)
+        return AuthorizationDecision(requiredRole == null || user.organizations.any { !it.organization.locked && it.role == requiredRole })
     }
 
     private fun configurePasswordSessions(http: HttpSecurity) {

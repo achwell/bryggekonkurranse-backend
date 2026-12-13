@@ -42,12 +42,12 @@ class JudgeSheetDownloadService(
     ): ByteArray {
         val actor = users.findById(actorId).orElseThrow { ResponseStatusException(HttpStatus.UNAUTHORIZED) }
         val notFound = ResponseStatusException(HttpStatus.NOT_FOUND)
-        if (Role.BREWER !in actor.roles) throw notFound
+        if (!actor.isMaster() && Role.BREWER !in actor.roles) throw notFound
         val entry =
             entries
                 .findByIdAndCompetitionId(entryId, competitionId)
                 ?.takeIf { it.disqualificationComment == null } ?: throw notFound
-        if (entry.brewer.id != actorId && (
+        if (!actor.isMaster() && entry.brewer.id != actorId && (
                 !entry.competition.shareCategoryReviews ||
                     entry.catalogStyle.category() !in entrantCategories(competitionId, actorId)
             )
@@ -81,12 +81,12 @@ class JudgeSheetDownloadService(
         roundId: String? = null,
     ): ByteArray {
         val actor = users.findById(actorId).orElseThrow { ResponseStatusException(HttpStatus.UNAUTHORIZED) }
-        if (Role.BREWER !in actor.roles) throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        if (!actor.isMaster() && Role.BREWER !in actor.roles) throw ResponseStatusException(HttpStatus.NOT_FOUND)
         val publication = publications.findByCompetitionId(competitionId) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
         val row =
             publication.rows.firstOrNull { it.entryId == entryId && !it.disqualified }
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
-        if (row.brewerId != actorId && (
+        if (!actor.isMaster() && row.brewerId != actorId && (
                 !publication.competition.shareCategoryReviews ||
                     row.category() !in entrantCategories(competitionId, actorId)
             )

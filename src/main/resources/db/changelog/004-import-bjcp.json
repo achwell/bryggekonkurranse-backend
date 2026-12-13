@@ -2,12 +2,12 @@
   "databaseChangeLog": [
     {
       "changeSet": {
-        "id": "004-import-bjcp-beer",
+        "id": "004-bjcp-beer-2015",
         "author": "bryggerkonkurranse",
         "changes": [
           {
             "sqlFile": {
-              "path": "004-import-bjcp-01.sql",
+              "path": "004-bjcp-beer-2015.sql",
               "relativeToChangelogFile": true,
               "splitStatements": true
             }
@@ -17,12 +17,12 @@
     },
     {
       "changeSet": {
-        "id": "004-original-source-2021",
+        "id": "005-bjcp-beer-2021",
         "author": "bryggerkonkurranse",
         "changes": [
           {
             "sqlFile": {
-              "path": "004-import-bjcp-02.sql",
+              "path": "005-bjcp-beer-2021.sql",
               "relativeToChangelogFile": true,
               "splitStatements": true
             }
@@ -32,12 +32,12 @@
     },
     {
       "changeSet": {
-        "id": "004-original-source-2015",
+        "id": "006-bjcp-mead-2015",
         "author": "bryggerkonkurranse",
         "changes": [
           {
             "sqlFile": {
-              "path": "004-import-bjcp-03.sql",
+              "path": "006-bjcp-mead-2015.sql",
               "relativeToChangelogFile": true,
               "splitStatements": true
             }
@@ -47,12 +47,12 @@
     },
     {
       "changeSet": {
-        "id": "005-import-bjcp-mead",
+        "id": "007-bjcp-cider-2015",
         "author": "bryggerkonkurranse",
         "changes": [
           {
             "sqlFile": {
-              "path": "004-import-bjcp-04.sql",
+              "path": "007-bjcp-cider-2015.sql",
               "relativeToChangelogFile": true,
               "splitStatements": true
             }
@@ -62,57 +62,12 @@
     },
     {
       "changeSet": {
-        "id": "005-original-source-2015",
+        "id": "008-bjcp-cider-2025",
         "author": "bryggerkonkurranse",
         "changes": [
           {
             "sqlFile": {
-              "path": "004-import-bjcp-05.sql",
-              "relativeToChangelogFile": true,
-              "splitStatements": true
-            }
-          }
-        ]
-      }
-    },
-    {
-      "changeSet": {
-        "id": "006-import-bjcp-cider",
-        "author": "bryggerkonkurranse",
-        "changes": [
-          {
-            "sqlFile": {
-              "path": "004-import-bjcp-06.sql",
-              "relativeToChangelogFile": true,
-              "splitStatements": true
-            }
-          }
-        ]
-      }
-    },
-    {
-      "changeSet": {
-        "id": "006-original-source-2025",
-        "author": "bryggerkonkurranse",
-        "changes": [
-          {
-            "sqlFile": {
-              "path": "004-import-bjcp-07.sql",
-              "relativeToChangelogFile": true,
-              "splitStatements": true
-            }
-          }
-        ]
-      }
-    },
-    {
-      "changeSet": {
-        "id": "006-original-source-2015",
-        "author": "bryggerkonkurranse",
-        "changes": [
-          {
-            "sqlFile": {
-              "path": "004-import-bjcp-08.sql",
+              "path": "008-bjcp-cider-2025.sql",
               "relativeToChangelogFile": true,
               "splitStatements": true
             }

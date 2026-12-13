@@ -27,12 +27,8 @@ class PublishedCompetitionResultsService(
     ): PublishedCompetitionResults {
         val competition = competitionService.visibleCompetition(competitionId, actorId)
         val publication = publications.findByCompetitionId(competitionId)
-        val isBrewer =
-            users
-                .findById(actorId)
-                .orElseThrow { ResponseStatusException(HttpStatus.UNAUTHORIZED) }
-                .roles
-                .contains(Role.BREWER)
+        val actor = users.findById(actorId).orElseThrow { ResponseStatusException(HttpStatus.UNAUTHORIZED) }
+        val isBrewer = actor.isMaster() || Role.BREWER in actor.roles
         val brewerId = actorId.takeIf { isBrewer }
         val categories = brewerId?.let { entrantCategories(competitionId, it) }.orEmpty()
         val sharedCategories = categories.takeIf { competition.shareCategoryReviews }.orEmpty()

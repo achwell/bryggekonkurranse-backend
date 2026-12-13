@@ -1,0 +1,17 @@
+{
+  "databaseChangeLog": [
+    {
+      "changeSet": {
+        "id": "001-initialize-registration-state",
+        "author": "bryggerkonkurranse",
+        "changes": [
+          {
+            "sql": {
+              "sql": "INSERT INTO registration_state (id, first_user_created) VALUES ('00000000-0000-0000-0000-000000000001', FALSE)"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

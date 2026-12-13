@@ -1,7 +1,9 @@
 package no.bryggerkonkurranse.service
 
+import no.bryggerkonkurranse.model.OrganizationRole
 import no.bryggerkonkurranse.configuration.backendText
 import no.bryggerkonkurranse.entity.JudgingAssignment
+import no.bryggerkonkurranse.entity.User
 import no.bryggerkonkurranse.model.CompetitionStatus
 import no.bryggerkonkurranse.model.DisqualificationWrite
 import no.bryggerkonkurranse.model.JudgingPanel
@@ -81,7 +83,7 @@ class JudgingPlanService(
         requireNotArchived(competitionId)
         val site = plan.sites(competitionId, activeOnly = true).firstOrNull { it.id == siteId } ?: throw notFound()
         val judgeIds = distinctIds(body.judgeIds)
-        val judges = requireJudges(judgeIds, requireActive = false)
+        val judges = requireJudges(judgeIds, competitionId, requireActive = false)
 
         val openRounds =
             plan
@@ -191,7 +193,7 @@ class JudgingPlanService(
         requireNotArchived(competitionId)
         val judgeIds = distinctIds(body.judgeIds)
         val name = body.name.trim()
-        requireJudges(judgeIds, minimum = 2)
+        requireJudges(judgeIds, competitionId, minimum = 2)
         val existingSites = plan.sites(competitionId)
         val site =
             if (body.siteId != null) {
@@ -219,7 +221,7 @@ class JudgingPlanService(
         val requestedSiteId = body.siteId ?: current.siteId
         val site = requestedSiteId?.let { id -> plan.sites(competitionId).firstOrNull { it.id == id } ?: throw notFound() }
         val judgeIds = distinctIds(body.judgeIds)
-        val judges = requireJudges(judgeIds, minimum = 2, requireActive = false)
+        val judges = requireJudges(judgeIds, competitionId, minimum = 2, requireActive = false)
         if (judges.any { it.id !in current.judgeIds && !it.judgeActive }) {
             throw invalid(backendText("backendPanelNeedsTwoSiteJudges"))
         }
@@ -257,7 +259,7 @@ class JudgingPlanService(
         if (panel.siteId != null && panel.siteId != round.siteId) throw invalid(backendText("backendPanelNeedsTwoSiteJudges"))
         val judgeIds = panel.judgeIds.toSet()
         val site = plan.sites(competitionId).first { it.id == round.siteId }
-        val judges = requireJudges(judgeIds, minimum = 2, errorKey = "backendPanelNeedsTwoSiteJudges")
+        val judges = requireJudges(judgeIds, competitionId, minimum = 2, errorKey = "backendPanelNeedsTwoSiteJudges")
         if (!site.judgeIds.containsAll(judgeIds)) throw invalid(backendText("backendPanelNeedsTwoSiteJudges"))
 
         val allEntries = entries.findAllByCompetitionIdOrderByNameAscIdAsc(competitionId)
@@ -345,14 +347,19 @@ class JudgingPlanService(
             if (it.size != ids.size) throw invalid(backendText("backendDuplicateSelection"))
         }
 
-    private fun findJudges(ids: Set<UUID>) = if (ids.isEmpty()) emptyList() else users.findAllWithRoleAndIdIn(Role.JUDGE, ids)
+    private fun findJudges(ids: Set<UUID>, competitionId: UUID): List<User> {
+        if (ids.isEmpty()) return emptyList()
+        val organizationId = competitionService.organizationId(competitionId) ?: return emptyList()
+        return users.findAllWithOrganizationRoleAndIdIn(OrganizationRole.JUDGE, organizationId, ids)
+    }
 
     private fun requireJudges(
         ids: Set<UUID>,
+        competitionId: UUID,
         minimum: Int = 0,
         errorKey: String = "backendSelectJudgesRole",
         requireActive: Boolean = true,
-    ) = findJudges(ids).also { judges ->
+    ) = findJudges(ids, competitionId).also { judges ->
         if (ids.size < minimum || judges.size != ids.size) throw invalid(backendText(errorKey))
         if (requireActive && judges.any { !it.judgeActive }) throw invalid(backendText(errorKey))
     }

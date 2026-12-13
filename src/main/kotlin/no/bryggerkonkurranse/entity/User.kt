@@ -11,6 +11,8 @@ import jakarta.persistence.GeneratedValue
 import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.JoinColumn
+import jakarta.persistence.OneToMany
+import jakarta.persistence.FetchType
 import jakarta.persistence.Table
 import jakarta.persistence.UniqueConstraint
 import no.bryggerkonkurranse.model.JudgeQualification
@@ -32,6 +34,9 @@ class User(
     @field:Column(name = "judge_active", nullable = false)
     var judgeActive: Boolean = true
 
+    @field:Column(nullable = false)
+    var locked: Boolean = false
+
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     @JdbcTypeCode(SqlTypes.CHAR)
@@ -45,6 +50,9 @@ class User(
     @Column(name = "role", nullable = false, length = 16)
     var roles: MutableSet<Role> = mutableSetOf()
         protected set
+
+    @OneToMany(mappedBy = "user", cascade = [jakarta.persistence.CascadeType.ALL], orphanRemoval = true, fetch = FetchType.LAZY)
+    val organizations: MutableSet<OrganizationMembership> = mutableSetOf()
 
     @ElementCollection
     @CollectionTable(name = "user_judge_qualifications", joinColumns = [JoinColumn(name = "user_id")])
@@ -64,6 +72,8 @@ class User(
             .ifEmpty { listOf(JudgeQualification.NOT_CERTIFIED) }
 
     fun breweryDisplayName(): String = profile?.breweryName?.trim()?.takeIf(String::isNotEmpty) ?: displayName
+
+    fun isMaster(): Boolean = Role.MASTER in roles
 
     fun roleAuthorities(): List<SimpleGrantedAuthority> = roles.map { SimpleGrantedAuthority("ROLE_${it.code}") }
 }

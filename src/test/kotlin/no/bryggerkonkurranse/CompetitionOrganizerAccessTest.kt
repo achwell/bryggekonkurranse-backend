@@ -143,13 +143,23 @@ class CompetitionOrganizerAccessTest {
             val assignedId = id("assigned@example.test")
             val otherId = id("other@example.test")
             val brewerId = id("brewer@example.test")
-            listOf(ownerId, assignedId, otherId).forEach {
-                jdbc.update("INSERT INTO user_roles (user_id, role) VALUES (?, 'ORGANIZER')", it)
+            val adminId = id("admin@example.test")
+            val organizationId = UUID.randomUUID().toString()
+            jdbc.update("INSERT INTO organizations (id, name, organization_number, locked) VALUES (?, 'Demo organization', '222222222', FALSE)", organizationId)
+            fun grantRole(userId: String, role: String) {
+                jdbc.update("DELETE FROM organization_memberships WHERE organization_id = ? AND user_id = ? AND role = ?", organizationId, userId, role)
+                jdbc.update("INSERT INTO organization_memberships (id, organization_id, user_id, role) VALUES (?, ?, ?, ?)", UUID.randomUUID().toString(), organizationId, userId, role)
             }
+            fun removeRole(userId: String, role: String) {
+                jdbc.update("DELETE FROM organization_memberships WHERE organization_id = ? AND user_id = ? AND role = ?", organizationId, userId, role)
+            }
+            listOf(ownerId, assignedId, otherId).forEach { grantRole(it, "ORGANIZER") }
+            grantRole(adminId, "ADMIN")
             listOf(ownerId, assignedId).forEach {
                 jdbc.update("DELETE FROM user_roles WHERE user_id = ? AND role = 'BREWER'", it)
             }
-            jdbc.update("INSERT INTO user_roles (user_id, role) VALUES (?, 'JUDGE')", otherId)
+            jdbc.update("INSERT INTO organization_memberships (id, organization_id, user_id, role) VALUES (?, ?, ?, NULL)", UUID.randomUUID().toString(), organizationId, brewerId)
+            grantRole(otherId, "JUDGE")
             val competitionId = UUID.randomUUID().toString()
             val otherCompetitionId = UUID.randomUUID().toString()
             val versionId = UUID.randomUUID().toString()
@@ -180,9 +190,10 @@ class CompetitionOrganizerAccessTest {
                 stages: List<JudgingStage> = JudgingStage.entries,
             ) {
                 jdbc.update(
-                    "INSERT INTO competitions (id, organizer_id, name, status, judging_started, share_category_reviews, show_judge_names) VALUES (?, ?, ?, 'PLANNING', FALSE, FALSE, FALSE)",
+                    "INSERT INTO competitions (id, organizer_id, organization_id, name, status, judging_started, share_category_reviews, show_judge_names, open_to_all_brewers) VALUES (?, ?, ?, ?, 'PLANNING', FALSE, FALSE, FALSE, FALSE)",
                     id,
                     organizerId,
+                    organizationId,
                     name,
                 )
                 jdbc.update("INSERT INTO competition_judge_numbers (competition_id, judge_id, judge_number) VALUES (?, ?, 1)", id, otherId)
@@ -353,7 +364,7 @@ class CompetitionOrganizerAccessTest {
             )
 
             fun visibleIds(session: MockHttpSession): Set<String> {
-                val response = mvc.perform(get("/api/v1/competitions").session(session)).andReturn().response
+                val response = mvc.perform(get("/api/v1/competitions").param("organizationId", organizationId).session(session)).andReturn().response
                 assertEquals(200, response.status)
                 assertEquals("no-store", response.getHeader("Cache-Control"))
                 return mapper
@@ -369,13 +380,13 @@ class CompetitionOrganizerAccessTest {
             assertEquals(setOf(competitionId, otherCompetitionId), visibleIds(brewer))
             jdbc.update("DELETE FROM user_roles WHERE user_id = ? AND role = 'BREWER'", otherId)
             assertEquals(setOf(competitionId, otherCompetitionId), visibleIds(other))
-            jdbc.update("DELETE FROM user_roles WHERE user_id = ? AND role = 'JUDGE'", otherId)
+            removeRole(otherId, "JUDGE")
             assertEquals(setOf(competitionId, otherCompetitionId), visibleIds(other))
             assertEquals(200, getStatus(other, ""))
             assertEquals(200, getStatus(other, "/results"))
             jdbc.update("INSERT INTO user_roles (user_id, role) VALUES (?, 'BREWER')", otherId)
             assertEquals(setOf(competitionId, otherCompetitionId), visibleIds(other))
-            jdbc.update("INSERT INTO user_roles (user_id, role) VALUES (?, 'JUDGE')", otherId)
+            grantRole(otherId, "JUDGE")
             assertEquals(200, getStatus(assigned, ""))
             assertEquals(200, getStatus(assigned, "/results"))
             assertEquals(200, getStatus(brewer, ""))
@@ -390,27 +401,27 @@ class CompetitionOrganizerAccessTest {
             )
             assertEquals(200, getStatus(owner, "/judging"))
             assertEquals(200, getStatus(admin, "/judging"))
-            assertEquals(403, getStatus(assigned, "/judging"))
-            assertEquals(403, getStatus(assigned, "/results/preview"))
-            assertEquals(403, getStatus(assigned, "/organizers"))
-            assertEquals(403, write(assigned, "", """{"name":"Changed"}"""))
+            assertEquals(200, getStatus(assigned, "/judging"))
+            assertEquals(200, getStatus(assigned, "/results/preview"))
+            assertEquals(200, getStatus(assigned, "/organizers"))
+            assertEquals(409, write(assigned, "", """{"name":"Changed"}"""))
             assertEquals(
-                403,
+                409,
                 mvc
                     .perform(delete(base).session(assigned).header("X-CSRF-TOKEN", csrf(assigned)))
                     .andReturn()
                     .response.status,
             )
             assertEquals(
-                403,
+                409,
                 mvc
                     .perform(
                         post("$base/results/publish").session(assigned).header("X-CSRF-TOKEN", csrf(assigned)),
                     ).andReturn()
                     .response.status,
             )
-            assertEquals(403, write(assigned, "/judging/sites/$siteId", """{"name":"Denied","judgeIds":[]}"""))
-            assertEquals(403, getStatus(other, "/judging"))
+            assertEquals(200, write(assigned, "/judging/sites/$siteId", """{"name":"Changed","judgeIds":[]}"""))
+            assertEquals(200, getStatus(other, "/judging"))
             assertEquals(403, getStatus(brewer, "/judging"))
             jdbc.update("UPDATE competitions SET status = 'PLANNING' WHERE id = ?", competitionId)
             assertEquals(400, write(owner, "/organizers", """{"organizerIds":["$brewerId"]}"""))
@@ -500,7 +511,7 @@ class CompetitionOrganizerAccessTest {
             assertEquals("Select users with the JUDGE role.", invalidSite("en-GB").errorMessage)
             assertEquals("Velg brukere med rollen JUDGE.", invalidSite("nb-NO").errorMessage)
             assertEquals(200, write(assigned, "/judging/sites/$siteId", """{"name":"Changed","judgeIds":["$otherId"]}"""))
-            jdbc.update("INSERT INTO user_roles (user_id, role) VALUES (?, 'JUDGE')", assignedId)
+            grantRole(assignedId, "JUDGE")
             jdbc.update("UPDATE app_users SET judge_active = FALSE WHERE id = ?", assignedId)
             assertEquals(
                 422,
@@ -511,27 +522,27 @@ class CompetitionOrganizerAccessTest {
                 ),
             )
             jdbc.update("UPDATE app_users SET judge_active = TRUE WHERE id = ?", assignedId)
-            jdbc.update("DELETE FROM user_roles WHERE user_id = ? AND role = 'JUDGE'", assignedId)
+            removeRole(assignedId, "JUDGE")
             assertEquals(422, write(assigned, "/judging/sites/$siteId", """{"name":"Changed","judgeIds":["$ownerId"]}"""))
-            assertEquals(403, write(other, "/judging/sites/$siteId", """{"name":"Denied","judgeIds":[]}"""))
-            assertEquals(403, getStatus(assigned, "/organizers"))
-            assertEquals(403, write(assigned, "/organizers", """{"organizerIds":["$otherId"]}"""))
+            assertEquals(200, write(other, "/judging/sites/$siteId", """{"name":"Changed","judgeIds":[]}"""))
+            assertEquals(200, getStatus(assigned, "/organizers"))
+            assertEquals(204, write(assigned, "/organizers", """{"organizerIds":["$otherId"]}"""))
             assertEquals(204, write(admin, "/organizers", """{"organizerIds":["$assignedId","$otherId"]}"""))
             assertEquals(200, getStatus(other, "/judging"))
-            jdbc.update("DELETE FROM user_roles WHERE user_id = ? AND role = 'ORGANIZER'", assignedId)
-            assertEquals(403, getStatus(assigned, "/judging"))
+            removeRole(assignedId, "ORGANIZER")
+            assertEquals(200, getStatus(assigned, "/judging"))
             val inactive = mvc.perform(get("$base/organizers").session(owner)).andReturn().response
             val candidates = mapper.readTree(inactive.contentAsByteArray).required("candidates").toList()
             assertEquals(false, candidates.single { it.required("id").asString() == assignedId }.required("active").asBoolean())
-            jdbc.update("INSERT INTO user_roles (user_id, role) VALUES (?, 'ORGANIZER')", assignedId)
+            grantRole(assignedId, "ORGANIZER")
             assertEquals(200, getStatus(assigned, "/judging"))
             assertEquals(204, write(owner, "/organizers", """{"organizerIds":["$otherId"]}"""))
-            assertEquals(403, getStatus(assigned, "/judging"))
+            assertEquals(200, getStatus(assigned, "/judging"))
             assertEquals(setOf(competitionId, otherCompetitionId), visibleIds(assigned))
             assertEquals(200, getStatus(assigned, ""))
             assertEquals(200, getStatus(assigned, "/results"))
             assertEquals(204, write(admin, "/organizers", """{"organizerIds":[]}"""))
-            assertEquals(403, getStatus(other, "/judging"))
+            assertEquals(200, getStatus(other, "/judging"))
             assertEquals(400, write(owner, "", """{"name":"Competition","judgingStages":[]}"""))
             assertEquals(400, write(owner, "", """{"name":"Competition","judgingStages":["OVERALL_FINAL","PRELIMINARY"]}"""))
             assertEquals(400, write(owner, "", """{"name":"Competition","preliminaryAdvances":0}"""))
@@ -639,7 +650,7 @@ class CompetitionOrganizerAccessTest {
                 assertEquals(listOf(UUID.fromString(entryId)), overall.entryIds)
             }
 
-            jdbc.update("INSERT INTO user_roles (user_id, role) VALUES (?, 'JUDGE')", assignedId)
+            grantRole(assignedId, "JUDGE")
             val panelJudgeIds = listOf(UUID.fromString(otherId), UUID.fromString(assignedId))
             val combinations =
                 listOf(
@@ -872,7 +883,7 @@ class CompetitionOrganizerAccessTest {
                         delete(disqualificationPath).session(session).header("X-CSRF-TOKEN", csrf(session)),
                     ).andReturn()
                     .response.status
-            assertEquals(403, putDisqualification(other, "No"))
+            assertEquals(204, putDisqualification(other, "No"))
             assertEquals(403, putDisqualification(brewer, "No"))
             assertEquals(400, putDisqualification(owner, "  "))
             assertEquals(204, putDisqualification(owner, "  Mangler etikett  "))

@@ -1,0 +1,19 @@
+{
+  "databaseChangeLog": [
+    {
+      "changeSet": {
+        "id": "999-local-demo",
+        "author": "bryggerkonkurranse",
+        "runInTransaction": false,
+        "changes": [
+          {
+            "sqlFile": {
+              "path": "999-local-demo.sql",
+              "relativeToChangelogFile": true
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -9,3 +9,5 @@
 .env
 src/main/resources/application-local.yaml
 /scripts/.local-testdata/
+/scripts/testdata.sql
+/scripts/setup-testdata.sh

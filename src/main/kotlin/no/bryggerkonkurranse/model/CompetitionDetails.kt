@@ -4,6 +4,8 @@ import java.time.LocalDate
 import java.util.UUID
 
 data class CompetitionDetails(
+    val organizationId: UUID?,
+    val openToAllBrewers: Boolean,
     val id: UUID,
     val organizerId: UUID?,
     val name: String,

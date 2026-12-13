@@ -19,54 +19,10 @@
         "changes": [
           {
             "sqlFile": {
-              "path": "001-create-schema-01.sql",
+              "path": "001-create-schema.sql",
               "relativeToChangelogFile": true,
-              "splitStatements": true
-            }
-          }
-        ]
-      }
-    },
-    {
-      "changeSet": {
-        "id": "001-panel-owner-insert-trigger",
-        "author": "bryggerkonkurranse",
-        "changes": [
-          {
-            "sqlFile": {
-              "path": "001-create-schema-02.sql",
-              "relativeToChangelogFile": true,
-              "splitStatements": false
-            }
-          }
-        ]
-      }
-    },
-    {
-      "changeSet": {
-        "id": "001-round-entry-competition-trigger",
-        "author": "bryggerkonkurranse",
-        "changes": [
-          {
-            "sqlFile": {
-              "path": "001-create-schema-03.sql",
-              "relativeToChangelogFile": true,
-              "splitStatements": false
-            }
-          }
-        ]
-      }
-    },
-    {
-      "changeSet": {
-        "id": "001-panel-owner-update",
-        "author": "bryggerkonkurranse",
-        "changes": [
-          {
-            "sqlFile": {
-              "path": "001-create-schema-04.sql",
-              "relativeToChangelogFile": true,
-              "splitStatements": false
+              "splitStatements": true,
+              "endDelimiter": "$$"
             }
           }
         ]

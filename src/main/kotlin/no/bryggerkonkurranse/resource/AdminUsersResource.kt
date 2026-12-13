@@ -1,5 +1,6 @@
 package no.bryggerkonkurranse.resource
 
+import no.bryggerkonkurranse.model.OrganizationRole
 import io.swagger.v3.oas.annotations.Operation
 import no.bryggerkonkurranse.configuration.ADMIN_USERS_API_PATH
 import no.bryggerkonkurranse.configuration.AUTH_VERSION
@@ -9,9 +10,12 @@ import no.bryggerkonkurranse.model.AdminUser
 import no.bryggerkonkurranse.model.AdminUserUpdate
 import no.bryggerkonkurranse.model.CompleteProfile
 import no.bryggerkonkurranse.model.JudgeActiveWrite
+import no.bryggerkonkurranse.model.LockedWrite
 import no.bryggerkonkurranse.model.ProfileFields
 import no.bryggerkonkurranse.model.Registration
 import no.bryggerkonkurranse.model.Role
+import no.bryggerkonkurranse.entity.OrganizationMembership
+import no.bryggerkonkurranse.repository.OrganizationRepository
 import no.bryggerkonkurranse.repository.LocalAccountRepository
 import no.bryggerkonkurranse.repository.UserRepository
 import no.bryggerkonkurranse.service.AccountRegistrationService
@@ -39,7 +43,37 @@ class AdminUsersResource(
     private val accounts: LocalAccountRepository,
     private val users: UserRepository,
     private val registrations: AccountRegistrationService,
+    private val organizations: OrganizationRepository,
 ) {
+    data class MembershipWrite(val userId: UUID, val roles: Set<OrganizationRole>, val member: Boolean = true)
+
+    @GetMapping("/organizations/{organizationId}/memberships")
+    @Transactional(readOnly = true)
+    fun memberships(@PathVariable organizationId: UUID, authentication: Authentication): List<MembershipWrite> {
+        requireOrganizationAdmin(organizationId, (authentication.principal as SessionUser).userId)
+        return users.findAll().flatMap { user -> user.organizations.filter { it.organization.id == organizationId }.groupBy { it.user.id }.map { (userId, memberships) -> MembershipWrite(checkNotNull(userId), memberships.mapNotNull { it.role }.toSet(), true) } }
+    }
+
+    @PutMapping("/organizations/{organizationId}/memberships")
+    @Transactional
+    fun setMembership(@PathVariable organizationId: UUID, @RequestBody body: MembershipWrite, authentication: Authentication) {
+        requireOrganizationAdmin(organizationId, (authentication.principal as SessionUser).userId)
+        val org = organizations.findById(organizationId).orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND) }
+        val user = users.lockById(body.userId) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        user.organizations.removeIf { it.organization.id == organizationId }
+        if (body.member) {
+            if (body.roles.isEmpty()) user.organizations.add(OrganizationMembership(org, user, null))
+            else body.roles.forEach { role -> user.organizations.add(OrganizationMembership(org, user, role)) }
+        }
+    }
+
+    private fun requireOrganizationAdmin(orgId: UUID, userId: UUID) {
+        val actor = users.findById(userId).orElseThrow { ResponseStatusException(HttpStatus.UNAUTHORIZED) }
+        val organization = organizations.findById(orgId).orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND) }
+        if (!actor.isMaster() && (organization.locked || actor.organizations.none { it.organization.id == orgId && it.role == OrganizationRole.ADMIN })) {
+            throw ResponseStatusException(HttpStatus.FORBIDDEN)
+        }
+    }
     @GetMapping
     @Operation(summary = "List users for administration")
     @Transactional(readOnly = true)
@@ -52,9 +86,11 @@ class AdminUsersResource(
                     checkNotNull(user.id),
                     profile.fullName().ifBlank { user.displayName },
                     profile,
-                    user.roles.sorted(),
-                    if (Role.JUDGE in user.roles) user.effectiveJudgeQualifications() else emptyList(),
+        user.roles.sorted(),
+                    user.organizations.groupBy { it.organization.id }.map { (orgId, memberships) -> no.bryggerkonkurranse.model.OrganizationSummary(checkNotNull(orgId), memberships.first().organization.name, memberships.mapNotNull { it.role }.distinct(), memberships.first().organization.organizationNumber, memberships.first().organization.logoDataUrl) },
+                    if (user.organizations.any { it.role == OrganizationRole.JUDGE }) user.effectiveJudgeQualifications() else emptyList(),
                     user.judgeActive,
+                    user.locked,
                 )
             }
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(entries)
@@ -78,14 +114,11 @@ class AdminUsersResource(
         @Validated(CompleteProfile::class) @RequestBody body: AdminUserUpdate,
         authentication: Authentication,
     ) {
-        val roles = validRoles(body.roles)
-        if (id == (authentication.principal as SessionUser).userId && Role.ADMIN !in roles) {
-            throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendOwnAdminRole"))
-        }
         val user = users.lockById(id) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
-        user.roles.retainAll(roles)
-        user.roles.addAll(roles)
-        if (Role.JUDGE in roles) {
+        if (body.roles.any { it != Role.BREWER }) throw ResponseStatusException(HttpStatus.BAD_REQUEST)
+        user.roles.retainAll(setOf(Role.BREWER, Role.MASTER))
+        user.roles.add(Role.BREWER)
+        if (user.organizations.any { it.role == OrganizationRole.JUDGE }) {
             body.judgeQualifications.takeIf { it.isNotEmpty() }?.let { registrations.updateJudgeQualifications(user, it) }
         }
         registrations.updateProfile(user, body.profile)
@@ -100,10 +133,28 @@ class AdminUsersResource(
         @RequestBody body: JudgeActiveWrite,
     ) {
         val user = users.lockById(id) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
-        if (Role.JUDGE !in user.roles) {
+        if (user.organizations.none { it.role == OrganizationRole.JUDGE }) {
             throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendUserIsNotJudge"))
         }
         user.judgeActive = body.active
+    }
+
+    @PutMapping("/{id}/lock")
+    @Operation(summary = "Lock or unlock a user account")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
+    fun setLocked(
+        @PathVariable id: UUID,
+        @RequestBody body: LockedWrite,
+        authentication: Authentication,
+    ) {
+        val actor = users.findById((authentication.principal as SessionUser).userId).orElseThrow { ResponseStatusException(HttpStatus.UNAUTHORIZED) }
+        if (!actor.isMaster()) throw ResponseStatusException(HttpStatus.FORBIDDEN)
+        if (id == actor.id) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "You cannot lock your own account")
+        }
+        val user = users.lockById(id) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        user.locked = body.locked
     }
 
     @DeleteMapping("/{id}")

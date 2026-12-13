@@ -237,7 +237,7 @@ class BeerEntryService(
 
     private fun requireBrewer(user: User?): User {
         if (user == null) throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
-        if (Role.BREWER !in user.roles) throw ResponseStatusException(HttpStatus.FORBIDDEN)
+        if (!user.isMaster() && Role.BREWER !in user.roles) throw ResponseStatusException(HttpStatus.FORBIDDEN)
         return user
     }
 

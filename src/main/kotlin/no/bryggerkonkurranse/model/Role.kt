@@ -10,8 +10,9 @@ enum class Role(
     @field:EnumeratedValue
     val code: String,
 ) {
-    ADMIN("ADMIN"),
-    ORGANIZER("ORGANIZER"),
     BREWER("BREWER"),
-    JUDGE("JUDGE"),
+    MASTER("MASTER"),
 }
+
+@Schema(name = "OrganizationRole", enumAsRef = true)
+enum class OrganizationRole { ADMIN, ORGANIZER, JUDGE }
