@@ -8,15 +8,20 @@ import io.mockk.spyk
 import io.mockk.verify
 import no.bryggerkonkurranse.entity.Competition
 import no.bryggerkonkurranse.entity.StyleGuidelineVersion
+import no.bryggerkonkurranse.entity.Organization
+import no.bryggerkonkurranse.entity.OrganizationMembership
+import no.bryggerkonkurranse.entity.User
 import no.bryggerkonkurranse.model.CompetitionStatus
 import no.bryggerkonkurranse.model.CompetitionWrite
 import no.bryggerkonkurranse.model.JudgingStage
+import no.bryggerkonkurranse.model.OrganizationRole
 import no.bryggerkonkurranse.repository.BeerEntryRepository
 import no.bryggerkonkurranse.repository.CompetitionRepository
 import no.bryggerkonkurranse.repository.JudgingPlanRepository
 import no.bryggerkonkurranse.repository.StyleGuidelineSettingsRepository
 import no.bryggerkonkurranse.repository.StyleGuidelineVersionRepository
 import no.bryggerkonkurranse.repository.UserRepository
+import no.bryggerkonkurranse.repository.OrganizationRepository
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
@@ -25,12 +30,17 @@ import org.springframework.web.server.ResponseStatusException
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
+import java.util.Optional
 
 class CompetitionServiceTest {
     @Test
     fun `cannot return to registration after the registration deadline`() {
         val competitionId = UUID.randomUUID()
         val actorId = UUID.randomUUID()
+        val actor = mockk<User>(relaxed = true)
+        val org = Organization("Test", "123456789")
+        every { actor.organizations } returns mutableSetOf(OrganizationMembership(org, actor, OrganizationRole.ADMIN))
+        val users = mockk<UserRepository> { every { findById(actorId) } returns Optional.of(actor) }
         val competition =
             mockk<Competition>(relaxed = true) {
                 every { id } returns competitionId
@@ -46,8 +56,9 @@ class CompetitionServiceTest {
                 CompetitionService(
                     mockk(relaxed = true),
                     mockk(relaxed = true),
-                    mockk<UserRepository>(),
+                    users,
                     judgingPlan,
+                    mockk(relaxed = true),
                     mockk(relaxed = true),
                     mockk(relaxed = true),
                 ),
@@ -73,6 +84,10 @@ class CompetitionServiceTest {
     fun `update loads judging rounds once when both validations need them`() {
         val competitionId = UUID.randomUUID()
         val actorId = UUID.randomUUID()
+        val actor = mockk<User>(relaxed = true)
+        val org = Organization("Test", "123456789")
+        every { actor.organizations } returns mutableSetOf(OrganizationMembership(org, actor, OrganizationRole.ORGANIZER))
+        val users = mockk<UserRepository> { every { findById(actorId) } returns Optional.of(actor) }
         val oldVersionId = UUID.randomUUID()
         val oldVersion =
             mockk<StyleGuidelineVersion> {
@@ -128,10 +143,11 @@ class CompetitionServiceTest {
                 CompetitionService(
                     competitions,
                     entries,
-                    mockk<UserRepository>(),
+                    users,
                     judgingPlan,
                     guidelineSettings,
                     versions,
+                    mockk(relaxed = true),
                 ),
             )
         every { service.manageableCompetition(competitionId, actorId, true) } returns competition

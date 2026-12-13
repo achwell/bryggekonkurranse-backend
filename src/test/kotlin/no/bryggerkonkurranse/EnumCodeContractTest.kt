@@ -5,6 +5,7 @@ import no.bryggerkonkurranse.model.CompetitionStatus
 import no.bryggerkonkurranse.model.JudgingStage
 import no.bryggerkonkurranse.model.ProfilePictureSource
 import no.bryggerkonkurranse.model.Role
+import no.bryggerkonkurranse.model.OrganizationRole
 import no.bryggerkonkurranse.repository.UserRepository
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -25,11 +26,10 @@ import tools.jackson.databind.ObjectMapper
 class EnumCodeContractTest {
     private val roleCodes =
         mapOf(
-            Role.ADMIN to "ADMIN",
-            Role.ORGANIZER to "ORGANIZER",
             Role.BREWER to "BREWER",
-            Role.JUDGE to "JUDGE",
+            Role.MASTER to "MASTER",
         )
+    private val organizationRoleCodes = OrganizationRole.entries.associateWith { it.name }
     private val pictureCodes =
         mapOf(
             ProfilePictureSource.CUSTOM to "CUSTOM",
@@ -58,8 +58,10 @@ class EnumCodeContractTest {
     fun `Jackson reads and writes the published enum codes`() {
         val mapper = context.getBean(ObjectMapper::class.java)
         assertEquals(roleCodes.keys, Role.entries.toSet())
+        assertEquals(OrganizationRole.entries.toSet(), organizationRoleCodes.keys)
         assertEquals(pictureCodes.keys, ProfilePictureSource.entries.toSet())
         roleCodes.forEach { (role, code) -> assertJsonCode(mapper, role, code) }
+        organizationRoleCodes.forEach { (role, code) -> assertJsonCode(mapper, role, code) }
         pictureCodes.forEach { (source, code) -> assertJsonCode(mapper, source, code) }
     }
 

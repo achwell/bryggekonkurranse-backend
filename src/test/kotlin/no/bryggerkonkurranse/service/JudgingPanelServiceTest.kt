@@ -11,7 +11,7 @@ import no.bryggerkonkurranse.model.CompetitionStatus
 import no.bryggerkonkurranse.model.JudgingPanel
 import no.bryggerkonkurranse.model.JudgingPanelWrite
 import no.bryggerkonkurranse.model.JudgingSite
-import no.bryggerkonkurranse.model.Role
+import no.bryggerkonkurranse.model.OrganizationRole
 import no.bryggerkonkurranse.repository.BeerEntryRepository
 import no.bryggerkonkurranse.repository.CompetitionResultRepository
 import no.bryggerkonkurranse.repository.JudgingAssignmentRepository
@@ -109,11 +109,12 @@ class JudgingPanelServiceTest {
         val plan = mockk<JudgingPlanRepository>(relaxed = true)
         val users =
             mockk<UserRepository> {
-                every { findAllWithRoleAndIdIn(Role.JUDGE, judgeIds.toSet()) } returns judges
+                every { findAllWithOrganizationRoleAndIdIn(OrganizationRole.JUDGE, any(), judgeIds.toSet()) } returns judges
             }
         val competitionService =
             mockk<CompetitionService> {
                 every { manageableCompetition(any(), any()) } returns mockk(relaxed = true)
+                every { organizationId(any()) } returns UUID.randomUUID()
                 every {
                     requireStatus(any(), CompetitionStatus.PLANNING, CompetitionStatus.REGISTRATION, CompetitionStatus.JUDGING)
                 } returns mockk(relaxed = true)
@@ -155,12 +156,13 @@ class JudgingPanelServiceTest {
             }
         val users =
             mockk<UserRepository> {
-                every { findAllWithRoleAndIdIn(Role.JUDGE, setOf(existingJudgeIds[0], inactiveJudgeId)) } returns
+                every { findAllWithOrganizationRoleAndIdIn(OrganizationRole.JUDGE, any(), setOf(existingJudgeIds[0], inactiveJudgeId)) } returns
                     listOf(judges[0], judges[2])
             }
         val competitionService =
             mockk<CompetitionService> {
                 every { manageableCompetition(any(), any()) } returns mockk(relaxed = true)
+                every { organizationId(any()) } returns UUID.randomUUID()
                 every {
                     requireStatus(any(), CompetitionStatus.PLANNING, CompetitionStatus.REGISTRATION, CompetitionStatus.JUDGING)
                 } returns mockk(relaxed = true)
@@ -191,7 +193,7 @@ class JudgingPanelServiceTest {
     ): JudgingPlanService {
         val users =
             mockk<UserRepository> {
-                every { findAllWithRoleAndIdIn(Role.JUDGE, judgeIds.toSet()) } returns
+                every { findAllWithOrganizationRoleAndIdIn(OrganizationRole.JUDGE, any(), judgeIds.toSet()) } returns
                     judgeIds.map { judgeId ->
                         mockk<User> {
                             every { id } returns judgeId
@@ -202,6 +204,7 @@ class JudgingPanelServiceTest {
         val competitionService =
             mockk<CompetitionService> {
                 every { manageableCompetition(any(), any()) } returns mockk(relaxed = true)
+                every { organizationId(any()) } returns UUID.randomUUID()
                 every {
                     requireStatus(any(), CompetitionStatus.PLANNING, CompetitionStatus.REGISTRATION, CompetitionStatus.JUDGING)
                 } returns mockk(relaxed = true)

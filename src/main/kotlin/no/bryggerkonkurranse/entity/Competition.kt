@@ -43,6 +43,11 @@ class Competition(
     @field:JdbcTypeCode(SqlTypes.VARCHAR)
     @field:Column(nullable = false, length = 16)
     var status: CompetitionStatus = CompetitionStatus.PLANNING,
+    @field:ManyToOne(fetch = FetchType.LAZY)
+    @field:JoinColumn(name = "organization_id")
+    var organization: Organization? = null,
+    @field:Column(name = "open_to_all_brewers", nullable = false)
+    var openToAllBrewers: Boolean = false,
 ) {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)

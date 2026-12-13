@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.media.Schema
 import java.util.UUID
 
 data class Profile(
+    val organizations: List<OrganizationSummary>,
     val id: UUID,
     val name: String,
     @field:ArraySchema(schema = Schema(implementation = Role::class), arraySchema = Schema(required = true))
@@ -19,3 +20,5 @@ data class Profile(
     val customPictureAvailable: Boolean,
     val judgeQualifications: List<JudgeQualification>,
 )
+
+data class OrganizationSummary(val id: UUID, val name: String, val roles: List<OrganizationRole>, val organizationNumber: String, val logoDataUrl: String?)

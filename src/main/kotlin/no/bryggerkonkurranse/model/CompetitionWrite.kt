@@ -23,4 +23,6 @@ data class CompetitionWrite(
     @field:Schema(required = true, defaultValue = "PLANNING")
     val status: CompetitionStatus = CompetitionStatus.PLANNING,
     val copyFromCompetitionId: UUID? = null,
+    val organizationId: UUID? = null,
+    val openToAllBrewers: Boolean = false,
 )

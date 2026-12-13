@@ -123,13 +123,6 @@
             <resource>
                 <directory>src/main/resources</directory>
             </resource>
-            <resource>
-                <directory>scripts</directory>
-                <targetPath>db/testdata</targetPath>
-                <includes>
-                    <include>0*-testdata*.sql</include>
-                </includes>
-            </resource>
         </resources>
         <plugins>
             <plugin>

@@ -1,5 +1,6 @@
 package no.bryggerkonkurranse.resource
 
+import no.bryggerkonkurranse.model.OrganizationRole
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.tags.Tag
@@ -15,9 +16,10 @@ import no.bryggerkonkurranse.model.Profile
 import no.bryggerkonkurranse.model.ProfileFields
 import no.bryggerkonkurranse.model.ProfilePicturePreference
 import no.bryggerkonkurranse.model.Registration
-import no.bryggerkonkurranse.model.Role
+import no.bryggerkonkurranse.model.OrganizationRegistration
 import no.bryggerkonkurranse.repository.LocalAccountRepository
 import no.bryggerkonkurranse.repository.UserRepository
+import no.bryggerkonkurranse.repository.OrganizationRepository
 import no.bryggerkonkurranse.service.AccountRegistrationService
 import no.bryggerkonkurranse.service.ProfilePictureService
 import org.springframework.http.CacheControl
@@ -49,6 +51,7 @@ class AuthResource(
     private val registrations: AccountRegistrationService,
     private val validator: Validator,
     private val pictures: ProfilePictureService,
+    private val organizations: OrganizationRepository,
 ) {
     @GetMapping("/csrf")
     @Operation(summary = "Get a CSRF token for session-protected requests")
@@ -65,6 +68,15 @@ class AuthResource(
         registrations.create(registration)
     }
 
+    @Operation(summary = "Opprett organisasjon og administrator-konto")
+    @PostMapping("/register-organization")
+    @ResponseStatus(HttpStatus.CREATED)
+    fun registerOrganization(
+        @Validated(CompleteProfile::class) @RequestBody registration: OrganizationRegistration,
+    ) {
+        registrations.createOrganization(registration)
+    }
+
     @Operation(summary = "Hent profilen til den innloggede brukeren")
     @GetMapping("/me")
     @Transactional(readOnly = true)
@@ -73,9 +85,24 @@ class AuthResource(
         val fields = user.profile?.toModel() ?: ProfileFields()
         val userId = checkNotNull(user.id)
         val picture = pictures.selection(user)
-        val isJudge = Role.JUDGE in user.roles
+        val isJudge = user.organizations.any { it.role == OrganizationRole.JUDGE }
         val qualifications = if (isJudge) user.effectiveJudgeQualifications() else emptyList()
+        val visibleMemberships = if (user.isMaster()) user.organizations else user.organizations.filter { !it.organization.locked }
+        val organizationSummaries = visibleMemberships.groupBy { it.organization.id }.map { (orgId, memberships) ->
+                no.bryggerkonkurranse.model.OrganizationSummary(checkNotNull(orgId), memberships.first().organization.name, memberships.mapNotNull { it.role }.distinct(), memberships.first().organization.organizationNumber, memberships.first().organization.logoDataUrl)
+            }.toMutableList()
+        val hasNonDemoMembership = visibleMemberships.any { it.organization.id != DEMO_ORGANIZATION_ID }
+        if (hasNonDemoMembership) {
+            organizationSummaries.removeIf { it.id == DEMO_ORGANIZATION_ID }
+        }
+        if (user.isMaster()) {
+            val known = organizationSummaries.mapTo(mutableSetOf()) { it.id }
+            organizations.findAll().filter { it.id !in known && !(hasNonDemoMembership && it.id == DEMO_ORGANIZATION_ID) }.forEach { organization ->
+                organizationSummaries.add(no.bryggerkonkurranse.model.OrganizationSummary(checkNotNull(organization.id), organization.name, emptyList(), organization.organizationNumber, organization.logoDataUrl))
+            }
+        }
         return Profile(
+            organizationSummaries.sortedBy { it.name },
             userId,
             fields.fullName().ifBlank { user.displayName },
             user.roles.sorted(),
@@ -99,7 +126,7 @@ class AuthResource(
         val user =
             users.lockById(checkNotNull(currentUser(authentication).id))
                 ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
-        if (Role.JUDGE in user.roles) {
+        if (user.organizations.any { it.role == OrganizationRole.JUDGE }) {
             fields.judgeQualifications.takeIf { it.isNotEmpty() }?.let { registrations.updateJudgeQualifications(user, it) }
         }
         registrations.updateProfile(user, fields)
@@ -150,3 +177,5 @@ class AuthResource(
             ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
     }
 }
+
+private val DEMO_ORGANIZATION_ID = java.util.UUID.fromString("00000000-0000-0000-0000-000000000001")

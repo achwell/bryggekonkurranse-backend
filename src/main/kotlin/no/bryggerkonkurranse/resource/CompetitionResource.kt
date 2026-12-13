@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.bind.annotation.RequestParam
 import java.util.UUID
 
 @RestController
@@ -32,8 +33,8 @@ class CompetitionResource(
 ) {
     @GetMapping
     @Operation(summary = "List competitions available to the current user")
-    fun listCompetitions(authentication: Authentication): ResponseEntity<List<CompetitionDetails>> =
-        ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(competitions.list(authentication.userId))
+    fun listCompetitions(authentication: Authentication, @RequestParam(required = false) organizationId: UUID?): ResponseEntity<List<CompetitionDetails>> =
+        ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(competitions.list(authentication.userId, organizationId))
 
     @GetMapping("/{id}")
     @Operation(summary = "Get a competition")

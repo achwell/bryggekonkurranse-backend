@@ -1,5 +1,6 @@
 package no.bryggerkonkurranse.service
 
+import no.bryggerkonkurranse.model.OrganizationRole
 import no.bryggerkonkurranse.configuration.backendText
 import no.bryggerkonkurranse.entity.Competition
 import no.bryggerkonkurranse.entity.CompetitionStyleCategory
@@ -21,6 +22,7 @@ import no.bryggerkonkurranse.repository.JudgingPlanRepository
 import no.bryggerkonkurranse.repository.StyleGuidelineSettingsRepository
 import no.bryggerkonkurranse.repository.StyleGuidelineVersionRepository
 import no.bryggerkonkurranse.repository.UserRepository
+import no.bryggerkonkurranse.repository.OrganizationRepository
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
@@ -40,11 +42,16 @@ class CompetitionService(
     private val judgingPlan: JudgingPlanRepository,
     private val guidelineSettings: StyleGuidelineSettingsRepository,
     private val versions: StyleGuidelineVersionRepository,
+    private val organizations: OrganizationRepository,
 ) {
-    fun list(actorId: UUID): List<CompetitionDetails> {
-        user(actorId)
+    fun list(actorId: UUID, organizationId: UUID?): List<CompetitionDetails> {
+        val actor = user(actorId)
+        if (organizationId != null && !actor.isMaster() && actor.organizations.none { it.organization.id == organizationId }) throw ResponseStatusException(HttpStatus.FORBIDDEN)
         val defaultId = guidelineSettings.defaultGuidelineId()
-        val allCompetitions = competitions.findAllByOrderByNameAsc()
+        val allCompetitions =
+            competitions.findAllByOrderByNameAsc().filter {
+                it.organization?.locked != true && (actor.isMaster() || it.openToAllBrewers || (organizationId != null && it.organization?.id == organizationId))
+            }
         if (allCompetitions.isEmpty()) return emptyList()
         val competitionIds = allCompetitions.mapNotNull { it.id }.toSet()
         val competitionIdsWithEntries = entries.findCompetitionIdsWithEntries(competitionIds)
@@ -76,17 +83,32 @@ class CompetitionService(
         actorId: UUID,
     ): Competition {
         user(actorId)
-        return competitions.findDetailsById(id) ?: throw notFound()
+        val competition = competitions.findDetailsById(id) ?: throw notFound()
+        if (competition.organization?.locked == true) throw notFound()
+        val actor = user(actorId)
+        if (!actor.isMaster() && !competition.openToAllBrewers && actor.organizations.none { it.organization.id == competition.organization?.id }) throw notFound()
+        return competition
     }
 
     private fun user(id: UUID): User = users.findById(id).orElseThrow { ResponseStatusException(HttpStatus.UNAUTHORIZED) }
+
+    private fun organization(actorId: UUID, requestedId: UUID?): no.bryggerkonkurranse.entity.Organization? {
+        val actor = user(actorId)
+        if (actor.isMaster()) {
+            return (requestedId?.let { organizations.findById(it).orElse(null)?.takeUnless { org -> org.locked } } ?: organizations.findAll().filterNot { it.locked }.minByOrNull { it.name })
+                ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        }
+        val membership = actor.organizations.firstOrNull { requestedId == null || it.organization.id == requestedId }
+        if (membership == null || membership.organization.locked || membership.role !in setOf(OrganizationRole.ADMIN, OrganizationRole.ORGANIZER)) throw ResponseStatusException(HttpStatus.FORBIDDEN)
+        return membership.organization
+    }
 
     @Transactional
     fun create(
         actorId: UUID,
         body: CompetitionWrite,
     ): CompetitionDetails {
-        val actor = organizer(actorId)
+        val actor = user(actorId)
         val source = body.copyFromCompetitionId?.let { manageableCompetition(it, actorId) }
         val initialStatus = body.status
         if (initialStatus != CompetitionStatus.PLANNING && initialStatus != CompetitionStatus.REGISTRATION) {
@@ -94,14 +116,16 @@ class CompetitionService(
         }
         val competition =
             Competition(
-                actor,
-                body.name.trim(),
-                body.eventDate,
-                body.description?.trim(),
-                body.registrationDeadline,
-                body.shareCategoryReviews ?: source?.shareCategoryReviews ?: false,
-                body.showJudgeNames ?: source?.showJudgeNames ?: false,
-                initialStatus,
+                organizer = actor,
+                name = body.name.trim(),
+                eventDate = body.eventDate,
+                description = body.description?.trim(),
+                registrationDeadline = body.registrationDeadline,
+                shareCategoryReviews = body.shareCategoryReviews ?: source?.shareCategoryReviews ?: false,
+                showJudgeNames = body.showJudgeNames ?: source?.showJudgeNames ?: false,
+                status = initialStatus,
+                organization = organization(actorId, body.organizationId),
+                openToAllBrewers = body.openToAllBrewers,
             )
         competition.configureStages(
             if (source != null) source.stages() else requestedStages(body) ?: JudgingStage.entries,
@@ -135,6 +159,8 @@ class CompetitionService(
         body: CompetitionWrite,
     ): CompetitionDetails {
         val competition = manageableCompetition(id, actorId)
+        competition.organization = organization(actorId, body.organizationId)
+        competition.openToAllBrewers = body.openToAllBrewers
         val requestedStatus = body.status
         if (!canTransition(competition, requestedStatus)) throw invalidStatus()
         val rounds by lazy { judgingPlan.rounds(id) }
@@ -238,12 +264,12 @@ class CompetitionService(
     ): CompetitionOrganizers {
         val competition = organizerManagementCompetition(id, actorId, lock = false)
         val candidates =
-            (users.findAllWithRole(Role.ORGANIZER) + competition.coOrganizers)
+            (users.findAllWithOrganizationRole(OrganizationRole.ORGANIZER, checkNotNull(competition.organization?.id)) + competition.coOrganizers)
                 .distinctBy { it.id }
                 .filter { it.id != competition.organizer?.id }
                 .sortedWith(compareBy({ it.displayName }, { it.id }))
         return CompetitionOrganizers(
-            candidates.map { CompetitionOrganizer(checkNotNull(it.id), it.displayName, Role.ORGANIZER in it.roles) },
+            candidates.map { CompetitionOrganizer(checkNotNull(it.id), it.displayName, it.organizations.any { m -> m.organization.id == competition.organization?.id && m.role == OrganizationRole.ORGANIZER }) },
             competition.coOrganizers.map { checkNotNull(it.id) }.sorted(),
         )
     }
@@ -262,7 +288,7 @@ class CompetitionService(
         }
         val selected = users.findAllById(ids)
         val existing = competition.coOrganizers.map { it.id }.toSet()
-        if (selected.size != ids.size || selected.any { Role.ORGANIZER !in it.roles && it.id !in existing }) {
+        if (selected.size != ids.size || selected.any { it.organizations.none { m -> m.organization.id == competition.organization?.id && m.role == OrganizationRole.ORGANIZER } && it.id !in existing }) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, backendText("backendSelectOrganizers"))
         }
         competition.coOrganizers.retainAll(selected.toSet())
@@ -277,7 +303,7 @@ class CompetitionService(
     ): Competition {
         val competition = manageableCompetition(id, actorId, lock)
         val actor = users.findById(actorId).orElseThrow { ResponseStatusException(HttpStatus.UNAUTHORIZED) }
-        if (Role.ADMIN !in actor.roles && competition.organizer?.id != actorId) {
+        if (!actor.isMaster() && actor.organizations.none { it.organization.id == competition.organization?.id && it.role in setOf(OrganizationRole.ADMIN, OrganizationRole.ORGANIZER) }) {
             throw ResponseStatusException(HttpStatus.FORBIDDEN)
         }
         return competition
@@ -288,16 +314,22 @@ class CompetitionService(
         actorId: UUID,
         lock: Boolean = true,
     ): Competition {
-        val actor = organizer(actorId, lock)
+        val actor = (if (lock) users.lockById(actorId) else users.findById(actorId).orElse(null))
+            ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
         val competition = if (lock) competitions.lockById(id) else competitions.findById(id).orElse(null)
         if (competition == null) throw notFound()
-        if (Role.ADMIN !in actor.roles && competition.organizer?.id != actorId &&
+        if (!actor.isMaster() && competition.organization?.locked == true) throw notFound()
+        if (!actor.isMaster() && actor.organizations.none { it.organization.id == competition.organization?.id && it.role in setOf(OrganizationRole.ADMIN, OrganizationRole.ORGANIZER) } &&
             competition.coOrganizers.none { it.id == actorId }
         ) {
             throw ResponseStatusException(HttpStatus.FORBIDDEN)
         }
         return competition
     }
+
+    internal fun organizationId(competitionId: UUID): UUID? = competitions.findWithOrganization(competitionId)?.organization?.id
+
+    internal fun isOrganizationLocked(competitionId: UUID): Boolean = competitions.findWithOrganization(competitionId)?.organization?.locked == true
 
     internal fun requireStatus(
         id: UUID,
@@ -349,7 +381,7 @@ class CompetitionService(
     ): User {
         val actor = if (lock) users.lockById(id) else users.findById(id).orElse(null)
         if (actor == null) throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
-        if (Role.ADMIN !in actor.roles && Role.ORGANIZER !in actor.roles) {
+        if (!actor.isMaster() && actor.organizations.none { it.role == OrganizationRole.ADMIN || it.role == OrganizationRole.ORGANIZER }) {
             throw ResponseStatusException(HttpStatus.FORBIDDEN)
         }
         return actor
@@ -435,6 +467,8 @@ class CompetitionService(
         hasEntries: Boolean,
         hasJudgingBeenDone: Boolean,
     ) = CompetitionDetails(
+        organization?.id,
+        openToAllBrewers,
         checkNotNull(id),
         organizer?.id,
         name,

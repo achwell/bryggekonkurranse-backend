@@ -1,0 +1,19 @@
+{
+  "databaseChangeLog": [
+    {
+      "changeSet": {
+        "id": "009-import-shbf-2020",
+        "author": "bryggerkonkurranse",
+        "changes": [
+          {
+            "sqlFile": {
+              "path": "009-import-shbf.sql",
+              "relativeToChangelogFile": true,
+              "splitStatements": true
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

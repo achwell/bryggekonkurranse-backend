@@ -1,5 +1,6 @@
 package no.bryggerkonkurranse
 
+import jakarta.servlet.Filter
 import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
@@ -11,6 +12,7 @@ import no.bryggerkonkurranse.model.JudgingRound
 import no.bryggerkonkurranse.model.JudgingStage
 import no.bryggerkonkurranse.repository.JudgingPlanRepository
 import no.bryggerkonkurranse.service.CompetitionService
+import no.bryggerkonkurranse.service.DemoDataResetJob
 import org.apache.pdfbox.Loader
 import org.apache.pdfbox.text.PDFTextStripper
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -26,6 +28,14 @@ import org.springframework.context.ConfigurableApplicationContext
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.dao.TransientDataAccessResourceException
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.security.crypto.password.PasswordEncoder
+import org.springframework.mock.web.MockHttpSession
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import org.springframework.test.web.servlet.setup.DefaultMockMvcBuilder
+import org.springframework.test.web.servlet.setup.MockMvcBuilders
+import org.springframework.scheduling.annotation.Scheduled
+import org.springframework.web.context.WebApplicationContext
 import tools.jackson.databind.ObjectMapper
 import java.net.InetAddress
 import java.net.ServerSocket
@@ -39,6 +49,41 @@ import kotlin.io.path.readText
 class BryggetestEndToEndIT {
     @TempDir
     lateinit var temp: Path
+
+    @Test
+    fun `demo reset restores the fixture in a non-local profile`() {
+        withMariaDb { jdbcUrl, password ->
+            startApplication(
+                jdbcUrl,
+                password,
+                "test",
+                "--spring.liquibase.change-log=classpath:db/changelog/db.changelog-local.json",
+            ).use { context ->
+                val jdbc = context.getBean(JdbcTemplate::class.java)
+                val reset = context.getBean(DemoDataResetJob::class.java)
+                val demoOrganizationId = "00000000-0000-0000-0000-000000000001"
+                val fixtureUserId = "e1000000-0000-4000-8000-000000000001"
+                assertEquals(20, jdbc.queryForObject("SELECT COUNT(*) FROM app_users WHERE email LIKE '%@bryggetest.example'", Int::class.java))
+                assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM competitions WHERE organization_id = ?", Int::class.java, demoOrganizationId))
+
+                jdbc.update("UPDATE organizations SET locked = TRUE WHERE id = ?", demoOrganizationId)
+                jdbc.update("UPDATE app_users SET locked = TRUE WHERE id = ?", fixtureUserId)
+                jdbc.update("UPDATE local_accounts SET reset_token_hash = 'invalid-token-hash' WHERE user_id = ?", fixtureUserId)
+                jdbc.update("INSERT INTO competitions (id, organization_id, name) VALUES (?, ?, 'Weekly reset should remove this')", UUID.randomUUID().toString(), demoOrganizationId)
+
+                val schedule = DemoDataResetJob::class.java.getMethod("resetDemoData").getAnnotation(Scheduled::class.java)
+                assertEquals("0 0 0 * * MON", schedule.cron)
+                assertEquals("Europe/Oslo", schedule.zone)
+                reset.resetDemoData()
+
+                assertEquals(false, jdbc.queryForObject("SELECT locked FROM organizations WHERE id = ?", Boolean::class.java, demoOrganizationId))
+                assertEquals(false, jdbc.queryForObject("SELECT locked FROM app_users WHERE id = ?", Boolean::class.java, fixtureUserId))
+                assertEquals(null, jdbc.queryForObject("SELECT reset_token_hash FROM local_accounts WHERE user_id = ?", String::class.java, fixtureUserId))
+                assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM competitions WHERE organization_id = ?", Int::class.java, demoOrganizationId))
+                assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM competitions WHERE name = 'Weekly reset should remove this'", Int::class.java))
+            }
+        }
+    }
 
     @Test
     fun `round trigger rejects a panel from another competition`() {
@@ -128,41 +173,52 @@ class BryggetestEndToEndIT {
     }
 
     @Test
-    fun `Brygger 01 sees the same published rankings with and without review sharing`() {
+    fun verifyBrowserEndToEnd() {
         val backend = Path.of("").toAbsolutePath()
         val frontend = backend.resolveSibling("frontend")
         val openApi = temp.resolve("openapi.json")
         OpenApiExport.main(arrayOf(openApi.toString()))
         runCommand(frontend, "npm", "run", "generate:api", env = mapOf("OPENAPI_FILE" to openApi.toString()))
         runCommand(frontend, "npm", "run", "build")
-        val socket = temp.resolve("db.sock")
         withMariaDb { jdbcUrl, password ->
-            startApplication(jdbcUrl, password, "test").use { context ->
+            startApplication(
+                jdbcUrl,
+                password,
+                "test",
+                "--spring.liquibase.change-log=classpath:db/changelog/db.changelog-local.json",
+            ).use { context ->
                 val competitionId = "e3000000-0000-4000-8000-000000000001"
                 val currentCompetitionId = "e3000000-0000-4000-8000-000000000002"
                 val jdbc = context.getBean(JdbcTemplate::class.java)
-                assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM competitions", Int::class.java))
-                val env = mapOf("MYSQL_PWD" to password)
-                runCommand(backend, "bash", "scripts/setup-testdata.sh", "--socket=$socket", "--user=root", database, env = env)
-                val categoryCompetition = verifyCategorySelections(jdbc, context.getBean(CompetitionService::class.java), competitionId)
-                runCommand(
-                    backend,
-                    "bash",
-                    "scripts/setup-testdata.sh",
-                    "--reset",
-                    "--socket=$socket",
-                    "--user=root",
-                    database,
-                    env = env,
-                )
                 assertEquals(
                     1,
                     jdbc.queryForObject(
-                        "SELECT COUNT(*) FROM competition_style_categories WHERE competition_id = ?",
+                        "SELECT COUNT(*) FROM organizations WHERE id = '00000000-0000-0000-0000-000000000001' AND name = 'Demo-organisasjon' AND organization_number = '000000000'",
                         Int::class.java,
-                        categoryCompetition.toString(),
                     ),
                 )
+                assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM competitions", Int::class.java))
+                assertEquals(20, jdbc.queryForObject("SELECT COUNT(*) FROM app_users WHERE email LIKE '%@bryggetest.example'", Int::class.java))
+                val masterEmail = "e2e-master-${UUID.randomUUID()}@bryggetest.example"
+                val masterPassword = UUID.randomUUID().toString()
+                val masterUserId = UUID.randomUUID().toString()
+                jdbc.update(
+                    "INSERT INTO app_users (id, display_name, email) VALUES (?, ?, ?)",
+                    masterUserId,
+                    "E2E Master",
+                    masterEmail,
+                )
+                val masterPasswordHash = context.getBean(PasswordEncoder::class.java).encode(masterPassword)
+                jdbc.update("INSERT INTO local_accounts (password_hash, user_id) VALUES (?, ?)", masterPasswordHash, masterUserId)
+                jdbc.update("INSERT INTO user_roles (user_id, role) VALUES (?, 'MASTER'), (?, 'BREWER')", masterUserId, masterUserId)
+                jdbc.update(
+                    "INSERT INTO organization_memberships (id, organization_id, user_id, role) VALUES (?, ?, ?, 'JUDGE')",
+                    UUID.randomUUID().toString(),
+                    "00000000-0000-0000-0000-000000000001",
+                    masterUserId,
+                )
+                val env = mapOf("MYSQL_PWD" to password, "E2E_MASTER_EMAIL" to masterEmail, "E2E_MASTER_PASSWORD" to masterPassword)
+                verifyCategorySelections(jdbc, context.getBean(CompetitionService::class.java), competitionId)
                 val rounds =
                     jdbc
                         .queryForList(
@@ -207,6 +263,95 @@ class BryggetestEndToEndIT {
     }
 
     @Test
+    fun verifyBundledStyleDefinitionsThroughApi() {
+        withMariaDb { jdbcUrl, password ->
+            startApplication(
+                jdbcUrl,
+                password,
+                "local",
+                "--spring.liquibase.drop-first=true",
+                "--spring.liquibase.change-log=classpath:db/changelog/db.changelog-local.json",
+            ).use { context ->
+                val mapper = context.getBean(ObjectMapper::class.java)
+                val mvc =
+                    MockMvcBuilders
+                        .webAppContextSetup(context as WebApplicationContext)
+                        .addFilter<DefaultMockMvcBuilder>(context.getBean("springSecurityFilterChain", Filter::class.java), "/*")
+                        .build()
+                val auth = "/api/v1/auth"
+                val authEmail = "arrangor01@bryggetest.example"
+                val authPassword = UUID.randomUUID().toString()
+                val jdbc = context.getBean(JdbcTemplate::class.java)
+                val authUserId =
+                    jdbc.queryForObject(
+                        "SELECT id FROM app_users WHERE email = ?",
+                        String::class.java,
+                        authEmail,
+                    )!!
+                val encodedPassword = context.getBean(PasswordEncoder::class.java).encode(authPassword)
+                jdbc.update("UPDATE local_accounts SET password_hash = ? WHERE user_id = ?", encodedPassword, authUserId)
+                val session = MockHttpSession()
+                val csrf =
+                    mapper
+                        .readTree(mvc.perform(get("$auth/csrf").session(session)).andReturn().response.contentAsByteArray)
+                        .required("token")
+                        .asString()
+                val login =
+                    mvc
+                        .perform(
+                            post("$auth/login")
+                                .session(session)
+                                .header("X-CSRF-TOKEN", csrf)
+                                .param("email", authEmail)
+                                .param("password", authPassword),
+                        ).andReturn()
+                assertEquals(204, login.response.status)
+                val authenticated = login.request.session as MockHttpSession
+                val index = mvc.perform(get("/api/v1/style-guidelines").session(authenticated)).andReturn().response
+                assertEquals(200, index.status)
+                val listed = mapper.readTree(index.contentAsByteArray).toList().associateBy { it.required("name").asString() }
+                val expected = mapOf(
+                    "Norbrygg" to mapOf("2025-12-01" to 69),
+                    "Brewers Association" to mapOf("2026" to 169),
+                    "BJCP" to mapOf("2021" to 128, "2015" to 123),
+                    "BJCP – Mjød" to mapOf("2015" to 13),
+                    "BJCP – Sider" to mapOf("2025" to 16, "2015" to 11),
+                    "SHBF" to mapOf("2020" to 86),
+                    "Danske Øldommere" to mapOf("2022" to 68),
+                    "World Beer Awards" to mapOf("2026" to 109),
+                    "Brussels Beer Challenge" to mapOf("2026" to 97),
+                    "European Beer Star" to mapOf("2026" to 77),
+                )
+                assertTrue(listed.keys.containsAll(expected.keys), "All bundled style guides should appear in the API")
+                var displayedStyles = 0
+                for ((name, expectedVersions) in expected) {
+                    val guideId = listed.getValue(name).required("id").asString()
+                    val guideResponse =
+                        mvc.perform(get("/api/v1/style-guidelines/$guideId").session(authenticated)).andReturn().response
+                    assertEquals(200, guideResponse.status, name)
+                    val versions = mapper.readTree(guideResponse.contentAsByteArray).required("versions").toList().associateBy { it.required("label").asString() }
+                    assertTrue(versions.keys.containsAll(expectedVersions.keys), "$name should list each bundled version")
+                    for ((label, count) in expectedVersions) {
+                        val versionId = versions.getValue(label).required("id").asString()
+                        val versionResponse =
+                            mvc
+                                .perform(get("/api/v1/style-guidelines/$guideId/versions/$versionId").session(authenticated))
+                                .andReturn().response
+                        assertEquals(200, versionResponse.status, "$name $label")
+                        val categories = mapper.readTree(versionResponse.contentAsByteArray).required("categories").toList()
+                        val styles = categories.flatMap { it.required("styles").toList() }
+                        assertTrue(categories.isNotEmpty(), "$name $label should show categories")
+                        assertEquals(count, styles.size, "$name $label should show all styles")
+                        assertTrue(styles.all { it.required("name").asString().isNotBlank() }, "$name $label style names should be visible")
+                        displayedStyles += styles.size
+                    }
+                }
+                assertEquals(expected.values.sumOf { it.values.sum() }, displayedStyles)
+            }
+        }
+    }
+
+    @Test
     fun `local startup publishes Bryggetest and reports startup status`() {
         withMariaDb { jdbcUrl, password ->
             val logger = LoggerFactory.getLogger(LocalStartupStatus::class.java) as Logger
@@ -226,9 +371,32 @@ class BryggetestEndToEndIT {
                     password,
                     "local",
                     "--spring.liquibase.drop-first=true",
+                    "--spring.liquibase.change-log=classpath:db/changelog/db.changelog-local.json",
                     application = application,
                 ).use { context ->
                     val jdbc = context.getBean(JdbcTemplate::class.java)
+                    assertEquals(
+                        1,
+                        jdbc.queryForObject(
+                            "SELECT COUNT(*) FROM organizations WHERE id = '00000000-0000-0000-0000-000000000001' AND name = 'Demo-organisasjon' AND organization_number = '000000000'",
+                            Int::class.java,
+                        ),
+                    )
+                    assertEquals(
+                        0,
+                        jdbc.queryForObject("SELECT COUNT(*) FROM competitions WHERE organization_id IS NULL", Int::class.java),
+                    )
+                    assertEquals(
+                        2,
+                        jdbc.queryForObject(
+                            "SELECT COUNT(*) FROM competitions WHERE organization_id = '00000000-0000-0000-0000-000000000001'",
+                            Int::class.java,
+                        ),
+                    )
+                    assertEquals(
+                        0,
+                        jdbc.queryForObject("SELECT COUNT(*) FROM app_users WHERE email = 'axelwulff@mac.com'", Int::class.java),
+                    )
                     assertEquals(
                         1,
                         jdbc.queryForObject(
@@ -241,7 +409,7 @@ class BryggetestEndToEndIT {
                         ),
                     )
                     assertEquals(
-                        1,
+                        0,
                         jdbc.queryForObject(
                             """
                             SELECT COUNT(*) FROM app_users u
@@ -249,6 +417,13 @@ class BryggetestEndToEndIT {
                             JOIN user_roles r ON r.user_id = u.id
                             WHERE u.email = 'axelwulff@mac.com' AND r.role = 'BREWER'
                             """.trimIndent(),
+                            Int::class.java,
+                        ),
+                    )
+                    assertEquals(
+                        0,
+                        jdbc.queryForObject(
+                            "SELECT COUNT(*) FROM app_users u JOIN user_roles r ON r.user_id = u.id WHERE u.email = 'axelwulff@mac.com' AND r.role = 'MASTER'",
                             Int::class.java,
                         ),
                     )
@@ -344,7 +519,7 @@ class BryggetestEndToEndIT {
         jdbc: JdbcTemplate,
         competitions: CompetitionService,
         fixtureId: String,
-    ): UUID {
+    ) {
         val version =
             jdbc.queryForObject(
                 "SELECT version_id FROM competition_style_versions WHERE competition_id = ?",
@@ -353,7 +528,12 @@ class BryggetestEndToEndIT {
             )!!
         val owner = UUID.randomUUID()
         jdbc.update("INSERT INTO app_users (id, display_name) VALUES (?, 'Category test organizer')", owner.toString())
-        jdbc.update("INSERT INTO user_roles (user_id, role) VALUES (?, 'ORGANIZER')", owner.toString())
+        jdbc.update(
+            "INSERT INTO organization_memberships (id, organization_id, user_id, role) VALUES (?, ?, ?, 'ORGANIZER')",
+            UUID.randomUUID().toString(),
+            "00000000-0000-0000-0000-000000000001",
+            owner.toString(),
+        )
         val restricted =
             CompetitionWrite(
                 "Category selection check",
@@ -361,35 +541,40 @@ class BryggetestEndToEndIT {
                 styleCategorySelections = listOf(CompetitionCategorySelection(UUID.fromString(version), listOf(1))),
             )
         val competition = competitions.create(owner, restricted)
-        assertEquals(listOf(1), competition.styleVersions.single().categoryNumbers)
-        assertTrue(
-            competitions
-                .update(
-                    competition.id,
-                    owner,
-                    restricted.copy(
-                        styleVersionIds = emptyList(),
-                        styleCategorySelections = emptyList(),
-                    ),
-                ).styleVersions
-                .isEmpty(),
-        )
-        assertThrows(DataIntegrityViolationException::class.java) {
-            jdbc.update(
-                "INSERT INTO competition_style_categories (competition_id, version_id, category_number) VALUES (?, ?, 1)",
-                competition.id.toString(),
-                version,
+        try {
+            assertEquals(listOf(1), competition.styleVersions.single().categoryNumbers)
+            assertTrue(
+                competitions
+                    .update(
+                        competition.id,
+                        owner,
+                        restricted.copy(
+                            styleVersionIds = emptyList(),
+                            styleCategorySelections = emptyList(),
+                        ),
+                    ).styleVersions
+                    .isEmpty(),
             )
+            assertThrows(DataIntegrityViolationException::class.java) {
+                jdbc.update(
+                    "INSERT INTO competition_style_categories (competition_id, version_id, category_number) VALUES (?, ?, 1)",
+                    competition.id.toString(),
+                    version,
+                )
+            }
+            assertEquals(
+                listOf(1),
+                competitions
+                    .update(competition.id, owner, restricted)
+                    .styleVersions
+                    .single()
+                    .categoryNumbers,
+            )
+        } finally {
+            jdbc.update("DELETE FROM competitions WHERE id = ?", competition.id.toString())
+            jdbc.update("DELETE FROM organization_memberships WHERE user_id = ?", owner.toString())
+            jdbc.update("DELETE FROM app_users WHERE id = ?", owner.toString())
         }
-        assertEquals(
-            listOf(1),
-            competitions
-                .update(competition.id, owner, restricted)
-                .styleVersions
-                .single()
-                .categoryNumbers,
-        )
-        return competition.id
     }
 
     private fun runCommand(
