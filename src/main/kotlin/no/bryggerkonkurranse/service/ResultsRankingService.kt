@@ -6,7 +6,6 @@ import no.bryggerkonkurranse.entity.PublishedReview
 import no.bryggerkonkurranse.model.JudgingRound
 import no.bryggerkonkurranse.model.JudgingStage
 import no.bryggerkonkurranse.model.RankedBeerResult
-import no.bryggerkonkurranse.repository.JudgingPlanRepository
 import org.springframework.stereotype.Service
 import java.util.UUID
 
@@ -35,17 +34,19 @@ class ResultsRankingService {
                     }
                 if (completed.isEmpty()) return@mapNotNull null
                 val stage = completed.mapNotNull { rounds[it.roundId]?.stage }.maxOrNull()
-                val reviews = completed.map { it.toPublishedReview(rounds.getValue(it.roundId), judgeNumbers) }
+                val reviews = completed.map { assignment ->
+                    assignment.toPublishedReview(round = rounds.getValue(assignment.roundId), judgeNumbers = judgeNumbers)
+                }
                 val rankingReviews =
                     completed
                         .zip(reviews)
-                        .filter { (assignment, _) ->
+                        .filter { [assignment, _] ->
                             rounds[assignment.roundId]?.stage == stage
                         }.map { it.second }
-                ScoredBeer(beer, stage, reviews, rankingReviews)
+                ScoredBeer(entry = beer, stage = stage, reviews = reviews, rankingReviews = rankingReviews)
             }
         return Ranking(
-            rankedBeers(scoredBeers),
+            rankedBeers(beers = scoredBeers),
             beers.size - scoredBeers.size,
             beers.sumOf { beer -> assignmentsByEntry[checkNotNull(beer.id)].orEmpty().count { it.score == null } },
         )
@@ -65,9 +66,9 @@ class ResultsRankingService {
                     .orEmpty()
                     .filter {
                         it.roundId == round.id && it.score != null &&
-                            !eligibility.ineligibleForAssignment(id, round.id, checkNotNull(it.judge.id))
-                    }.map { it.toPublishedReview(round, judgeNumbers) }
-            if (reviews.isEmpty()) null else ScoredBeer(beer, round.stage, reviews, reviews)
+                                !eligibility.ineligibleForAssignment(entryId = id, roundId = round.id, judgeId = checkNotNull(it.judge.id))
+                    }.map { it.toPublishedReview(round = round, judgeNumbers = judgeNumbers) }
+            if (reviews.isEmpty()) null else ScoredBeer(entry = beer, stage = round.stage, reviews = reviews, rankingReviews = reviews)
         }
     }
 
@@ -105,7 +106,7 @@ class ResultsRankingService {
             ) {
                 position = index + 1
             }
-            ; RankedBeer(position, scored)
+            RankedBeer(position = position, scored = scored)
         }
     }
 

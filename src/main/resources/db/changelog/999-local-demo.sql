@@ -184,7 +184,7 @@ INSERT INTO judging_panels (id, competition_id, site_id, name)
 SELECT CONCAT('e6000000-0000-4000-8000-', LPAD(s.category_number * 10 + panel_number.seq, 12, '0')),
        s.competition_id,
        s.id,
-       CONCAT(CASE WHEN panel_number.seq = 1 THEN 'Panel Nord – ' ELSE 'Panel Sør – ' END, s.name)
+       CONCAT(IF(panel_number.seq = 1, 'Panel Nord – ', 'Panel Sør – '), s.name)
 FROM judging_sites s
          CROSS JOIN seq_1_to_2 panel_number
 WHERE s.competition_id = @test_competition;
@@ -199,7 +199,7 @@ FROM judging_sites s
          JOIN judging_sites source_site ON source_site.competition_id = @test_competition
     AND source_site.version_id = s.version_id AND source_site.category_number = s.category_number
          JOIN judging_panels source_panel ON source_panel.site_id = source_site.id
-    AND source_panel.name LIKE CASE WHEN panel_number.seq = 1 THEN 'Panel Nord%' ELSE 'Panel Sør%' END
+    AND source_panel.name LIKE IF(panel_number.seq = 1, 'Panel Nord%', 'Panel Sør%')
 WHERE s.competition_id = @current_competition;
 
 INSERT INTO judging_panel_members (panel_id, judge_id, member_position)

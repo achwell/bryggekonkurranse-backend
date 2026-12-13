@@ -7,12 +7,12 @@ import jakarta.persistence.Embedded
 import jakarta.persistence.Entity
 import jakarta.persistence.EnumType
 import jakarta.persistence.Enumerated
+import jakarta.persistence.FetchType
 import jakarta.persistence.GeneratedValue
 import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.JoinColumn
 import jakarta.persistence.OneToMany
-import jakarta.persistence.FetchType
 import jakarta.persistence.Table
 import jakarta.persistence.UniqueConstraint
 import no.bryggerkonkurranse.model.JudgeQualification
@@ -52,14 +52,14 @@ class User(
         protected set
 
     @OneToMany(mappedBy = "user", cascade = [jakarta.persistence.CascadeType.ALL], orphanRemoval = true, fetch = FetchType.LAZY)
-    val organizations: MutableSet<OrganizationMembership> = mutableSetOf()
+    var organizations: MutableSet<OrganizationMembership> = mutableSetOf()
 
     @ElementCollection
     @CollectionTable(name = "user_judge_qualifications", joinColumns = [JoinColumn(name = "user_id")])
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "qualification", nullable = false, length = 16)
-    val judgeQualifications: MutableSet<JudgeQualification> = mutableSetOf()
+    var judgeQualifications: MutableSet<JudgeQualification> = mutableSetOf()
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)

@@ -65,7 +65,7 @@ class CompetitionOrganizerAccessTest {
             )
             jdbc.execute("CREATE TABLE judging_site_judges (site_id CHAR(36), judge_id CHAR(36))")
             jdbc.execute(
-                "CREATE TABLE judging_rounds (id CHAR(36) PRIMARY KEY, site_id CHAR(36), stage VARCHAR(20), name VARCHAR(160), closed BOOLEAN DEFAULT FALSE, panel_managed BOOLEAN DEFAULT FALSE NOT NULL, panel_id CHAR(36))",
+                "CREATE TABLE judging_rounds (id CHAR(36) PRIMARY KEY, competition_id CHAR(36), site_id CHAR(36), stage VARCHAR(20), name VARCHAR(160), closed BOOLEAN DEFAULT FALSE, panel_managed BOOLEAN DEFAULT FALSE NOT NULL, panel_id CHAR(36))",
             )
             jdbc.execute(
                 "CREATE TABLE judging_panels (id CHAR(36) PRIMARY KEY, competition_id CHAR(36), site_id CHAR(36), name VARCHAR(160))",
@@ -82,7 +82,7 @@ class CompetitionOrganizerAccessTest {
                 PRIMARY KEY (round_id, judge_id)
             )""",
             )
-            jdbc.execute("CREATE TABLE judging_round_entries (round_id CHAR(36), entry_id CHAR(36))")
+            jdbc.execute("CREATE TABLE judging_round_entries (competition_id CHAR(36), round_id CHAR(36), entry_id CHAR(36))")
             jdbc.execute(
                 """CREATE TABLE competition_judge_numbers (
                 competition_id CHAR(36), judge_id CHAR(36), judge_number INT, PRIMARY KEY (competition_id, judge_id),
@@ -224,13 +224,14 @@ class CompetitionOrganizerAccessTest {
             jdbc.update("INSERT INTO judging_sites VALUES (?, ?, ?, ?, ?)", siteId, competitionId, versionId, 1, "Site")
             jdbc.update("INSERT INTO judging_site_judges VALUES (?, ?)", siteId, otherId)
             jdbc.update(
-                "INSERT INTO judging_rounds (id, site_id, stage, name) VALUES (?, ?, ?, ?)",
+                "INSERT INTO judging_rounds (id, competition_id, site_id, stage, name) VALUES (?, ?, ?, ?, ?)",
                 roundId,
+                competitionId,
                 siteId,
                 "PRELIMINARY",
                 "Round",
             )
-            jdbc.update("INSERT INTO judging_round_entries VALUES (?, ?)", roundId, entryId)
+            jdbc.update("INSERT INTO judging_round_entries (competition_id, round_id, entry_id) VALUES (?, ?, ?)", competitionId, roundId, entryId)
             val base = "/api/v1/competitions/$competitionId"
 
             fun getStatus(
@@ -584,7 +585,7 @@ class CompetitionOrganizerAccessTest {
                 styleId,
                 versionId,
             )
-            jdbc.update("INSERT INTO judging_round_entries VALUES (?, ?)", roundId, secondEntryId)
+            jdbc.update("INSERT INTO judging_round_entries (competition_id, round_id, entry_id) VALUES (?, ?, ?)", competitionId, roundId, secondEntryId)
             jdbc.update(
                 "INSERT INTO judging_assignments (id, entry_id, judge_id, round_id, score) VALUES (?, ?, ?, ?, ?)",
                 UUID.randomUUID().toString(),
@@ -611,9 +612,9 @@ class CompetitionOrganizerAccessTest {
             )
             var finalId: UUID? = null
             transaction.executeWithoutResult {
-                val final = service.createRound(competitionUuid, ownerUuid, nextRound)
-                assertEquals(listOf(UUID.fromString(entryId)), final.entryIds)
-                finalId = final.id
+                (val id, val entryIds) = service.createRound(competitionUuid, ownerUuid, nextRound)
+                assertEquals(listOf(UUID.fromString(entryId)), entryIds)
+                finalId = id
             }
             transaction.executeWithoutResult {
                 val failure =
@@ -750,9 +751,9 @@ class CompetitionOrganizerAccessTest {
                     assertEquals(404, updatePanel(owner, UUID.randomUUID()))
                     assertEquals(204, updatePanel(owner, panelId))
                     assertEquals(204, updatePanel(owner, panelId))
-                    val updated = plan.rounds(comp).single { it.id == created.id }
-                    assertEquals(panelId, updated.panelId)
-                    assertEquals(panelJudgeIds, updated.panelJudgeIds)
+                    (val panelJudgeIds1 = panelJudgeIds, val panelId1 = panelId) = plan.rounds(comp).single { it.id == created.id }
+                    assertEquals(panelId, panelId1)
+                    assertEquals(panelJudgeIds, panelJudgeIds1)
                     jdbc.update("DELETE FROM judging_panel_members WHERE panel_id = ? AND judge_id = ?", panelId.toString(), otherId)
                     assertEquals(panelJudgeIds.drop(1), plan.panels(comp).single().judgeIds)
                     assertEquals(panelJudgeIds, plan.rounds(comp).single { it.id == created.id }.panelJudgeIds)
@@ -834,9 +835,9 @@ class CompetitionOrganizerAccessTest {
                     .response
             assertEquals(201, automaticPanelResponse.status)
             val automaticPanel = mapper.readTree(automaticPanelResponse.contentAsByteArray)
-            val automaticSite = plan.sites(automaticSiteCompetition).single()
-            assertEquals(automaticSite.id.toString(), automaticPanel.required("siteId").asString())
-            assertEquals(panelJudgeIds.toSet(), automaticSite.judgeIds.toSet())
+            (val id, val judgeIds) = plan.sites(automaticSiteCompetition).single()
+            assertEquals(id.toString(), automaticPanel.required("siteId").asString())
+            assertEquals(panelJudgeIds.toSet(), judgeIds.toSet())
 
             val disqualificationCompetition = UUID.randomUUID()
             val disqualificationSite = UUID.randomUUID()
@@ -1220,7 +1221,7 @@ class CompetitionOrganizerAccessTest {
                 assertEquals(listOf(0, 0), peerRounds.map { it.required("myResults").size() })
                 assertEquals(List(2) { if (sharing) 1 else 0 }, peerRounds.map { it.required("categoryReviews").size() })
 
-                for ((path, roundName, otherRoundName) in listOf(
+                for ([path, roundName, otherRoundName] in listOf(
                     Triple(qualifyingPdf, "Qualification flight", "Final"),
                     Triple(publishedRoundPdf, "Final", "Qualification flight"),
                 )) {

@@ -3,9 +3,9 @@ package no.bryggerkonkurranse.resource
 import no.bryggerkonkurranse.configuration.ADMIN_ORGANIZATIONS_API_PATH
 import no.bryggerkonkurranse.configuration.AUTH_VERSION
 import no.bryggerkonkurranse.entity.Organization
+import no.bryggerkonkurranse.model.LockedWrite
 import no.bryggerkonkurranse.model.OrganizationView
 import no.bryggerkonkurranse.model.OrganizationWrite
-import no.bryggerkonkurranse.model.LockedWrite
 import no.bryggerkonkurranse.repository.OrganizationRepository
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.data.domain.Sort
@@ -36,7 +36,9 @@ class AdminOrganizationsResource(private val organizations: OrganizationReposito
     @Transactional
     fun create(@Validated @RequestBody body: OrganizationWrite): OrganizationView {
         try {
-            return organizations.saveAndFlush(Organization(body.name.trim(), body.organizationNumber, body.logoDataUrl)).toView()
+            return organizations.saveAndFlush(
+                Organization(name = body.name.trim(), organizationNumber = body.organizationNumber, logoDataUrl = body.logoDataUrl),
+            ).toView()
         } catch (failure: DataIntegrityViolationException) {
             throw ResponseStatusException(HttpStatus.CONFLICT, "Organization name already exists", failure)
         }
@@ -77,5 +79,12 @@ class AdminOrganizationsResource(private val organizations: OrganizationReposito
         }
     }
 
-    private fun Organization.toView() = OrganizationView(checkNotNull(id), name, organizationNumber, logoDataUrl, locked)
+    private fun Organization.toView() =
+        OrganizationView(
+            id = checkNotNull(id),
+            name = name,
+            organizationNumber = organizationNumber,
+            logoDataUrl = logoDataUrl,
+            locked = locked,
+        )
 }

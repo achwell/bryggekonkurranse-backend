@@ -49,7 +49,7 @@ class CompetitionResultsResource(
         @PathVariable competitionId: UUID,
         authentication: Authentication,
     ): ResponseEntity<PublishedCompetitionResults> =
-        ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(publishedResults.getPublished(competitionId, authentication.userId))
+        ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(publishedResults.getPublished(competitionId = competitionId, actorId = authentication.userId))
 
     @GetMapping("/{entryId}/judge-sheets.pdf", produces = [MediaType.APPLICATION_PDF_VALUE])
     @Operation(summary = "Download judge sheets for an entry")
@@ -68,7 +68,13 @@ class CompetitionResultsResource(
         @RequestParam(name = "roundId", required = false) roundId: String?,
     ): ResponseEntity<ByteArray> =
         pdfAttachment(
-            judgeSheets.downloadJudgeSheets(competitionId, entryId, authentication.userId, pdfLocale(lang, locale), roundId),
+            judgeSheets.downloadJudgeSheets(
+                competitionId = competitionId,
+                entryId = entryId,
+                actorId = authentication.userId,
+                locale = pdfLocale(lang = lang, locale = locale),
+                roundId = roundId,
+            ),
             "dommerskjema-$entryId.pdf",
         )
 
@@ -89,7 +95,13 @@ class CompetitionResultsResource(
         locale: Locale,
     ): ResponseEntity<ByteArray> =
         pdfAttachment(
-            judgeSheets.downloadClosedRoundJudgeSheets(competitionId, roundId, entryId, authentication.userId, pdfLocale(lang, locale)),
+            judgeSheets.downloadClosedRoundJudgeSheets(
+                competitionId = competitionId,
+                roundId = roundId,
+                entryId = entryId,
+                actorId = authentication.userId,
+                locale = pdfLocale(lang = lang, locale = locale),
+            ),
             "dommerskjema-$entryId.pdf",
         )
 
@@ -108,7 +120,11 @@ class CompetitionResultsResource(
         locale: Locale,
     ): ResponseEntity<ByteArray> =
         pdfAttachment(
-            judgeSheets.downloadCompetitionJudgeSheets(competitionId, authentication.userId, pdfLocale(lang, locale)),
+            judgeSheets.downloadCompetitionJudgeSheets(
+                competitionId = competitionId,
+                actorId = authentication.userId,
+                locale = pdfLocale(lang = lang, locale = locale),
+            ),
             "dommerskjema-konkurranse-$competitionId.pdf",
         )
 
@@ -118,7 +134,10 @@ class CompetitionResultsResource(
         authentication: Authentication,
         locale: Locale,
     ): ResponseEntity<ByteArray> =
-        pdfAttachment(reports.downloadPdf(competitionId, authentication.userId, locale), "konkurranserapport-$competitionId.pdf")
+        pdfAttachment(
+            reports.downloadPdf(competitionId = competitionId, actorId = authentication.userId, locale = locale),
+            "konkurranserapport-$competitionId.pdf",
+        )
 
     @GetMapping("/report.csv", produces = ["text/csv"])
     fun downloadCompetitionReportCsv(
@@ -133,7 +152,7 @@ class CompetitionResultsResource(
                 HttpHeaders.CONTENT_DISPOSITION,
                 "attachment; filename=konkurranserapport-$competitionId.csv",
             ).contentType(MediaType.parseMediaType("text/csv;charset=UTF-8"))
-            .body(reports.downloadCsv(competitionId, authentication.userId))
+            .body(reports.downloadCsv(competitionId = competitionId, actorId = authentication.userId))
 
     private fun pdfLocale(
         lang: String?,
@@ -181,7 +200,7 @@ class CompetitionResultsResource(
         @PathVariable competitionId: UUID,
         authentication: Authentication,
     ): ResponseEntity<CompetitionResultsPreview> =
-        ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(previews.preview(competitionId, authentication.userId))
+        ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(previews.preview(competitionId = competitionId, actorId = authentication.userId))
 
     @PostMapping("/publish")
     @Operation(summary = "Publish competition results")
@@ -189,7 +208,7 @@ class CompetitionResultsResource(
     fun publishCompetitionResults(
         @PathVariable competitionId: UUID,
         authentication: Authentication,
-    ) = publicationService.publish(competitionId, authentication.userId)
+    ) = publicationService.publish(competitionId = competitionId, actorId = authentication.userId)
 
     private val Authentication.userId: UUID
         get() = (principal as SessionUser).userId

@@ -101,15 +101,18 @@ class JudgeSheetLanguageTest {
 
     @Test
     fun `Norwegian sheet retains template and continuation`() {
-        val review = PublishedReview(16, "Long text ".repeat(500), "Finale", CompletedJudgeSheet(assessment, LocalDate.of(2026, 11, 25)))
+        val feedback = (1..1_500).joinToString(" ") { "longtext$it" }
+        val review = PublishedReview(16, feedback, "Finale", CompletedJudgeSheet(assessment, LocalDate.of(2026, 11, 25)))
         val bytes = renderer.render("Konkurranse", listOf(JudgeSheetGroup(id, style, listOf(review))), Locale.forLanguageTag("nb"))
         Loader.loadPDF(bytes).use { pdf ->
             val text = PDFTextStripper().getText(pdf)
             assertEquals("Dommerskjema – Konkurranse", pdf.documentInformation.title)
-            assertTrue(pdf.numberOfPages > 1)
+            assertTrue(pdf.numberOfPages > 2, "Long feedback should span multiple continuation pages")
             assertTrue(text.contains("Dommerskjema – fortsettelse"))
             assertTrue(text.contains("Prøve 123456781234"))
             assertTrue(text.contains("25.11.2026"))
+            assertTrue(text.contains("longtext1"))
+            assertTrue(text.contains("longtext1500"))
         }
     }
 }

@@ -6,10 +6,10 @@ import no.bryggerkonkurranse.entity.Organization
 import no.bryggerkonkurranse.entity.OrganizationMembership
 import no.bryggerkonkurranse.entity.User
 import no.bryggerkonkurranse.model.JudgeQualification
+import no.bryggerkonkurranse.model.OrganizationRegistration
 import no.bryggerkonkurranse.model.ProfileFields
 import no.bryggerkonkurranse.model.Registration
 import no.bryggerkonkurranse.model.Role
-import no.bryggerkonkurranse.model.OrganizationRegistration
 import no.bryggerkonkurranse.repository.LocalAccountRepository
 import no.bryggerkonkurranse.repository.OrganizationRepository
 import no.bryggerkonkurranse.repository.UserRepository
@@ -34,7 +34,7 @@ class AccountRegistrationService(
     @Transactional
     fun create(registration: Registration): User {
         val profile = registration.profile.normalized()
-        val user = User(profile.fullName().take(255), profile = profile.toEntity())
+        val user = User(displayName = profile.fullName().take(255), profile = profile.toEntity())
         val passwordHash = checkNotNull(passwords.encode(registration.password))
         val firstUser =
             jdbc.update(
@@ -42,20 +42,28 @@ class AccountRegistrationService(
             ) == 1
         user.roles.add(Role.BREWER)
         if (firstUser) user.roles.add(Role.MASTER)
-        saveWithUniqueEmail { accounts.saveAndFlush(LocalAccount(passwordHash, user)) }
+        saveWithUniqueEmail { accounts.saveAndFlush(LocalAccount(passwordHash = passwordHash, user = user)) }
         return user
     }
 
     @Transactional
     fun createOrganization(registration: OrganizationRegistration) {
         val user = create(registration.account)
-        val write = registration.organization
+        val (name, organizationNumber, logoDataUrl) = registration.organization
         val organization = try {
-            organizations.saveAndFlush(Organization(write.name.trim(), write.organizationNumber, write.logoDataUrl))
+            organizations.saveAndFlush(
+                Organization(name = name.trim(), organizationNumber = organizationNumber, logoDataUrl = logoDataUrl),
+            )
         } catch (failure: DataIntegrityViolationException) {
             throw ResponseStatusException(HttpStatus.CONFLICT, "Organization name or number already exists", failure)
         }
-        user.organizations.add(OrganizationMembership(organization, user, no.bryggerkonkurranse.model.OrganizationRole.ADMIN))
+        user.organizations.add(
+            OrganizationMembership(
+                organization = organization,
+                user = user,
+                role = no.bryggerkonkurranse.model.OrganizationRole.ADMIN,
+            ),
+        )
         users.saveAndFlush(user)
     }
 

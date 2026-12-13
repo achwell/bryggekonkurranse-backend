@@ -97,7 +97,7 @@ class MergeStyleImportTest {
 
     private fun MergedStyleImport.style() =
         version.categories
-            .single()!!
+            .single()
             .styles
-            .single()!!
+            .single()
 }

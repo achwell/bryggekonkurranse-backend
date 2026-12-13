@@ -11,9 +11,6 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.springframework.context.ConfigurableApplicationContext
-import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
-import org.springframework.test.web.servlet.setup.MockMvcBuilders
-import org.springframework.web.context.WebApplicationContext
 import tools.jackson.databind.ObjectMapper
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -26,18 +23,17 @@ class JacksonCollectionNullTest {
 
     @Test
     fun `explicit null and missing collection and map fields deserialize to empty defaults`() {
-        val nullCollections =
-            mapper.readValue(
-                """{"name":"Test","styleVersionIds":null,"styleCategorySelections":null,"fieldValues":null}""",
-                CompetitionWrite::class.java,
-            )
-        assertEquals(emptyList<Any>(), nullCollections.styleVersionIds)
-        assertEquals(emptyList<Any>(), nullCollections.styleCategorySelections)
+        (val styleVersionIds, val styleCategorySelections) = mapper.readValue(
+            """{"name":"Test","styleVersionIds":null,"styleCategorySelections":null,"fieldValues":null}""",
+            CompetitionWrite::class.java,
+        )
+        assertEquals(emptyList<Any>(), styleVersionIds)
+        assertEquals(emptyList<Any>(), styleCategorySelections)
 
-        val missingCollections = mapper.readValue("""{"name":"Test"}""", CompetitionWrite::class.java)
-        assertEquals(emptyList<Any>(), missingCollections.styleVersionIds)
-        assertEquals(JudgingStage.entries, missingCollections.judgingStages)
-        assertEquals(CompetitionStatus.PLANNING, missingCollections.status)
+        (val styleVersionIds1 = styleVersionIds, val judgingStages, val status) = mapper.readValue("""{"name":"Test"}""", CompetitionWrite::class.java)
+        assertEquals(emptyList<Any>(), styleVersionIds1)
+        assertEquals(JudgingStage.entries, judgingStages)
+        assertEquals(CompetitionStatus.PLANNING, status)
 
         val nullMap =
             mapper.readValue(

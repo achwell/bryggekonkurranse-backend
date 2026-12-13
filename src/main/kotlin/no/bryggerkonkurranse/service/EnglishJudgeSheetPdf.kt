@@ -38,8 +38,7 @@ class EnglishJudgeSheetPdf(
                         .take(12)
                         .uppercase()
                 reviews.forEachIndexed { index, review ->
-                    val sheet = checkNotNull(review.sheet)
-                    val a = sheet.assessment
+                    (val a = assessment, val date) = checkNotNull(review.sheet)
                     val sections = mutableListOf<Pair<String, String>>()
 
                     fun add(
@@ -59,32 +58,32 @@ class EnglishJudgeSheetPdf(
                         item: JudgeCriterion,
                         maximum: Int,
                     ) {
-                        add(key, "${checkNotNull(item.score).toInt()} / $maximum")
-                        add("feedback", item.description)
-                        add("reasonForDeduction", item.deduction)
+                        add(key = key, value = "${checkNotNull(item.score).toInt()} / $maximum")
+                        add(key = "feedback", value = item.description)
+                        add(key = "reasonForDeduction", value = item.deduction)
                     }
-                    add("competition", competition)
+                    add(key = "competition", value = competition)
                     sections.add(messages.text(locale, "sampleCode", mapOf("code" to code)) to "")
-                    add("competitionCategory", style.categoryName)
+                    add(key = "competitionCategory", value = style.categoryName)
                     val styleCode = if (style.code.matches(Regex("[MC]\\d+[A-Z]"))) style.code else "${style.categoryNumber}${style.code}"
-                    add("styleLabel", "$styleCode · ${style.name}")
-                    add("roundName", review.roundName)
-                    add("date", sheet.date.format(DateTimeFormatter.ofPattern("dd/MM/uuuu")))
-                    add("judgeQualification", option(a.qualification, "norbrygg", "bjcp", "shbf", "other", "notCertified"))
+                    add(key = "styleLabel", value = "$styleCode · ${style.name}")
+                    add(key = "roundName", value = review.roundName)
+                    add(key = "date", value = date.format(DateTimeFormatter.ofPattern("dd/MM/uuuu")))
+                    add(key = "judgeQualification", value = option(a.qualification, "norbrygg", "bjcp", "shbf", "other", "notCertified"))
                     add(
-                        "judge",
-                        review.judgeLabel(showJudgeNames, index + 1) {
+                        key = "judge",
+                        value = review.judgeLabel(showJudgeNames = showJudgeNames, fallbackNumber = index + 1) {
                             messages.text(locale, "backendPdfAnonymous", mapOf("number" to it))
                         },
                     )
-                    add("container", option(a.container, "glassBottle", "petBottle", "can"))
-                    add("fillLevel", option(a.fill, "lowLevel", "normal", "high", "filledToTheTop"))
-                    add("feedback", a.containerComment)
-                    criterion("aromaBouquet", a.aroma, 15)
-                    criterion("appearance", a.appearance, 5)
+                    add(key = "container", value = option(a.container, "glassBottle", "petBottle", "can"))
+                    add(key = "fillLevel", value = option(a.fill, "lowLevel", "normal", "high", "filledToTheTop"))
+                    add(key = "feedback", value = a.containerComment)
+                    criterion(key = "aromaBouquet", item = a.aroma, maximum = 15)
+                    criterion(key = "appearance", item = a.appearance, maximum = 5)
                     add(
-                        "color",
-                        option(
+                        key = "color",
+                        value = option(
                             a.color,
                             "paleStraw",
                             "straw",
@@ -100,17 +99,23 @@ class EnglishJudgeSheetPdf(
                             "red",
                         ),
                     )
-                    add("clarity", option(a.clarity, "clear", "slightHaze", "moderateHaze", "heavyHaze", "opaque"))
-                    add("particles", label(if (a.particles) "backendPdfYes" else "backendPdfNo"))
-                    criterion("flavor", a.flavor, 25)
-                    criterion("mouthfeel", a.mouthfeel, 5)
-                    add("body", option(a.body, "light", "medium", "full"))
-                    add("carbonation", option(a.carbonation, "flat", "lowLevel", "mediumLevel", "high", "overCarbonated"))
-                    add("feedback", review.feedback)
+                    add(key = "clarity", value = option(a.clarity, "clear", "slightHaze", "moderateHaze", "heavyHaze", "opaque"))
+                    add(key = "particles", value = label(if (a.particles) "backendPdfYes" else "backendPdfNo"))
+                    criterion(key = "flavor", item = a.flavor, maximum = 25)
+                    criterion(key = "mouthfeel", item = a.mouthfeel, maximum = 5)
+                    add(key = "body", value = option(a.body, "light", "medium", "full"))
+                    add(key = "carbonation", value = option(a.carbonation, "flat", "lowLevel", "mediumLevel", "high", "overCarbonated"))
+                    add(key = "feedback", value = review.feedback)
                     sections.add(
                         messages.text(locale, "totalScoreValue", mapOf("score" to review.score.toString(), "maximum" to "50")) to "",
                     )
-                    writeReview(document, font, label("judgingSheet"), code, sections)
+                    writeReview(
+                        document = document,
+                        font = font,
+                        title = label("judgingSheet"),
+                        code = code,
+                        sections = sections,
+                    )
                 }
             }
             ByteArrayOutputStream().use { output ->
@@ -155,7 +160,7 @@ class EnglishJudgeSheetPdf(
         val wrapper = PdfTextWrap(font)
         try {
             newPage()
-            sections.forEach { (name, value) ->
+            sections.forEach { [name, value] ->
                 if (y < 82f) newPage()
                 text(name, 48f, y, 11f)
                 y -= 15f

@@ -6,21 +6,21 @@ import jakarta.persistence.Embeddable
 @Embeddable
 data class ProfileFields(
     @field:Column(length = 100)
-    val firstName: String? = null,
+    var firstName: String? = null,
     @field:Column(length = 100)
-    val middleName: String? = null,
+    var middleName: String? = null,
     @field:Column(length = 100)
-    val lastName: String? = null,
+    var lastName: String? = null,
     @field:Column(length = 255)
-    val address: String? = null,
+    var address: String? = null,
     @field:Column(length = 20)
-    val zip: String? = null,
+    var zip: String? = null,
     @field:Column(length = 100)
-    val city: String? = null,
+    var city: String? = null,
     @field:Column(length = 32)
-    val phone: String? = null,
+    var phone: String? = null,
     @field:Column(length = 254)
-    val email: String? = null,
+    var email: String? = null,
     @field:Column(length = 160)
-    val breweryName: String? = null,
+    var breweryName: String? = null,
 )

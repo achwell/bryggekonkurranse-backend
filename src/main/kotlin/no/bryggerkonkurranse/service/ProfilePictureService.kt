@@ -36,7 +36,7 @@ class ProfilePictureService(
                 ProfilePictureSource.CUSTOM -> "$AUTH_V1_PATH/me/picture?v=$revision"
                 ProfilePictureSource.NONE -> null
             }
-        return PictureSelection(source, url, revision != null)
+        return PictureSelection(source = source, url = url, customAvailable = revision != null)
     }
 
     fun customPicture(user: User): ByteArray? =

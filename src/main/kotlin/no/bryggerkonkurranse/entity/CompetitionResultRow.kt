@@ -27,19 +27,19 @@ import java.util.UUID
 class CompetitionResultRow(
     @field:ManyToOne(fetch = FetchType.LAZY, optional = false)
     @field:JoinColumn(name = "publication_id", nullable = false)
-    @field:OnDelete(action = OnDeleteAction.CASCADE) val publication: CompetitionResultPublication,
+    @field:OnDelete(action = OnDeleteAction.CASCADE) var publication: CompetitionResultPublication,
     @field:JdbcTypeCode(SqlTypes.CHAR)
-    @field:Column(nullable = false, length = 36) val entryId: UUID,
+    @field:Column(nullable = false, length = 36) var entryId: UUID,
     @field:JdbcTypeCode(SqlTypes.CHAR)
-    @field:Column(nullable = false, length = 36) val brewerId: UUID,
-    @field:Column(nullable = false) val placing: Int,
-    @field:Column(nullable = false, length = 160) val entryName: String,
-    @field:Column(nullable = false) val averageScore: Double,
-    @field:Column(nullable = false) val reviewCount: Int,
-    @field:Embedded val style: RegisteredBeerStyle,
+    @field:Column(nullable = false, length = 36) var brewerId: UUID,
+    @field:Column(nullable = false) var placing: Int,
+    @field:Column(nullable = false, length = 160) var entryName: String,
+    @field:Column(nullable = false) var averageScore: Double,
+    @field:Column(nullable = false) var reviewCount: Int,
+    @field:Embedded var style: RegisteredBeerStyle,
     @field:Enumerated(EnumType.STRING)
-    @field:Column(length = 16) val judgingStage: JudgingStage?,
-    @field:Column(length = 255) val breweryName: String? = null,
+    @field:Column(length = 16) var judgingStage: JudgingStage?,
+    @field:Column(length = 255) var breweryName: String? = null,
 ) {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -54,5 +54,5 @@ class CompetitionResultRow(
     @ElementCollection
     @CollectionTable(name = "competition_result_reviews", joinColumns = [JoinColumn(name = "result_id")])
     @OrderColumn(name = "review_order")
-    val reviews: MutableList<PublishedReview> = mutableListOf()
+    var reviews: MutableList<PublishedReview> = mutableListOf()
 }

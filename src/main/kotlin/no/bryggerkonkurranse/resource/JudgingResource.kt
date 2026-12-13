@@ -51,7 +51,7 @@ class JudgingResource(
         @PathVariable entryId: UUID,
         authentication: Authentication,
         @Valid @RequestBody body: DisqualificationWrite,
-    ) = plan.disqualify(competitionId, authentication.userId, entryId, body)
+    ) = plan.disqualify(competitionId = competitionId, actorId = authentication.userId, entryId = entryId, body = body)
 
     @DeleteMapping("/judging/entries/{entryId}/disqualification")
     @Operation(summary = "Reinstate a disqualified competition entry")
@@ -60,7 +60,7 @@ class JudgingResource(
         @PathVariable competitionId: UUID,
         @PathVariable entryId: UUID,
         authentication: Authentication,
-    ) = plan.reinstate(competitionId, authentication.userId, entryId)
+    ) = plan.reinstate(competitionId = competitionId, actorId = authentication.userId, entryId = entryId)
 
     @GetMapping("/judging")
     @Operation(summary = "Get the judging workspace")
@@ -68,7 +68,7 @@ class JudgingResource(
         @PathVariable competitionId: UUID,
         authentication: Authentication,
     ): ResponseEntity<JudgingWorkspace> =
-        ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(judging.workspace(competitionId, authentication.userId))
+        ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(judging.workspace(competitionId = competitionId, actorId = authentication.userId))
 
     @PostMapping("/judging")
     @Operation(summary = "Assign a judge to an entry")
@@ -77,7 +77,7 @@ class JudgingResource(
         @PathVariable competitionId: UUID,
         authentication: Authentication,
         @Valid @RequestBody body: AssignJudge,
-    ): OrganizerAssignment = judging.assign(competitionId, authentication.userId, body)
+    ): OrganizerAssignment = judging.assign(competitionId = competitionId, actorId = authentication.userId, body = body)
 
     @DeleteMapping("/judging/{assignmentId}")
     @Operation(summary = "Remove a judge assignment")
@@ -86,7 +86,7 @@ class JudgingResource(
         @PathVariable competitionId: UUID,
         @PathVariable assignmentId: UUID,
         authentication: Authentication,
-    ) = judging.remove(competitionId, authentication.userId, assignmentId)
+    ) = judging.remove(competitionId = competitionId, actorId = authentication.userId, assignmentId = assignmentId)
 
     @PutMapping("/judging/sites/{siteId}")
     @Operation(summary = "Update a judging site")
@@ -95,7 +95,7 @@ class JudgingResource(
         @PathVariable siteId: UUID,
         authentication: Authentication,
         @Valid @RequestBody body: JudgingSiteWrite,
-    ): JudgingSite = plan.updateSite(competitionId, authentication.userId, siteId, body)
+    ): JudgingSite = plan.updateSite(competitionId = competitionId, actorId = authentication.userId, siteId = siteId, body = body)
 
     @PostMapping("/judging/rounds")
     @Operation(summary = "Create a judging round")
@@ -104,7 +104,7 @@ class JudgingResource(
         @PathVariable competitionId: UUID,
         authentication: Authentication,
         @Valid @RequestBody body: JudgingRoundWrite,
-    ): JudgingRound = plan.createRound(competitionId, authentication.userId, body)
+    ): JudgingRound = plan.createRound(competitionId = competitionId, actorId = authentication.userId, body = body)
 
     @PostMapping("/judging/panels")
     @Operation(summary = "Create a judging panel")
@@ -113,7 +113,7 @@ class JudgingResource(
         @PathVariable competitionId: UUID,
         authentication: Authentication,
         @Valid @RequestBody body: JudgingPanelWrite,
-    ): JudgingPanel = plan.createPanel(competitionId, authentication.userId, body)
+    ): JudgingPanel = plan.createPanel(competitionId = competitionId, actorId = authentication.userId, body = body)
 
     @PutMapping("/judging/panels/{panelId}")
     @Operation(summary = "Update a judging panel")
@@ -122,7 +122,7 @@ class JudgingResource(
         @PathVariable panelId: UUID,
         authentication: Authentication,
         @Valid @RequestBody body: JudgingPanelWrite,
-    ): JudgingPanel = plan.updatePanel(competitionId, authentication.userId, panelId, body)
+    ): JudgingPanel = plan.updatePanel(competitionId = competitionId, actorId = authentication.userId, panelId = panelId, body = body)
 
     @DeleteMapping("/judging/panels/{panelId}")
     @Operation(summary = "Delete a judging panel")
@@ -131,7 +131,7 @@ class JudgingResource(
         @PathVariable competitionId: UUID,
         @PathVariable panelId: UUID,
         authentication: Authentication,
-    ) = plan.deletePanel(competitionId, authentication.userId, panelId)
+    ) = plan.deletePanel(competitionId = competitionId, actorId = authentication.userId, panelId = panelId)
 
     @PutMapping("/judging/rounds/{roundId}/panel")
     @Operation(summary = "Assign a panel to a judging round")
@@ -141,7 +141,7 @@ class JudgingResource(
         @PathVariable roundId: UUID,
         authentication: Authentication,
         @Valid @RequestBody body: JudgingPanelAssignment,
-    ) = plan.assignPanel(competitionId, authentication.userId, roundId, body.panelId)
+    ) = plan.assignPanel(competitionId = competitionId, actorId = authentication.userId, roundId = roundId, panelId = body.panelId)
 
     @DeleteMapping("/judging/rounds/{roundId}")
     @Operation(summary = "Delete a judging round")
@@ -150,7 +150,7 @@ class JudgingResource(
         @PathVariable competitionId: UUID,
         @PathVariable roundId: UUID,
         authentication: Authentication,
-    ) = plan.deleteRound(competitionId, authentication.userId, roundId)
+    ) = plan.deleteRound(competitionId = competitionId, actorId = authentication.userId, roundId = roundId)
 
     @PostMapping("/judging/rounds/{roundId}/close")
     @Operation(summary = "Close a judging round")
@@ -159,7 +159,7 @@ class JudgingResource(
         @PathVariable competitionId: UUID,
         @PathVariable roundId: UUID,
         authentication: Authentication,
-    ) = plan.closeRound(competitionId, authentication.userId, roundId)
+    ) = plan.closeRound(competitionId = competitionId, actorId = authentication.userId, roundId = roundId)
 
     @GetMapping("/judge-assignments")
     @Operation(summary = "List the current judge's assignments")
@@ -167,7 +167,7 @@ class JudgingResource(
         @PathVariable competitionId: UUID,
         authentication: Authentication,
     ): ResponseEntity<List<JudgeAssignment>> =
-        ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(judging.assignedBeers(competitionId, authentication.userId))
+        ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(judging.assignedBeers(competitionId = competitionId, judgeId = authentication.userId))
 
     @PutMapping("/judge-assignments/{assignmentId}")
     @Operation(summary = "Save a judge review")
@@ -176,7 +176,7 @@ class JudgingResource(
         @PathVariable assignmentId: UUID,
         authentication: Authentication,
         @Valid @RequestBody body: JudgeReviewWrite,
-    ): JudgeAssignment = judging.review(competitionId, authentication.userId, assignmentId, body)
+    ): JudgeAssignment = judging.review(competitionId = competitionId, judgeId = authentication.userId, assignmentId = assignmentId, body = body)
 
     @PutMapping("/judge-assignments/{assignmentId}/disqualification")
     @Operation(summary = "Disqualify an assigned entry")
@@ -186,7 +186,7 @@ class JudgingResource(
         @PathVariable assignmentId: UUID,
         authentication: Authentication,
         @Valid @RequestBody body: DisqualificationWrite,
-    ) = judging.disqualify(competitionId, authentication.userId, assignmentId, body)
+    ) = judging.disqualify(competitionId = competitionId, judgeId = authentication.userId, assignmentId = assignmentId, body = body)
 
     private val Authentication.userId: UUID
         get() = (principal as SessionUser).userId

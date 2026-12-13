@@ -1,9 +1,9 @@
 package no.bryggerkonkurranse
 
-import jakarta.servlet.Filter
 import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
+import jakarta.servlet.Filter
 import no.bryggerkonkurranse.configuration.LocalStartupStatus
 import no.bryggerkonkurranse.model.CompetitionCategorySelection
 import no.bryggerkonkurranse.model.CompetitionWrite
@@ -28,13 +28,13 @@ import org.springframework.context.ConfigurableApplicationContext
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.dao.TransientDataAccessResourceException
 import org.springframework.jdbc.core.JdbcTemplate
-import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.mock.web.MockHttpSession
+import org.springframework.scheduling.annotation.Scheduled
+import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.setup.DefaultMockMvcBuilder
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
-import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.web.context.WebApplicationContext
 import tools.jackson.databind.ObjectMapper
 import java.net.InetAddress
@@ -324,14 +324,14 @@ class BryggetestEndToEndIT {
                 )
                 assertTrue(listed.keys.containsAll(expected.keys), "All bundled style guides should appear in the API")
                 var displayedStyles = 0
-                for ((name, expectedVersions) in expected) {
+                for ([name, expectedVersions] in expected) {
                     val guideId = listed.getValue(name).required("id").asString()
                     val guideResponse =
                         mvc.perform(get("/api/v1/style-guidelines/$guideId").session(authenticated)).andReturn().response
                     assertEquals(200, guideResponse.status, name)
                     val versions = mapper.readTree(guideResponse.contentAsByteArray).required("versions").toList().associateBy { it.required("label").asString() }
                     assertTrue(versions.keys.containsAll(expectedVersions.keys), "$name should list each bundled version")
-                    for ((label, count) in expectedVersions) {
+                    for ([label, count] in expectedVersions) {
                         val versionId = versions.getValue(label).required("id").asString()
                         val versionResponse =
                             mvc
@@ -540,13 +540,13 @@ class BryggetestEndToEndIT {
                 styleVersionIds = listOf(UUID.fromString(version)),
                 styleCategorySelections = listOf(CompetitionCategorySelection(UUID.fromString(version), listOf(1))),
             )
-        val competition = competitions.create(owner, restricted)
+        (val id, val styleVersions) = competitions.create(owner, restricted)
         try {
-            assertEquals(listOf(1), competition.styleVersions.single().categoryNumbers)
+            assertEquals(listOf(1), styleVersions.single().categoryNumbers)
             assertTrue(
                 competitions
                     .update(
-                        competition.id,
+                        id,
                         owner,
                         restricted.copy(
                             styleVersionIds = emptyList(),
@@ -558,20 +558,20 @@ class BryggetestEndToEndIT {
             assertThrows(DataIntegrityViolationException::class.java) {
                 jdbc.update(
                     "INSERT INTO competition_style_categories (competition_id, version_id, category_number) VALUES (?, ?, 1)",
-                    competition.id.toString(),
+                    id.toString(),
                     version,
                 )
             }
             assertEquals(
                 listOf(1),
                 competitions
-                    .update(competition.id, owner, restricted)
+                    .update(id, owner, restricted)
                     .styleVersions
                     .single()
                     .categoryNumbers,
             )
         } finally {
-            jdbc.update("DELETE FROM competitions WHERE id = ?", competition.id.toString())
+            jdbc.update("DELETE FROM competitions WHERE id = ?", id.toString())
             jdbc.update("DELETE FROM organization_memberships WHERE user_id = ?", owner.toString())
             jdbc.update("DELETE FROM app_users WHERE id = ?", owner.toString())
         }

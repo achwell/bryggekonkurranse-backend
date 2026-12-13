@@ -39,14 +39,14 @@ class BeerEntryResource(
         @PathVariable competitionId: UUID,
         authentication: Authentication,
     ): ResponseEntity<List<BeerEntryDetails>> =
-        ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(entries.list(competitionId, authentication.userId))
+        ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(entries.list(competitionId = competitionId, brewerId = authentication.userId))
 
     @GetMapping("/styles")
     @Operation(summary = "List styles available for competition entries")
     fun listEntryStyles(
         @PathVariable competitionId: UUID,
         authentication: Authentication,
-    ): List<EntryStyleOption> = entries.listStyles(competitionId, authentication.userId)
+    ): List<EntryStyleOption> = entries.listStyles(competitionId = competitionId, brewerId = authentication.userId)
 
     @GetMapping("/styles/{styleId}/fields")
     @Operation(summary = "Get custom entry fields for a style")
@@ -55,7 +55,13 @@ class BeerEntryResource(
         @PathVariable styleId: UUID,
         @RequestParam(required = false) entryId: UUID?,
         authentication: Authentication,
-    ): EntryFieldOptions = entries.fieldOptions(competitionId, authentication.userId, styleId, entryId)
+    ): EntryFieldOptions =
+        entries.fieldOptions(
+            competitionId = competitionId,
+            brewerId = authentication.userId,
+            styleId = styleId,
+            entryId = entryId,
+        )
 
     @PostMapping
     @Operation(summary = "Create a beer entry")
@@ -64,7 +70,7 @@ class BeerEntryResource(
         @PathVariable competitionId: UUID,
         authentication: Authentication,
         @Valid @RequestBody body: BeerEntryWrite,
-    ): BeerEntryDetails = entries.create(competitionId, authentication.userId, body)
+    ): BeerEntryDetails = entries.create(competitionId = competitionId, brewerId = authentication.userId, body = body)
 
     @PutMapping("/{entryId}")
     @Operation(summary = "Update a beer entry")
@@ -73,7 +79,7 @@ class BeerEntryResource(
         @PathVariable entryId: UUID,
         authentication: Authentication,
         @Valid @RequestBody body: BeerEntryWrite,
-    ): BeerEntryDetails = entries.update(competitionId, authentication.userId, entryId, body)
+    ): BeerEntryDetails = entries.update(competitionId = competitionId, brewerId = authentication.userId, entryId = entryId, body = body)
 
     @DeleteMapping("/{entryId}")
     @Operation(summary = "Delete a beer entry")
@@ -82,7 +88,7 @@ class BeerEntryResource(
         @PathVariable competitionId: UUID,
         @PathVariable entryId: UUID,
         authentication: Authentication,
-    ) = entries.delete(competitionId, authentication.userId, entryId)
+    ) = entries.delete(competitionId = competitionId, brewerId = authentication.userId, entryId = entryId)
 
     private val Authentication.userId: UUID
         get() = (principal as SessionUser).userId

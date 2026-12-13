@@ -33,7 +33,7 @@ class AdminUsersAccessTest {
             jdbc.execute("CREATE TABLE profile_pictures (user_id CHAR(36) PRIMARY KEY, revision CHAR(36), content BLOB)")
             jdbc.update("INSERT INTO registration_state VALUES ('00000000-0000-0000-0000-000000000001', FALSE)")
             val mapper = context.getBean(ObjectMapper::class.java)
-            for ((language, expected) in listOf(
+            for ([language, expected] in listOf(
                 "en" to "Sign in",
                 "en-GB" to "Sign in",
                 "EN_us" to "Sign in",
@@ -130,9 +130,9 @@ class AdminUsersAccessTest {
             )
             val admin = login("admin-test@example.test")
             val adminId = jdbc.queryForObject("SELECT id FROM app_users WHERE email = ?", String::class.java, "admin-test@example.test")!!
-            val organizationId = java.util.UUID.randomUUID().toString()
+            val organizationId = UUID.randomUUID().toString()
             jdbc.update("INSERT INTO organizations (id, name, organization_number, locked) VALUES (?, 'Test organization', '111111111', FALSE)", organizationId)
-            jdbc.update("INSERT INTO organization_memberships (id, organization_id, user_id, role) VALUES (?, ?, ?, 'ADMIN')", java.util.UUID.randomUUID().toString(), organizationId, adminId)
+            jdbc.update("INSERT INTO organization_memberships (id, organization_id, user_id, role) VALUES (?, ?, ?, 'ADMIN')", UUID.randomUUID().toString(), organizationId, adminId)
             val demoOrganizationId = "00000000-0000-0000-0000-000000000001"
             jdbc.update("INSERT INTO organizations (id, name, organization_number, locked) VALUES (?, 'Demo-organisasjon', '000000000', FALSE)", demoOrganizationId)
             val createdOrganization = mvc.perform(
@@ -259,7 +259,7 @@ class AdminUsersAccessTest {
             val second = listed.single { it.required("profile").required("email").asString() == "admin-created-brewer@example.test" }
             assertEquals(listOf("BREWER"), second.required("roles").toList().map { it.asString() })
             val id = UUID.fromString(second.required("id").asString())
-            jdbc.update("INSERT INTO organization_memberships (id, organization_id, user_id, role) VALUES (?, ?, ?, 'JUDGE')", java.util.UUID.randomUUID().toString(), organizationId, id.toString())
+            jdbc.update("INSERT INTO organization_memberships (id, organization_id, user_id, role) VALUES (?, ?, ?, 'JUDGE')", UUID.randomUUID().toString(), organizationId, id.toString())
             assertEquals(
                 403,
                 mvc

@@ -83,7 +83,7 @@ class BeerEntryService(
         if (versions.isEmpty()) return emptyList()
         return styles
             .listForVersions(versions, guidelineSettings.defaultGuidelineId())
-            .filter { competition.allowsCategory(it.versionId, it.categoryNumber) }
+            .filter { (val versionId, val categoryNumber) -> competition.allowsCategory(versionId, categoryNumber) }
     }
 
     fun fieldOptions(
@@ -94,12 +94,12 @@ class BeerEntryService(
     ): EntryFieldOptions {
         requireBrewer(users.findById(brewerId).orElse(null))
         val competition = competitions.findDetailsById(competitionId) ?: throw notFound()
-        val entry = entryId?.let { ownEntry(competitionId, brewerId, it) }
-        val style = entry?.catalogStyle?.takeIf { it.id == styleId } ?: resolveStyle(competition, styleId)
+        val entry = entryId?.let { ownEntry(competitionId = competitionId, brewerId = brewerId, entryId = it) }
+        val style = entry?.catalogStyle?.takeIf { it.id == styleId } ?: resolveStyle(competition = competition, styleId = styleId)
         val fields = style.entryFields
         val versionId = checkNotNull(style.category.version.id)
         val choices = if (fields.any { it.type == StyleEntryFieldType.BASE_STYLE }) styles.baseStyles(versionId) else emptyList()
-        return EntryFieldOptions(fields.map { it.toModel() }, choices)
+        return EntryFieldOptions(fields = fields.map { it.toModel() }, baseStyles = choices)
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -118,11 +118,18 @@ class BeerEntryService(
         ) {
             throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendEntriesClosed"))
         }
-        val style = resolveStyle(competition, body.styleId, lock = true)
-        requireNoJudgeAssignment(competitionId, brewerId, style.category(), rounds)
-        val entry = BeerEntry(competition, brewer, body.name.trim(), body.description?.trim(), style)
-        entry.measurements = body.measurements(entry.beverageType, required = true)
-        entry.fieldValues.addAll(recordFields(style, body.fieldValues))
+        val style = resolveStyle(competition = competition, styleId = body.styleId, lock = true)
+        requireNoJudgeAssignment(competitionId = competitionId, brewerId = brewerId, category = style.category(), rounds = rounds)
+        val entry =
+            BeerEntry(
+                competition = competition,
+                brewer = brewer,
+                name = body.name.trim(),
+                description = body.description?.trim(),
+                catalogStyle = style,
+            )
+        entry.measurements = body.measurements(type = entry.beverageType, required = true)
+        entry.fieldValues.addAll(recordFields(style = style, submitted = body.fieldValues))
         return entries.saveAndFlush(entry).toDetails().also { judgingPlan.syncSites(competitionId) }
     }
 
@@ -136,7 +143,7 @@ class BeerEntryService(
         requireBrewer(users.lockById(brewerId))
         val competition = lockCompetition(competitionId)
         requireEntryRegistration(competition)
-        val entry = ownEntry(competitionId, brewerId, entryId)
+        val entry = ownEntry(competitionId = competitionId, brewerId = brewerId, entryId = entryId)
         requireOpenRegistration(competition.registrationDeadline)
         if (entry.catalogStyle.id != body.styleId) {
             if (judgingPlan.entryIsScheduled(entryId)) {
@@ -145,25 +152,30 @@ class BeerEntryService(
             if (competition.stages().first() != JudgingStage.PRELIMINARY && judgingPlan.rounds(competitionId).isNotEmpty()) {
                 throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendStyleLockedAfterFinal"))
             }
-            val style = resolveStyle(competition, body.styleId, lock = true)
+            val style = resolveStyle(competition = competition, styleId = body.styleId, lock = true)
             if (style.category() != entry.catalogStyle.category()) {
-                requireNoJudgeAssignment(competitionId, brewerId, style.category(), judgingPlan.rounds(competitionId))
+                requireNoJudgeAssignment(
+                    competitionId = competitionId,
+                    brewerId = brewerId,
+                    category = style.category(),
+                    rounds = judgingPlan.rounds(competitionId),
+                )
             }
-            val recorded = recordFields(style, body.fieldValues)
+            val recorded = recordFields(style = style, submitted = body.fieldValues)
             if (entry.fieldValues.isNotEmpty()) {
                 entry.fieldValues.clear()
                 entries.flush()
             }
             entry.fieldValues.addAll(recorded)
             entry.changeStyle(style)
-            entry.measurements = body.measurements(entry.beverageType, required = true)
+            entry.measurements = body.measurements(type = entry.beverageType, required = true)
             entries.flush()
             judgingPlan.syncSites(competitionId)
         } else {
-            entry.measurements = body.measurements(entry.beverageType, required = false) ?: entry.measurements
+            entry.measurements = body.measurements(type = entry.beverageType, required = false) ?: entry.measurements
             if (body.fieldValues.isNotEmpty() || entry.fieldValues.isEmpty()) {
                 guidelines.lockByStyleId(body.styleId)
-                val recorded = recordFields(entry.catalogStyle, body.fieldValues)
+                val recorded = recordFields(style = entry.catalogStyle, submitted = body.fieldValues)
                 entry.fieldValues.clear()
                 entry.fieldValues.addAll(recorded)
             }
@@ -182,7 +194,7 @@ class BeerEntryService(
         requireBrewer(users.lockById(brewerId))
         val competition = lockCompetition(competitionId)
         requireEntryRegistration(competition)
-        val entry = ownEntry(competitionId, brewerId, entryId)
+        val entry = ownEntry(competitionId = competitionId, brewerId = brewerId, entryId = entryId)
         requireOpenRegistration(competition.registrationDeadline)
         entries.delete(entry)
         entries.flush()
@@ -195,27 +207,26 @@ class BeerEntryService(
     ): List<RecordedEntryField> {
         val styleId = checkNotNull(style.id)
         val fields = style.entryFields
-        val values = submitted
-        if (!fields.map { it.id }.toSet().containsAll(values.keys)) {
+        if (!fields.map { it.id }.toSet().containsAll(submitted.keys)) {
             throw invalidFields(backendText("backendEntryFieldsWrongStyle"))
         }
         val guidelineId = style.category.version.guideline.id
-        return fields.map { field ->
-            val value = values[field.id]?.trim()?.takeIf { it.isNotEmpty() }
-            if (value == null && field.required) throw invalidFields(backendText("backendEntryFieldRequired", "field" to field.label))
-            if (value != null && value.length > 4000) throw invalidFields(backendText("backendEntryFieldTooLong", "field" to field.label))
-            if (value == null || field.type == StyleEntryFieldType.TEXT) {
-                RecordedEntryField(styleId, field.id, value)
+        return fields.map { (val id1 = id, val label, val type, val required) ->
+            val value = submitted[id1]?.trim()?.takeIf { it.isNotEmpty() }
+            if (value == null && required) throw invalidFields(backendText("backendEntryFieldRequired", "field" to label))
+            if (value != null && value.length > 4000) throw invalidFields(backendText("backendEntryFieldTooLong", "field" to label))
+            if (value == null || type == StyleEntryFieldType.TEXT) {
+                RecordedEntryField(styleId = styleId, fieldId = id1, value = value)
             } else {
                 val id =
                     runCatching { UUID.fromString(value) }
                         .getOrNull()
                         ?.takeIf { it.toString().equals(value, ignoreCase = true) }
-                        ?: throw invalidFields(backendText("backendEntryFieldStyleInvalid", "field" to field.label))
+                        ?: throw invalidFields(backendText("backendEntryFieldStyleInvalid", "field" to label))
                 val baseStyle =
                     styles.findStyleById(id)?.takeIf { it.category.version.guideline.id == guidelineId }
-                        ?: throw invalidFields(backendText("backendEntryFieldStyleCollection", "field" to field.label))
-                RecordedEntryField(styleId, field.id, null, baseStyle)
+                        ?: throw invalidFields(backendText("backendEntryFieldStyleCollection", "field" to label))
+                RecordedEntryField(styleId = styleId, fieldId = id1, value = null, baseStyle = baseStyle)
             }
         }
     }
@@ -229,8 +240,8 @@ class BeerEntryService(
         val judgeAssignments = assignments.findAllByEntryCompetitionIdAndJudgeIdOrderByEntryIdAsc(competitionId, brewerId)
         if (judgeAssignments.isEmpty()) return
 
-        val eligibility = JudgingEligibility(entries.findAllByCompetitionIdOrderByNameAscIdAsc(competitionId), rounds)
-        if (judgeAssignments.any { category in eligibility.categoriesFor(checkNotNull(it.entry.id), it.roundId) }) {
+        val eligibility = JudgingEligibility(entries = entries.findAllByCompetitionIdOrderByNameAscIdAsc(competitionId), rounds = rounds)
+        if (judgeAssignments.any { category in eligibility.categoriesFor(entryId = checkNotNull(it.entry.id), roundId = it.roundId) }) {
             throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendJudgeAlreadyInCategory"))
         }
     }
@@ -242,7 +253,7 @@ class BeerEntryService(
     }
 
     private fun requireOpenRegistration(deadline: LocalDate?) {
-        requireOpenRegistration(deadline, clock)
+        requireOpenRegistration(deadline = deadline, clock = clock)
     }
 
     private fun requireEntryRegistration(competition: Competition) {
@@ -299,7 +310,7 @@ class BeerEntryService(
             if (abv == null || ibu == null || ebc == null || brewDate == null) {
                 throw invalidFields(backendText("backendBeerMeasurementsRequired"))
             }
-            return EntryMeasurements(abv, ibu = ibu, ebc = ebc, brewDate = brewDate)
+            return EntryMeasurements(abv = abv, ibu = ibu, ebc = ebc, brewDate = brewDate)
         }
         if (ibu != null || ebc != null || brewDate != null) {
             throw invalidFields(backendText("backendBeerMeasurementsOnly"))
@@ -307,27 +318,27 @@ class BeerEntryService(
         if (abv == null || productionDate == null || sweetness == null || carbonation == null) {
             throw invalidFields(backendText("backendMeadMeasurementsRequired"))
         }
-        return EntryMeasurements(abv, productionDate = productionDate, sweetness = sweetness, carbonation = carbonation)
+        return EntryMeasurements(abv = abv, productionDate = productionDate, sweetness = sweetness, carbonation = carbonation)
     }
 
     private fun invalidFields(message: String) = ResponseStatusException(HttpStatus.BAD_REQUEST, message)
 
     private fun BeerEntry.toDetails() =
         BeerEntryDetails(
-            checkNotNull(id),
-            name,
-            description,
-            style.toModel(),
-            beverageType,
-            measurements?.abv,
-            measurements?.ibu,
-            measurements?.ebc,
-            measurements?.brewDate,
-            measurements?.productionDate,
-            measurements?.sweetness,
-            measurements?.carbonation,
-            submittedFields(),
-            disqualificationComment,
+            id = checkNotNull(id),
+            name = name,
+            description = description,
+            style = style.toModel(),
+            beverageType = beverageType,
+            abv = measurements?.abv,
+            ibu = measurements?.ibu,
+            ebc = measurements?.ebc,
+            brewDate = measurements?.brewDate,
+            productionDate = measurements?.productionDate,
+            sweetness = measurements?.sweetness,
+            carbonation = measurements?.carbonation,
+            customFields = submittedFields(),
+            disqualificationComment = disqualificationComment,
         )
 
     private fun notFound() = ResponseStatusException(HttpStatus.NOT_FOUND)
@@ -335,26 +346,31 @@ class BeerEntryService(
 
 internal fun RegisteredBeerStyle.toModel() =
     BeerEntryStyle(
-        styleId,
-        versionId,
-        guidelineName,
-        versionLabel,
-        categoryNumber,
-        categoryName,
-        code,
-        name,
+        styleId = styleId,
+        versionId = versionId,
+        guidelineName = guidelineName,
+        versionLabel = versionLabel,
+        categoryNumber = categoryNumber,
+        categoryName = categoryName,
+        code = code,
+        name = name,
     )
 
 internal fun BeerEntry.submittedFields(): List<EntryFieldValue> {
     val values = fieldValues.associateBy { it.fieldId }
     return catalogStyle.entryFields.mapNotNull { field ->
-        val recorded = values[field.id] ?: return@mapNotNull null
-        val base = recorded.baseStyle
+        (val value, val base = baseStyle) = values[field.id] ?: return@mapNotNull null
         EntryFieldValue(
-            field.toModel(),
-            base?.id?.toString() ?: recorded.value,
-            base?.let {
-                BaseStyleChoice(checkNotNull(it.id), it.category.number, it.code, it.name, it.category.version.label).displayLabel()
+            field = field.toModel(),
+            value = base?.id?.toString() ?: value,
+            displayValue = base?.let {
+                BaseStyleChoice(
+                    id = checkNotNull(it.id),
+                    categoryNumber = it.category.number,
+                    code = it.code,
+                    name = it.name,
+                    versionLabel = it.category.version.label,
+                ).displayLabel()
             },
         )
     }

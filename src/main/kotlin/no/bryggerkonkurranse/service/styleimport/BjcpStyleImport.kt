@@ -34,13 +34,13 @@ internal fun bjcp(
     requestedEdition: String?,
 ): StyleVersionWrite {
     val editions = editionHeading.findAll(text).toList()
-    val (index, edition) =
+    val [index, edition] =
         editions
             .withIndex()
-            .filter { (_, match) ->
+            .filter { [_, match] ->
                 match.groupValues[2].equals(beverage.name, ignoreCase = true) &&
                     (requestedEdition == null || match.groupValues[1] == requestedEdition)
-            }.maxByOrNull { (_, match) -> match.groupValues[1] }
+            }.maxByOrNull { [_, match] -> match.groupValues[1] }
             ?: throw IllegalArgumentException("Missing BJCP edition")
     val lines =
         text
@@ -109,9 +109,9 @@ internal fun bjcp(
     require(categories.firstOrNull()?.number == 1 && categories.all { it.styles.isNotEmpty() })
     require(categories.size >= if (beverage == BeverageType.BEER) 30 else 2)
     return StyleVersionWrite(
-        edition.groupValues[1],
-        categories.map {
-            StyleCategoryData(it.number, it.name, it.styles.map(::bjcpStyle))
+        label = edition.groupValues[1],
+        categories = categories.map { (number, name, styles) ->
+            StyleCategoryData(number = number, name = name, styles = styles.map(::bjcpStyle))
         },
     )
 }
@@ -132,13 +132,13 @@ private fun bjcpStyle(style: SourceStyle): BeerStyleData {
     val profileFields = setOf("Aroma", "Aroma/Flavor", "Aroma and Flavor", "Appearance", "Flavor", "Mouthfeel", "Commercial Examples")
     val preamble = text.substring(0, headers.first().range.first).pdfParagraph()
     val notes =
-        (listOf(preamble) + fields.filterKeys { it !in profileFields }.map { (name, value) -> "$name: $value" })
+        (listOf(preamble) + fields.filterKeys { it !in profileFields }.map { [name, value] -> "$name: $value" })
             .filter(String::isNotEmpty)
             .joinToString("\n\n")
     val shared = fields["Aroma/Flavor"] ?: fields["Aroma and Flavor"]
     return BeerStyleData(
-        style.code,
-        style.name,
+        code = style.code,
+        name = style.name,
         notes = notes.ifEmpty { null },
         vitals =
             vitals(
@@ -150,11 +150,11 @@ private fun bjcpStyle(style: SourceStyle): BeerStyleData {
             ),
         profile =
             StyleProfileData(
-                fields["Aroma"] ?: shared,
-                fields["Appearance"],
-                fields["Flavor"] ?: shared,
-                fields["Mouthfeel"],
-                fields["Commercial Examples"],
+                aroma = fields["Aroma"] ?: shared,
+                look = fields["Appearance"],
+                flavor = fields["Flavor"] ?: shared,
+                mouthfeel = fields["Mouthfeel"],
+                examples = fields["Commercial Examples"],
             ),
     )
 }

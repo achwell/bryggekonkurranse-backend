@@ -32,32 +32,32 @@ class PublishedResultsMapperTest {
         privateCategory.reviews += PublishedReview(36, "not shared", "Private", roundStage = JudgingStage.CATEGORY_FINAL)
         publication.rows.addAll(listOf(own, shared, hidden, privateCategory))
 
-        val result = PublishedResultsMapper().toModel(publication, brewer, setOf(JudgingCategory(sharedVersion, 4)))
+        (val results, val ownEntryIds, val hasJudgeSheets, val publishedRounds) = PublishedResultsMapper().toModel(publication, brewer, setOf(JudgingCategory(sharedVersion, 4)))
 
-        assertEquals(listOf("Shared", "Own", "Private category"), result.results.map { it.name })
-        assertEquals(listOf(own.entryId), result.ownEntryIds)
-        assertEquals(2, result.publishedRounds.size)
+        assertEquals(listOf("Shared", "Own", "Private category"), results.map { it.name })
+        assertEquals(listOf(own.entryId), ownEntryIds)
+        assertEquals(2, publishedRounds.size)
         assertEquals(
             listOf("Own"),
-            result.publishedRounds
+            publishedRounds
                 .first { it.name == "Category" }
                 .myResults
                 .map { it.result.name },
         )
         assertEquals(
             listOf("Shared"),
-            result.publishedRounds
+            publishedRounds
                 .first { it.name == "Category" }
                 .categoryReviews
                 .map { it.result.name },
         )
         assertTrue(
-            result.publishedRounds
+            publishedRounds
                 .first { it.name == "Private" }
                 .categoryReviews
                 .isEmpty(),
         )
-        assertTrue(!result.hasJudgeSheets)
+        assertTrue(!hasJudgeSheets)
     }
 
     private fun row(

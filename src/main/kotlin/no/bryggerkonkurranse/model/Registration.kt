@@ -14,5 +14,5 @@ data class Registration(
     val password: String,
     @field:Valid
     @field:NotNull
-    val profile: ProfileFields,
+    var profile: ProfileFields,
 )

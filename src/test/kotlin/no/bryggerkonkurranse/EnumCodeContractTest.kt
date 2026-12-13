@@ -3,9 +3,9 @@ package no.bryggerkonkurranse
 import no.bryggerkonkurranse.entity.User
 import no.bryggerkonkurranse.model.CompetitionStatus
 import no.bryggerkonkurranse.model.JudgingStage
+import no.bryggerkonkurranse.model.OrganizationRole
 import no.bryggerkonkurranse.model.ProfilePictureSource
 import no.bryggerkonkurranse.model.Role
-import no.bryggerkonkurranse.model.OrganizationRole
 import no.bryggerkonkurranse.repository.UserRepository
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -60,9 +60,9 @@ class EnumCodeContractTest {
         assertEquals(roleCodes.keys, Role.entries.toSet())
         assertEquals(OrganizationRole.entries.toSet(), organizationRoleCodes.keys)
         assertEquals(pictureCodes.keys, ProfilePictureSource.entries.toSet())
-        roleCodes.forEach { (role, code) -> assertJsonCode(mapper, role, code) }
-        organizationRoleCodes.forEach { (role, code) -> assertJsonCode(mapper, role, code) }
-        pictureCodes.forEach { (source, code) -> assertJsonCode(mapper, source, code) }
+        roleCodes.forEach { [role, code] -> assertJsonCode(mapper, role, code) }
+        organizationRoleCodes.forEach { [role, code] -> assertJsonCode(mapper, role, code) }
+        pictureCodes.forEach { [source, code] -> assertJsonCode(mapper, source, code) }
     }
 
     @Test
@@ -116,7 +116,7 @@ class EnumCodeContractTest {
         val jdbc = context.getBean(JdbcTemplate::class.java)
         val transactions = TransactionTemplate(context.getBean(PlatformTransactionManager::class.java))
 
-        pictureCodes.forEach { (source, code) ->
+        pictureCodes.forEach { [source, code] ->
             val user = User("Enum contract $code")
             user.roles.addAll(roleCodes.keys)
             user.profilePictureSource = source
@@ -141,7 +141,7 @@ class EnumCodeContractTest {
 
     @Test
     fun `Spring Security uses the published role authorities`() {
-        roleCodes.forEach { (role, code) ->
+        roleCodes.forEach { [role, code] ->
             val user = User("Authority contract")
             user.roles.add(role)
             assertEquals(listOf("ROLE_$code"), user.roleAuthorities().map { it.authority })

@@ -68,16 +68,23 @@ class JudgeSheetPdf(
                         page.resources = templatePage.resources
                         val overflow =
                             PDPageContentStream(document, page, AppendMode.APPEND, true, true).use { stream ->
-                                val judgeLabel = review.judgeLabel(showJudgeNames, index + 1) { nb("backendPdfAnonymous", "number" to it) }
-                                fill(SheetPage(stream, font, ::nb), competition, style, code, review, judgeLabel)
+                                val judgeLabel = review.judgeLabel(showJudgeNames = showJudgeNames, fallbackNumber = index + 1) { nb("backendPdfAnonymous", "number" to it) }
+                                fill(
+                                    page = SheetPage(stream, font, ::nb),
+                                    competition = competition,
+                                    style = style,
+                                    code = code,
+                                    review = review,
+                                    judgeLabel = judgeLabel,
+                                )
                             }
                         if (overflow.isNotEmpty()) {
                             addContinuation(
-                                document,
-                                font,
-                                code,
-                                review.roundName ?: nb("backendPdfReviewNumber", "number" to "${index + 1}"),
-                                overflow,
+                                document = document,
+                                font = font,
+                                code = code,
+                                round = review.roundName ?: nb("backendPdfReviewNumber", "number" to "${index + 1}"),
+                                sections = overflow,
                             )
                         }
                     }
@@ -98,43 +105,51 @@ class JudgeSheetPdf(
         judgeLabel: String,
     ): List<Pair<String, List<String>>> =
         with(page) {
-            val sheet = checkNotNull(review.sheet)
-            val a = sheet.assessment
-            field(nb("backendPdfCompetition"), competition, 237f, 772f, 134f, 1)
-            field(nb("backendPdfCategory"), style.categoryName, 265f, 750f, 106f, 1)
-            field(nb("judge"), judgeLabel, 243f, 728f, 151f, 1)
+            (val a = assessment, val date) = checkNotNull(review.sheet)
+            field(label = nb("backendPdfCompetition"), value = competition, x = 237f, y = 772f, width = 134f, rows = 1)
+            field(label = nb("backendPdfCategory"), value = style.categoryName, x = 265f, y = 750f, width = 106f, rows = 1)
+            field(label = nb("judge"), value = judgeLabel, x = 243f, y = 728f, width = 151f, rows = 1)
             text(code, 448f, 772f)
             val styleCode = if (style.code.matches(Regex("[MC]\\d+[A-Z]"))) style.code else "${style.categoryNumber}${style.code}"
-            field(nb("backendPdfStyle"), "$styleCode · ${style.name}", 417f, 750f, 135f, 1)
-            text(sheet.date.format(dateFormat), 408f, 728f)
-            review.roundName?.let { field(nb("backendPdfRound"), nb("backendPdfRoundValue", "round" to it), 179f, 782f, 374f, 1) }
+            field(label = nb("backendPdfStyle"), value = "$styleCode · ${style.name}", x = 417f, y = 750f, width = 135f, rows = 1)
+            text(date.format(dateFormat), 408f, 728f)
+            review.roundName?.let {
+                field(
+                    label = nb("backendPdfRound"),
+                    value = nb("backendPdfRoundValue", "round" to it),
+                    x = 179f,
+                    y = 782f,
+                    width = 374f,
+                    rows = 1,
+                )
+            }
 
-            mark(listOf(179f, 271f, 342f, 413f, 484f)[a.qualification.ordinal], 694f)
-            mark(listOf(233f, 284f, 334f)[a.container.ordinal], 656f)
-            mark(listOf(233f, 261f, 301f, 331f)[a.fill.ordinal], 645f)
-            field(nb("backendPdfContainerComment"), a.containerComment, 385f, 644f, 166f, 2)
+            mark(x = listOf(179f, 271f, 342f, 413f, 484f)[a.qualification.ordinal], y = 694f)
+            mark(x = listOf(233f, 284f, 334f)[a.container.ordinal], y = 656f)
+            mark(x = listOf(233f, 261f, 301f, 331f)[a.fill.ordinal], y = 645f)
+            field(label = nb("backendPdfContainerComment"), value = a.containerComment, x = 385f, y = 644f, width = 166f, rows = 2)
             text(checkNotNull(a.aroma.score).toInt().toString(), 517f, 620f)
-            field(nb("backendPdfAroma"), a.aroma.description, 179f, 592f, 373f, 3, 15f)
-            field(nb("backendPdfAromaDeduction"), a.aroma.deduction, 179f, 531f, 373f, 2, 15f)
+            field(label = nb("backendPdfAroma"), value = a.aroma.description, x = 179f, y = 592f, width = 373f, rows = 3, spacing = 15f)
+            field(label = nb("backendPdfAromaDeduction"), value = a.aroma.deduction, x = 179f, y = 531f, width = 373f, rows = 2, spacing = 15f)
 
             text(checkNotNull(a.appearance.score).toInt().toString(), 517f, 498f)
             mark(
-                listOf(214f, 268f, 311f, 360f, 408f, 466f, 214f, 276f, 376f, 448f, 481f, 514f)[a.color.ordinal],
-                if (a.color.ordinal < 6) 484f else 473f,
+                x = listOf(214f, 268f, 311f, 360f, 408f, 466f, 214f, 276f, 376f, 448f, 481f, 514f)[a.color.ordinal],
+                y = if (a.color.ordinal < 6) 484f else 473f,
             )
-            mark(listOf(214f, 244f, 295f, 359f, 419f)[a.clarity.ordinal], 462f)
-            if (a.particles) mark(456f, 462f)
-            field(nb("backendPdfFoam"), a.appearance.description, 211f, 451f, 341f, 1)
+            mark(x = listOf(214f, 244f, 295f, 359f, 419f)[a.clarity.ordinal], y = 462f)
+            if (a.particles) mark(x = 456f, y = 462f)
+            field(label = nb("backendPdfFoam"), value = a.appearance.description, x = 211f, y = 451f, width = 341f, rows = 1)
 
             text(checkNotNull(a.flavor.score).toInt().toString(), 517f, 426f)
-            field(nb("backendPdfFlavor"), a.flavor.description, 179f, 398f, 373f, 5, 15f)
-            field(nb("backendPdfFlavorDeduction"), a.flavor.deduction, 179f, 307f, 373f, 2, 15f)
+            field(label = nb("backendPdfFlavor"), value = a.flavor.description, x = 179f, y = 398f, width = 373f, rows = 5, spacing = 15f)
+            field(label = nb("backendPdfFlavorDeduction"), value = a.flavor.deduction, x = 179f, y = 307f, width = 373f, rows = 2, spacing = 15f)
 
             text(checkNotNull(a.mouthfeel.score).toInt().toString(), 517f, 274f)
-            mark(listOf(233f, 262f, 306f)[a.body.ordinal], 260f)
-            mark(listOf(233f, 262f, 290f, 332f, 233f)[a.carbonation.ordinal], if (a.carbonation.ordinal == 4) 238f else 249f)
-            field(nb("backendPdfMouthfeel"), a.mouthfeel.description, 385f, 248f, 166f, 2)
-            field(nb("backendPdfFeedback"), review.feedback, 179f, 199f, 373f, 5, 15f)
+            mark(x = listOf(233f, 262f, 306f)[a.body.ordinal], y = 260f)
+            mark(x = listOf(233f, 262f, 290f, 332f, 233f)[a.carbonation.ordinal], y = if (a.carbonation.ordinal == 4) 238f else 249f)
+            field(label = nb("backendPdfMouthfeel"), value = a.mouthfeel.description, x = 385f, y = 248f, width = 166f, rows = 2)
+            field(label = nb("backendPdfFeedback"), value = review.feedback, x = 179f, y = 199f, width = 373f, rows = 5, spacing = 15f)
             text(review.score.toString(), 514f, 118f)
 
             if (overflow.isNotEmpty()) text(nb("backendPdfOverflow"), 179f, 102f, 8f)
@@ -148,46 +163,76 @@ class JudgeSheetPdf(
         round: String,
         sections: List<Pair<String, List<String>>>,
     ) {
-        var stream: PDPageContentStream? = null
-        try {
-            var y = 0f
+        val pages = ContinuationPages(document, font, code, round)
+        sections.forEach { [label, lines] -> pages.addSection(label, lines) }
+        pages.close()
+    }
 
-            fun newPage(): SheetPage {
-                stream?.close()
-                stream = null
-                val page = PDPage(PDRectangle.A4)
-                document.addPage(page)
-                val content = PDPageContentStream(document, page)
-                stream = content
-                return SheetPage(content, font, ::nb).also {
-                    it.text(nb("backendPdfContinuation"), 48f, 790f, 18f)
-                    it.text(nb("backendPdfSample", "code" to code), 48f, 765f, 11f)
-                    it.lines(round, 498f, 10f).forEachIndexed { index, line ->
-                        it.text(line, 48f, 748f - 13 * index, 10f)
-                    }
-                    y = 710f
-                }
-            }
+    private inner class ContinuationPages(
+        private val document: PDDocument,
+        private val font: PDType0Font,
+        private val code: String,
+        private val round: String,
+    ) {
+        private var stream: PDPageContentStream? = null
+        private lateinit var page: SheetPage
+        private var y = 0f
 
-            var layout = newPage()
-            sections.forEach { (label, lines) ->
-                if (y < 79f) layout = newPage()
-                layout.text(label, 48f, y, 11f)
-                y -= 16f
-                lines.forEach { line ->
-                    if (y < 52f) {
-                        layout = newPage()
-                        layout.text(nb("backendPdfContinued", "label" to label), 48f, y, 11f)
-                        y -= 16f
-                    }
-                    layout.text(line, 48f, y, 10f)
-                    y -= 14f
-                }
-                y -= 12f
-            }
-        } finally {
-            stream?.close()
+        fun addSection(label: String, lines: List<String>) {
+            if (y < SECTION_HEADER_LIMIT) startPage()
+
+            page.text(label, LEFT_MARGIN, y, SECTION_TITLE_SIZE)
+            y -= SECTION_TITLE_GAP
+
+            lines.forEach { line -> addLine(label, line) }
+            y -= SECTION_GAP
         }
+
+        private fun addLine(label: String, line: String) {
+            if (y < LINE_LIMIT) {
+                startPage()
+                page.text(nb("backendPdfContinued", "label" to label), LEFT_MARGIN, y, SECTION_TITLE_SIZE)
+                y -= SECTION_TITLE_GAP
+            }
+            page.text(line, LEFT_MARGIN, y, BODY_SIZE)
+            y -= LINE_GAP
+        }
+
+        private fun startPage() {
+            stream?.close()
+            val content = PDPageContentStream(document, PDPage(PDRectangle.A4).also(document::addPage))
+            stream = content
+            page = SheetPage(content, font, ::nb)
+            page.text(nb("backendPdfContinuation"), LEFT_MARGIN, TITLE_Y, TITLE_SIZE)
+            page.text(nb("backendPdfSample", "code" to code), LEFT_MARGIN, SAMPLE_Y, SAMPLE_SIZE)
+            page.lines(round, ROUND_WIDTH, ROUND_SIZE).forEachIndexed { index, line ->
+                page.text(line, LEFT_MARGIN, ROUND_Y - ROUND_LINE_GAP * index, ROUND_SIZE)
+            }
+            y = CONTENT_START_Y
+        }
+
+        fun close() {
+            stream?.close()
+            stream = null
+        }
+
+        private val LEFT_MARGIN = 48f
+        private val TITLE_Y = 790f
+        private val SAMPLE_Y = 765f
+        private val ROUND_Y = 748f
+        private val CONTENT_START_Y = 710f
+        private val SECTION_HEADER_LIMIT = 79f
+        private val LINE_LIMIT = 52f
+        private val ROUND_WIDTH = 498f
+        private val TITLE_SIZE = 18f
+        private val SAMPLE_SIZE = 11f
+        private val SECTION_TITLE_SIZE = 11f
+        private val BODY_SIZE = 10f
+        private val ROUND_SIZE = 10f
+        private val ROUND_LINE_GAP = 13f
+        private val SECTION_TITLE_GAP = 16f
+        private val SECTION_GAP = 12f
+        private val LINE_GAP = 14f
     }
 
     private class SheetPage(

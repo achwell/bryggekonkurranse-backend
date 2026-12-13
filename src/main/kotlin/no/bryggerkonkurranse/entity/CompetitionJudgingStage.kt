@@ -13,9 +13,9 @@ data class CompetitionJudgingStage(
     @field:Enumerated(EnumType.STRING)
     @field:JdbcTypeCode(SqlTypes.VARCHAR)
     @field:Column(nullable = false, length = 16)
-    val stage: JudgingStage,
+    var stage: JudgingStage,
     @field:Column(name = "stage_position")
-    val position: Int?,
+    var position: Int?,
     @field:Column(name = "advance_count")
-    val advanceCount: Int?,
+    var advanceCount: Int?,
 )

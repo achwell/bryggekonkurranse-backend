@@ -58,20 +58,20 @@ class StyleGuidelineService(
         val defaultVersionId = settings.defaultVersionId(id)
         val originals = sources.originalVersionIds(id)
         return StyleGuidelineDetails(
-            id,
-            guideline.name,
-            guideline.beverageType,
-            versions
+            id = id,
+            name = guideline.name,
+            beverageType = guideline.beverageType,
+            versions = versions
                 .findAllByGuidelineIdOrderByLabelDesc(id)
                 .map { it.toSummary(defaultVersionId, originals) }
                 .sortedByDescending { it.isDefault },
-            id == settings.defaultGuidelineId(),
+            isDefault = id == settings.defaultGuidelineId(),
         )
     }
 
     @Transactional
     fun createGuideline(body: StyleGuidelineWrite): StyleGuidelineSummary =
-        saveGuideline(StyleGuideline(body.name.trim(), body.beverageType ?: BeverageType.BEER))
+        saveGuideline(StyleGuideline(name = body.name.trim(), beverageType = body.beverageType ?: BeverageType.BEER))
 
     @Transactional
     fun updateGuideline(
@@ -104,14 +104,14 @@ class StyleGuidelineService(
         versionId: UUID,
     ) {
         lockGuideline(guidelineId)
-        findVersion(guidelineId, versionId)
-        settings.setDefaultVersion(guidelineId, versionId)
+        findVersion(guidelineId = guidelineId, versionId = versionId)
+        settings.setDefaultVersion(guidelineId = guidelineId, versionId = versionId)
     }
 
     fun getVersion(
         guidelineId: UUID,
         versionId: UUID,
-    ): StyleVersionDetails = findVersion(guidelineId, versionId).toDetails()
+    ): StyleVersionDetails = findVersion(guidelineId = guidelineId, versionId = versionId).toDetails()
 
     fun versionLabelExists(
         guidelineId: UUID,
@@ -126,15 +126,15 @@ class StyleGuidelineService(
         positionalCodes: Boolean,
     ) {
         lockGuideline(guidelineId)
-        val version = getVersion(guidelineId, versionId)
+        val version = getVersion(guidelineId = guidelineId, versionId = versionId)
         if (sources.hasOriginal(versionId)) {
             throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendStyleSourceAlreadyExists"))
         }
         validateCategories(source)
-        if (!hasMatchingStyle(version.categories, source, positionalCodes)) {
+        if (!hasMatchingStyle(current = version.categories, source = source, positionalCodes = positionalCodes)) {
             throw ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, backendText("backendStyleSourceDoesNotMatch"))
         }
-        sources.save(versionId, source, originalFile = true)
+        sources.save(versionId = versionId, source = source, originalFile = true)
     }
 
     fun versionTag(version: StyleVersionDetails): String = "\"${digest(version)}\""
@@ -149,7 +149,11 @@ class StyleGuidelineService(
     ): StyleVersionDetails {
         val guideline = lockGuideline(guidelineId)
         val saved = saveNewVersion(guideline, body)
-        sources.save(saved.id, StyleVersionWrite(saved.label, saved.categories), originalFile = false)
+        sources.save(
+            versionId = saved.id,
+            source = StyleVersionWrite(label = saved.label, categories = saved.categories),
+            originalFile = false,
+        )
         return saved
     }
 
@@ -161,16 +165,22 @@ class StyleGuidelineService(
         resolution: StyleImportResolution?,
     ): StyleVersionDetails {
         val guideline = lockGuideline(guidelineId)
-        val review = reviewImport(guidelineId, body, positionalCodes, resolution?.choices.orEmpty())
+        (val merged, val revision) =
+            reviewImport(
+                guidelineId = guidelineId,
+                body = body,
+                positionalCodes = positionalCodes,
+                choices = resolution?.choices.orEmpty(),
+            )
         val conflictKeys =
-            review.merged.conflicts
+            merged.conflicts
                 .map { it.key }
                 .toSet()
-        if (resolution?.choices.orEmpty().keys != conflictKeys || (resolution != null && resolution.revision != review.revision)) {
+        if (resolution?.choices.orEmpty().keys != conflictKeys || (resolution != null && resolution.revision != revision)) {
             throw ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, backendText("backendStyleImportReviewRequired"))
         }
-        val saved = saveNewVersion(guideline, review.merged.version)
-        sources.save(saved.id, body, originalFile = true)
+        val saved = saveNewVersion(guideline = guideline, body = merged.version)
+        sources.save(versionId = saved.id, source = body, originalFile = true)
         return saved
     }
 
@@ -188,20 +198,20 @@ class StyleGuidelineService(
         choices: Map<String, StyleImportChoice> = emptyMap(),
     ): ImportReview {
         val previous = getGuideline(guidelineId).versions.firstOrNull()
-        val stored = previous?.let { getVersion(guidelineId, it.id) }
+        val stored = previous?.let { getVersion(guidelineId = guidelineId, versionId = it.id) }
         val source = previous?.let { sources.find(it.id) }
         return ImportReview(
-            previous,
-            mergeStyleImport(
-                body,
-                stored?.categories.orEmpty(),
-                source?.stored,
-                positionalCodes,
-                choices,
+            previous = previous,
+            merged = mergeStyleImport(
+                incoming = body,
+                previous = stored?.categories.orEmpty(),
+                source = source?.stored,
+                positionalCodes = positionalCodes,
+                choices = choices,
                 importSource = source?.imported,
             ),
-            digest(listOf(stored, source, body, positionalCodes)),
-            source != null,
+            revision = digest(listOf(stored, source, body, positionalCodes)),
+            previousSourceAvailable = source != null,
         )
     }
 
@@ -213,10 +223,10 @@ class StyleGuidelineService(
         val guidelineId = checkNotNull(guideline.id)
         val label = body.label.trim()
         if (versions.existsByGuidelineIdAndLabel(guidelineId, label)) throw duplicateVersion()
-        val version = StyleGuidelineVersion(guideline, label)
+        val version = StyleGuidelineVersion(guideline = guideline, label = label)
         version.categories.addAll(categories.map { it.toEntity(version) })
         val saved = versions.saveAndFlush(version).toDetails()
-        settings.setDefaultVersion(guidelineId, saved.id)
+        settings.setDefaultVersion(guidelineId = guidelineId, versionId = saved.id)
         return saved
     }
 
@@ -229,7 +239,7 @@ class StyleGuidelineService(
     ): StyleVersionDetails {
         val categories = validateCategories(body)
         lockGuideline(guidelineId)
-        val version = findVersion(guidelineId, versionId)
+        val version = findVersion(guidelineId = guidelineId, versionId = versionId)
         if (ifMatch != null) {
             val tag = versionTag(version.toDetails())
             if (ifMatch.split(',').none { it.trim() == tag || it.trim() == "*" }) {
@@ -240,8 +250,12 @@ class StyleGuidelineService(
         if (versions.existsByGuidelineIdAndLabelAndIdNot(guidelineId, label, versionId)) throw duplicateVersion()
 
         if (sources.find(versionId) == null) {
-            val existing = version.toDetails()
-            sources.save(versionId, StyleVersionWrite(existing.label, existing.categories), originalFile = false)
+            (val label1 = label, val categories1 = categories) = version.toDetails()
+            sources.save(
+                versionId = versionId,
+                source = StyleVersionWrite(label = label1, categories = categories1),
+                originalFile = false,
+            )
         }
 
         val existingCategories = version.categories.associateBy { it.number }
@@ -271,7 +285,7 @@ class StyleGuidelineService(
         versionId: UUID,
     ) {
         lockGuideline(guidelineId)
-        val version = findVersion(guidelineId, versionId)
+        val version = findVersion(guidelineId = guidelineId, versionId = versionId)
         deleteUnused {
             versions.delete(version)
             versions.flush()
@@ -301,22 +315,20 @@ class StyleGuidelineService(
     ): StyleGuidelineVersion = versions.findByGuidelineIdAndId(guidelineId, versionId) ?: throw notFound()
 
     private fun validateCategories(body: StyleVersionWrite): List<StyleCategoryData> {
-        val categories = body.categories.map { it ?: throw invalid(backendText("backendCategoryMissing")) }
+        val categories = body.categories
         if (categories.distinctBy { it.number }.size != categories.size) {
             throw invalid(backendText("backendCategoryNumbersUnique"))
         }
-        for ((number, _, styles1) in categories) {
-            val styles = styles1.map { it ?: throw invalid(backendText("backendStyleMissing")) }
+        categories.forEach { (val number, val styles) ->
             if (styles.distinctBy { it.code }.size != styles.size) {
                 throw invalid(backendText("backendStyleCodesUnique"))
             }
-            for (style in styles) {
-                val entryFields = style.entryFields.map { it ?: throw invalid(backendText("backendEntryFieldMissing")) }
+            styles.forEach { (val code, val vitals, val entryFields) ->
                 if (entryFields.distinctBy { it.id }.size != entryFields.size) {
                     throw invalid(backendText("backendEntryFieldIdsUnique"))
                 }
-                if (style.vitals?.hasReversedRange() == true) {
-                    throw invalid(backendText("backendStyleRangeInvalid", "style" to "$number${style.code}"))
+                if (vitals?.hasReversedRange() == true) {
+                    throw invalid(backendText("backendStyleRangeInvalid", "style" to "$number$code"))
                 }
             }
         }
@@ -325,7 +337,7 @@ class StyleGuidelineService(
 
     private fun StyleVitalsData.hasReversedRange(): Boolean =
         listOf(ogMin to ogMax, fgMin to fgMax, abvMin to abvMax, ibuMin to ibuMax, ebcMin to ebcMax)
-            .any { (min, max) -> min != null && max != null && min > max }
+            .any { [min, max] -> min != null && max != null && min > max }
 
     private fun duplicateVersion() = ResponseStatusException(HttpStatus.CONFLICT, backendText("backendVersionExists"))
 

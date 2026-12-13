@@ -21,17 +21,15 @@ class StyleImportTest {
               </type>
             </styles>
             """.trimIndent()
-        val imported = StyleImport.read(xml.toByteArray(), BeverageType.BEER, null)
-        assertEquals("Norbrygg XML", imported.format)
-        val result = imported.version
-        val style =
-            result.categories
-                .single()!!
-                .styles
-                .single()!!
+        (val format, val result = version) = StyleImport.read(xml.toByteArray(), BeverageType.BEER, null)
+        assertEquals("Norbrygg XML", format)
+        (val vitals, val profile) = result.categories
+            .single()
+            .styles
+            .single()
         assertEquals("2026-12-02", result.label)
-        assertEquals(1044.0, style.vitals?.ogMin)
-        assertEquals("Malt", style.profile?.aroma)
+        assertEquals(1044.0, vitals?.ogMin)
+        assertEquals("Malt", profile?.aroma)
         assertThrows(IllegalArgumentException::class.java) {
             StyleImport.read("<unrecognized />".toByteArray(), BeverageType.BEER, null)
         }
@@ -59,15 +57,14 @@ class StyleImportTest {
                 Clear.
                 """.trimIndent()
             }
-        val newest = bjcp(text, BeverageType.CIDER, null)
-        assertEquals("2025", newest.label)
-        val firstStyle =
-            newest.categories
-                .first()!!
-                .styles
-                .single()!!
-        assertEquals(1035.0, firstStyle.vitals?.ogMin)
-        assertEquals("Fresh apples.", firstStyle.profile?.flavor)
+        (val label, val categories) = bjcp(text, BeverageType.CIDER, null)
+        assertEquals("2025", label)
+        (val vitals, val profile) = categories
+            .first()
+            .styles
+            .single()
+        assertEquals(1035.0, vitals?.ogMin)
+        assertEquals("Fresh apples.", profile?.flavor)
         assertEquals("2015", bjcp(text, BeverageType.CIDER, "2015").label)
         assertThrows(IllegalArgumentException::class.java) { bjcp(text, BeverageType.MEAD, null) }
     }
@@ -83,17 +80,17 @@ class StyleImportTest {
                 for (title in listOf("Ale Styles", "British Origin Ale Styles") + styles) appendLine("$title ....... 1")
                 appendLine("ALE STYLES")
                 appendLine("BRITISH ORIGIN ALE STYLES")
-                for ((index, title) in styles.withIndex()) {
+                for ([index, title] in styles.withIndex()) {
                     appendLine(if (index == 0) title.replace(" Ale ", "\nAle ") else title)
                     appendLine("Color: Golden")
                     appendLine("Original Gravity (°Plato) 1.033-1.038")
                 }
             }
         val result = brewersAssociation(text)
-        val importedStyles = result.categories.single()!!.styles
+        val importedStyles = result.categories.single().styles
         assertEquals(18, importedStyles.size)
-        assertEquals("Color: Golden", importedStyles.first()?.profile?.look)
-        assertEquals(1038.0, importedStyles.first()?.vitals?.ogMax)
+        assertEquals("Color: Golden", importedStyles.first().profile?.look)
+        assertEquals(1038.0, importedStyles.first().vitals?.ogMax)
         assertThrows(IllegalArgumentException::class.java) {
             brewersAssociation(text.replace("Test Ale 18\nColor", "Other heading\nColor"))
         }

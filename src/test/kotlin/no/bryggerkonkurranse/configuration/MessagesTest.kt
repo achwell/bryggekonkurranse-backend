@@ -8,7 +8,7 @@ class MessagesTest {
     @Test
     fun `catalog accepts language variants and defaults to Norwegian`() {
         val messages = Messages()
-        for ((language, expected) in listOf(
+        for ([language, expected] in listOf(
             "en" to "Sign in",
             "en-GB" to "Sign in",
             "en-US" to "Sign in",
@@ -37,7 +37,7 @@ class MessagesTest {
     @Test
     fun `text uses the same language selection`() {
         val messages = Messages()
-        for ((tag, expected) in listOf(
+        for ([tag, expected] in listOf(
             "en-GB" to "Sign in",
             "en-US" to "Sign in",
             "nb-NO" to "Logg inn",

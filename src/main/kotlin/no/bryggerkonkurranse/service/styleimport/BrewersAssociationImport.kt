@@ -44,8 +44,8 @@ internal fun brewersAssociation(text: String): StyleVersionWrite {
         next = start + count
     }
     val groups = mutableListOf<BaCategory>()
-    for ((index, heading) in located.withIndex()) {
-        val (name, start, count) = heading
+    for ([index, heading] in located.withIndex()) {
+        val [name, start, count] = heading
         if (" Origin " in " $name ") {
             groups += BaCategory(name)
         } else if (name !in setOf("Ale Styles", "Lager Styles", "Hybrid/Mixed Lagers or Ales")) {
@@ -56,9 +56,9 @@ internal fun brewersAssociation(text: String): StyleVersionWrite {
     }
     require(groups.isNotEmpty() && groups.all { it.styles.isNotEmpty() })
     return StyleVersionWrite(
-        label,
-        groups.mapIndexed { index, group ->
-            StyleCategoryData(index + 1, group.name, group.styles)
+        label = label,
+        categories = groups.mapIndexed { index, (name, styles) ->
+            StyleCategoryData(number = index + 1, name = name, styles = styles)
         },
     )
 }
@@ -96,8 +96,8 @@ private fun baStyle(
 
     val ebc = stats.pdfRange("""\((?=[\d.]+(?:\s*[-–—]\s*[\d.]+)?\s+EBC\))""")
     return BeerStyleData(
-        code,
-        name,
+        code = code,
+        name = name,
         notes = text.trim().takeIf(String::isNotEmpty),
         vitals =
             vitals(

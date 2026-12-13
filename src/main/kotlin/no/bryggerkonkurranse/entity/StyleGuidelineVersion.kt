@@ -17,10 +17,10 @@ import org.hibernate.annotations.OnDeleteAction
 class StyleGuidelineVersion(
     @field:ManyToOne(fetch = FetchType.LAZY, optional = false)
     @field:JoinColumn(name = "guideline_id", nullable = false)
-    @field:OnDelete(action = OnDeleteAction.CASCADE) val guideline: StyleGuideline,
+    @field:OnDelete(action = OnDeleteAction.CASCADE) var guideline: StyleGuideline,
     @field:Column(nullable = false, length = 80) var label: String,
 ) : StyleRecord() {
     @OneToMany(mappedBy = "version", cascade = [CascadeType.ALL], orphanRemoval = true)
     @OrderBy("number")
-    val categories: MutableList<StyleCategory> = mutableListOf()
+    var categories: MutableList<StyleCategory> = mutableListOf()
 }

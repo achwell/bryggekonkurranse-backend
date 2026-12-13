@@ -1,22 +1,23 @@
 package no.bryggerkonkurranse.resource
 
-import no.bryggerkonkurranse.model.OrganizationRole
 import io.swagger.v3.oas.annotations.Operation
 import no.bryggerkonkurranse.configuration.ADMIN_USERS_API_PATH
 import no.bryggerkonkurranse.configuration.AUTH_VERSION
 import no.bryggerkonkurranse.configuration.SessionUser
 import no.bryggerkonkurranse.configuration.backendText
+import no.bryggerkonkurranse.entity.OrganizationMembership
 import no.bryggerkonkurranse.model.AdminUser
 import no.bryggerkonkurranse.model.AdminUserUpdate
 import no.bryggerkonkurranse.model.CompleteProfile
 import no.bryggerkonkurranse.model.JudgeActiveWrite
 import no.bryggerkonkurranse.model.LockedWrite
+import no.bryggerkonkurranse.model.OrganizationRole
+import no.bryggerkonkurranse.model.OrganizationSummary
 import no.bryggerkonkurranse.model.ProfileFields
 import no.bryggerkonkurranse.model.Registration
 import no.bryggerkonkurranse.model.Role
-import no.bryggerkonkurranse.entity.OrganizationMembership
-import no.bryggerkonkurranse.repository.OrganizationRepository
 import no.bryggerkonkurranse.repository.LocalAccountRepository
+import no.bryggerkonkurranse.repository.OrganizationRepository
 import no.bryggerkonkurranse.repository.UserRepository
 import no.bryggerkonkurranse.service.AccountRegistrationService
 import org.springframework.http.CacheControl
@@ -50,20 +51,23 @@ class AdminUsersResource(
     @GetMapping("/organizations/{organizationId}/memberships")
     @Transactional(readOnly = true)
     fun memberships(@PathVariable organizationId: UUID, authentication: Authentication): List<MembershipWrite> {
-        requireOrganizationAdmin(organizationId, (authentication.principal as SessionUser).userId)
-        return users.findAll().flatMap { user -> user.organizations.filter { it.organization.id == organizationId }.groupBy { it.user.id }.map { (userId, memberships) -> MembershipWrite(checkNotNull(userId), memberships.mapNotNull { it.role }.toSet(), true) } }
+        requireOrganizationAdmin(orgId = organizationId, userId = (authentication.principal as SessionUser).userId)
+        return users.findAll().flatMap { user ->
+            user.organizations.filter { it.organization.id == organizationId }.groupBy { it.user.id }
+                .map { [userId, memberships] -> MembershipWrite(checkNotNull(userId), memberships.mapNotNull { it.role }.toSet(), true) }
+        }
     }
 
     @PutMapping("/organizations/{organizationId}/memberships")
     @Transactional
     fun setMembership(@PathVariable organizationId: UUID, @RequestBody body: MembershipWrite, authentication: Authentication) {
-        requireOrganizationAdmin(organizationId, (authentication.principal as SessionUser).userId)
+        requireOrganizationAdmin(orgId = organizationId, userId = (authentication.principal as SessionUser).userId)
         val org = organizations.findById(organizationId).orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND) }
         val user = users.lockById(body.userId) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
         user.organizations.removeIf { it.organization.id == organizationId }
         if (body.member) {
-            if (body.roles.isEmpty()) user.organizations.add(OrganizationMembership(org, user, null))
-            else body.roles.forEach { role -> user.organizations.add(OrganizationMembership(org, user, role)) }
+            if (body.roles.isEmpty()) user.organizations.add(OrganizationMembership(organization = org, user = user, role = null))
+            else body.roles.forEach { role -> user.organizations.add(OrganizationMembership(organization = org, user = user, role = role)) }
         }
     }
 
@@ -83,14 +87,22 @@ class AdminUsersResource(
                 val user = account.user
                 val profile = user.profile?.toModel() ?: ProfileFields()
                 AdminUser(
-                    checkNotNull(user.id),
-                    profile.fullName().ifBlank { user.displayName },
-                    profile,
-        user.roles.sorted(),
-                    user.organizations.groupBy { it.organization.id }.map { (orgId, memberships) -> no.bryggerkonkurranse.model.OrganizationSummary(checkNotNull(orgId), memberships.first().organization.name, memberships.mapNotNull { it.role }.distinct(), memberships.first().organization.organizationNumber, memberships.first().organization.logoDataUrl) },
-                    if (user.organizations.any { it.role == OrganizationRole.JUDGE }) user.effectiveJudgeQualifications() else emptyList(),
-                    user.judgeActive,
-                    user.locked,
+                    id = checkNotNull(user.id),
+                    displayName = profile.fullName().ifBlank { user.displayName },
+                    profile = profile,
+                    roles = user.roles.sorted(),
+                    organizations = user.organizations.groupBy { it.organization.id }.map { [orgId, memberships] ->
+                        OrganizationSummary(
+                            id = checkNotNull(orgId),
+                            name = memberships.first().organization.name,
+                            roles = memberships.mapNotNull { it.role }.distinct(),
+                            organizationNumber = memberships.first().organization.organizationNumber,
+                            logoDataUrl = memberships.first().organization.logoDataUrl,
+                        )
+                    },
+                    judgeQualifications = if (user.organizations.any { it.role == OrganizationRole.JUDGE }) user.effectiveJudgeQualifications() else emptyList(),
+                    judgeActive = user.judgeActive,
+                    locked = user.locked,
                 )
             }
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(entries)
@@ -119,9 +131,11 @@ class AdminUsersResource(
         user.roles.retainAll(setOf(Role.BREWER, Role.MASTER))
         user.roles.add(Role.BREWER)
         if (user.organizations.any { it.role == OrganizationRole.JUDGE }) {
-            body.judgeQualifications.takeIf { it.isNotEmpty() }?.let { registrations.updateJudgeQualifications(user, it) }
+            body.judgeQualifications.takeIf { it.isNotEmpty() }?.let { qualifications ->
+                registrations.updateJudgeQualifications(user = user, qualifications = qualifications)
+            }
         }
-        registrations.updateProfile(user, body.profile)
+        registrations.updateProfile(user = user, fields = body.profile)
     }
 
     @PutMapping("/{id}/judge-active")
@@ -175,5 +189,4 @@ class AdminUsersResource(
         users.delete(user)
     }
 
-    private fun validRoles(roles: Set<Role>): Set<Role> = roles
 }

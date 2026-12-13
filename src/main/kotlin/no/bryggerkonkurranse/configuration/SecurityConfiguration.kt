@@ -1,9 +1,8 @@
 package no.bryggerkonkurranse.configuration
 
-import no.bryggerkonkurranse.model.OrganizationRole
 import jakarta.servlet.DispatcherType
 import jakarta.servlet.http.HttpServletResponse
-import no.bryggerkonkurranse.model.Role
+import no.bryggerkonkurranse.model.OrganizationRole
 import no.bryggerkonkurranse.model.normalizeEmail
 import no.bryggerkonkurranse.repository.LocalAccountRepository
 import no.bryggerkonkurranse.service.credentialDigest
@@ -11,6 +10,7 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.http.HttpMethod
 import org.springframework.security.authentication.CredentialsExpiredException
+import org.springframework.security.authentication.DisabledException
 import org.springframework.security.authorization.AuthorizationDecision
 import org.springframework.security.config.Customizer
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
@@ -18,7 +18,6 @@ import org.springframework.security.core.Authentication
 import org.springframework.security.core.GrantedAuthority
 import org.springframework.security.core.userdetails.UserDetailsService
 import org.springframework.security.core.userdetails.UsernameNotFoundException
-import org.springframework.security.authentication.DisabledException
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.security.crypto.password.Pbkdf2PasswordEncoder
 import org.springframework.security.web.SecurityFilterChain

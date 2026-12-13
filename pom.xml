@@ -19,7 +19,7 @@
     </scm>
     <properties>
         <java.version>25</java.version>
-        <springdoc-openapi-starter-webmvc-ui.version>3.2.1</springdoc-openapi-starter-webmvc-ui.version>
+        <springdoc-openapi-starter-webmvc-ui.version>3.3.0</springdoc-openapi-starter-webmvc-ui.version>
         <exec-maven-plugin.version>3.8.0</exec-maven-plugin.version>
         <ktlint-maven-plugin.version>3.7.1</ktlint-maven-plugin.version>
         <ktlint.includes>**/*.kt</ktlint.includes>
@@ -31,10 +31,17 @@
         <mockk.version>1.14.13</mockk.version>
         <mariadb.version>4.0.0</mariadb.version>
         <tomcat.version>11.0.29</tomcat.version>
+        <hibernate.version>7.4.17.Final</hibernate.version>
+        <objenesis.version>3.6</objenesis.version>
 
     </properties>
     <dependencyManagement>
         <dependencies>
+            <dependency>
+                <groupId>org.objenesis</groupId>
+                <artifactId>objenesis</artifactId>
+                <version>${objenesis.version}</version>
+            </dependency>
             <dependency>
                 <groupId>com.fasterxml.jackson.core</groupId>
                 <artifactId>jackson-annotations</artifactId>

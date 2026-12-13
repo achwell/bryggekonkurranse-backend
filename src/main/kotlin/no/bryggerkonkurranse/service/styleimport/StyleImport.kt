@@ -103,35 +103,39 @@ internal object StyleImport {
                                 style.children("vitals").singleOrNull()?.let { v ->
                                     fun number(name: String) = v.text(name)?.toDouble()
                                     StyleVitalsData(
-                                        number("og_min"),
-                                        number("og_max"),
-                                        number("fg_min"),
-                                        number("fg_max"),
-                                        number("abv_min"),
-                                        number("abv_max"),
-                                        number("ibu_min"),
-                                        number("ibu_max"),
-                                        number("ebc_min"),
-                                        number("ebc_max"),
+                                        ogMin = number("og_min"),
+                                        ogMax = number("og_max"),
+                                        fgMin = number("fg_min"),
+                                        fgMax = number("fg_max"),
+                                        abvMin = number("abv_min"),
+                                        abvMax = number("abv_max"),
+                                        ibuMin = number("ibu_min"),
+                                        ibuMax = number("ibu_max"),
+                                        ebcMin = number("ebc_min"),
+                                        ebcMax = number("ebc_max"),
                                     )
                                 },
                             profile =
                                 style.children("profile").singleOrNull()?.let {
                                     StyleProfileData(
-                                        it.text("aroma"),
-                                        it.text("look"),
-                                        it.text("flavor"),
-                                        it.text("mouthfeel"),
-                                        it.text("examples"),
+                                        aroma = it.text("aroma"),
+                                        look = it.text("look"),
+                                        flavor = it.text("flavor"),
+                                        mouthfeel = it.text("mouthfeel"),
+                                        examples = it.text("examples"),
                                     )
                                 },
                         )
                     }
                 require(styles.isNotEmpty())
-                StyleCategoryData(category.requiredText("type_number").toInt(), category.requiredText("type_name"), styles)
+                StyleCategoryData(
+                    number = category.requiredText("type_number").toInt(),
+                    name = category.requiredText("type_name"),
+                    styles = styles,
+                )
             }
         require(categories.isNotEmpty())
-        return StyleVersionWrite(label, categories)
+        return StyleVersionWrite(label = label, categories = categories)
     }
 
     private fun Element.children(name: String): List<Element> =

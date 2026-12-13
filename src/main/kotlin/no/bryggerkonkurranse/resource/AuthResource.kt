@@ -1,6 +1,5 @@
 package no.bryggerkonkurranse.resource
 
-import no.bryggerkonkurranse.model.OrganizationRole
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.tags.Tag
@@ -12,14 +11,15 @@ import no.bryggerkonkurranse.configuration.SessionUser
 import no.bryggerkonkurranse.entity.User
 import no.bryggerkonkurranse.model.CompleteProfile
 import no.bryggerkonkurranse.model.CsrfResponse
+import no.bryggerkonkurranse.model.OrganizationRegistration
+import no.bryggerkonkurranse.model.OrganizationRole
 import no.bryggerkonkurranse.model.Profile
 import no.bryggerkonkurranse.model.ProfileFields
 import no.bryggerkonkurranse.model.ProfilePicturePreference
 import no.bryggerkonkurranse.model.Registration
-import no.bryggerkonkurranse.model.OrganizationRegistration
 import no.bryggerkonkurranse.repository.LocalAccountRepository
-import no.bryggerkonkurranse.repository.UserRepository
 import no.bryggerkonkurranse.repository.OrganizationRepository
+import no.bryggerkonkurranse.repository.UserRepository
 import no.bryggerkonkurranse.service.AccountRegistrationService
 import no.bryggerkonkurranse.service.ProfilePictureService
 import org.springframework.http.CacheControl
@@ -57,7 +57,7 @@ class AuthResource(
     @Operation(summary = "Get a CSRF token for session-protected requests")
     fun csrf(
         @Parameter(hidden = true) token: CsrfToken,
-    ): CsrfResponse = CsrfResponse(token.parameterName, token.token, token.headerName)
+    ): CsrfResponse = CsrfResponse(parameterName = token.parameterName, token = token.token, headerName = token.headerName)
 
     @Operation(summary = "Opprett lokal konto med komplett brukerprofil")
     @PostMapping("/register")
@@ -84,12 +84,18 @@ class AuthResource(
         val user = currentUser(authentication)
         val fields = user.profile?.toModel() ?: ProfileFields()
         val userId = checkNotNull(user.id)
-        val picture = pictures.selection(user)
+        val (source, url, customAvailable) = pictures.selection(user)
         val isJudge = user.organizations.any { it.role == OrganizationRole.JUDGE }
         val qualifications = if (isJudge) user.effectiveJudgeQualifications() else emptyList()
         val visibleMemberships = if (user.isMaster()) user.organizations else user.organizations.filter { !it.organization.locked }
-        val organizationSummaries = visibleMemberships.groupBy { it.organization.id }.map { (orgId, memberships) ->
-                no.bryggerkonkurranse.model.OrganizationSummary(checkNotNull(orgId), memberships.first().organization.name, memberships.mapNotNull { it.role }.distinct(), memberships.first().organization.organizationNumber, memberships.first().organization.logoDataUrl)
+        val organizationSummaries = visibleMemberships.groupBy { it.organization.id }.map { [orgId, memberships] ->
+            no.bryggerkonkurranse.model.OrganizationSummary(
+                id = checkNotNull(orgId),
+                name = memberships.first().organization.name,
+                roles = memberships.mapNotNull { it.role }.distinct(),
+                organizationNumber = memberships.first().organization.organizationNumber,
+                logoDataUrl = memberships.first().organization.logoDataUrl,
+            )
             }.toMutableList()
         val hasNonDemoMembership = visibleMemberships.any { it.organization.id != DEMO_ORGANIZATION_ID }
         if (hasNonDemoMembership) {
@@ -98,20 +104,28 @@ class AuthResource(
         if (user.isMaster()) {
             val known = organizationSummaries.mapTo(mutableSetOf()) { it.id }
             organizations.findAll().filter { it.id !in known && !(hasNonDemoMembership && it.id == DEMO_ORGANIZATION_ID) }.forEach { organization ->
-                organizationSummaries.add(no.bryggerkonkurranse.model.OrganizationSummary(checkNotNull(organization.id), organization.name, emptyList(), organization.organizationNumber, organization.logoDataUrl))
+                organizationSummaries.add(
+                    no.bryggerkonkurranse.model.OrganizationSummary(
+                        id = checkNotNull(organization.id),
+                        name = organization.name,
+                        roles = emptyList(),
+                        organizationNumber = organization.organizationNumber,
+                        logoDataUrl = organization.logoDataUrl,
+                    ),
+                )
             }
         }
         return Profile(
-            organizationSummaries.sortedBy { it.name },
-            userId,
-            fields.fullName().ifBlank { user.displayName },
-            user.roles.sorted(),
-            validator.validate(fields, CompleteProfile::class.java).isEmpty(),
-            fields,
-            picture.url,
-            picture.source,
-            picture.customAvailable,
-            qualifications,
+            organizations = organizationSummaries.sortedBy { it.name },
+            id = userId,
+            name = fields.fullName().ifBlank { user.displayName },
+            roles = user.roles.sorted(),
+            profileComplete = validator.validate(fields, CompleteProfile::class.java).isEmpty(),
+            profile = fields,
+            pictureUrl = url,
+            pictureSource = source,
+            customPictureAvailable = customAvailable,
+            judgeQualifications = qualifications,
         )
     }
 
@@ -127,9 +141,11 @@ class AuthResource(
             users.lockById(checkNotNull(currentUser(authentication).id))
                 ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
         if (user.organizations.any { it.role == OrganizationRole.JUDGE }) {
-            fields.judgeQualifications.takeIf { it.isNotEmpty() }?.let { registrations.updateJudgeQualifications(user, it) }
+            fields.judgeQualifications.takeIf { it.isNotEmpty() }?.let { qualifications ->
+                registrations.updateJudgeQualifications(user = user, qualifications = qualifications)
+            }
         }
-        registrations.updateProfile(user, fields)
+        registrations.updateProfile(user = user, fields = fields)
     }
 
     @Operation(summary = "Vis eller skjul egenopplastet profilbilde")
@@ -140,7 +156,7 @@ class AuthResource(
         @Valid @RequestBody preference: ProfilePicturePreference,
     ) {
         val user = currentUser(authentication)
-        pictures.select(checkNotNull(user.id), checkNotNull(preference.source))
+        pictures.select(userId = checkNotNull(user.id), source = checkNotNull(preference.source))
     }
 
     @Operation(
@@ -154,7 +170,7 @@ class AuthResource(
         @RequestPart("file") file: MultipartFile,
     ) {
         val user = currentUser(authentication)
-        pictures.upload(checkNotNull(user.id), file)
+        pictures.upload(userId = checkNotNull(user.id), file = file)
     }
 
     @Operation(summary = "Hent eget valgt profilbilde")
