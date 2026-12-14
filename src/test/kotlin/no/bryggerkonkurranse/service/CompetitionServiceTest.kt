@@ -60,6 +60,7 @@ class CompetitionServiceTest {
                     mockk(relaxed = true),
                     mockk(relaxed = true),
                     mockk(relaxed = true),
+                    mockk(relaxed = true),
                 ),
             )
         every { service.manageableCompetition(competitionId, actorId, true) } returns competition
@@ -146,6 +147,7 @@ class CompetitionServiceTest {
                     judgingPlan,
                     guidelineSettings,
                     versions,
+                    mockk(relaxed = true),
                     mockk(relaxed = true),
                 ),
             )

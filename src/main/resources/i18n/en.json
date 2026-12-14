@@ -316,6 +316,8 @@
     "flavor": "Flavour",
     "forbiddenPageMessage": "You don't have permission to access this page.",
     "forbiddenPageTitle": "403 – Access denied",
+    "unauthorizedPageMessage": "You need to sign in to access this page.",
+    "unauthorizedPageTitle": "401 – Sign in to continue",
     "forgotPassword": "Forgot password?",
     "ibu": "IBU",
     "invalidDate": "Enter a valid date in the format DD/MM/YYYY.",
@@ -371,6 +373,7 @@
   "competitions": {
     "abvVol": "ABV (vol. %)",
     "activeCompetitions": "Active",
+    "allCompetitions": "All competitions",
     "advancesPerCategory": "Entries advancing per category after {stage}",
     "alreadyEnteredStyle": "{style} · already entered",
     "archiveCompetition": "Archive",

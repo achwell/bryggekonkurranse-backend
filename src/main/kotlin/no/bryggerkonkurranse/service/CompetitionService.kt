@@ -8,6 +8,7 @@ import no.bryggerkonkurranse.entity.StyleGuidelineVersion
 import no.bryggerkonkurranse.entity.User
 import no.bryggerkonkurranse.model.CompetitionCategorySelection
 import no.bryggerkonkurranse.model.CompetitionDetails
+import no.bryggerkonkurranse.model.CompetitionArchiveAccess
 import no.bryggerkonkurranse.model.CompetitionOrganizer
 import no.bryggerkonkurranse.model.CompetitionOrganizers
 import no.bryggerkonkurranse.model.CompetitionOrganizersWrite
@@ -19,6 +20,7 @@ import no.bryggerkonkurranse.model.OrganizationRole
 import no.bryggerkonkurranse.repository.BeerEntryRepository
 import no.bryggerkonkurranse.repository.CompetitionRepository
 import no.bryggerkonkurranse.repository.JudgingPlanRepository
+import no.bryggerkonkurranse.repository.JudgingAssignmentRepository
 import no.bryggerkonkurranse.repository.OrganizationRepository
 import no.bryggerkonkurranse.repository.StyleGuidelineSettingsRepository
 import no.bryggerkonkurranse.repository.StyleGuidelineVersionRepository
@@ -43,7 +45,29 @@ class CompetitionService(
     private val guidelineSettings: StyleGuidelineSettingsRepository,
     private val versions: StyleGuidelineVersionRepository,
     private val organizations: OrganizationRepository,
+    private val assignments: JudgingAssignmentRepository,
 ) {
+    fun judgeAssignmentCompetitionIds(actorId: UUID): Set<UUID> {
+        user(actorId)
+        return assignments.findAssignedCompetitionIds(actorId)
+    }
+
+    fun archiveAccess(actorId: UUID, organizationId: UUID?): List<CompetitionArchiveAccess> {
+        val actor = user(actorId)
+        if (organizationId != null && !actor.isMaster() && actor.organizations.none { it.organization.id == organizationId }) throw ResponseStatusException(HttpStatus.FORBIDDEN)
+        val archived = competitions.findAllByOrderByNameAsc().filter { it.status == CompetitionStatus.ARCHIVED && it.organization?.locked != true &&
+            (actor.isMaster() || it.openToAllBrewers || (organizationId != null && it.organization?.id == organizationId)) }
+        val ids = archived.mapNotNull { it.id }.toSet()
+        if (ids.isEmpty()) return emptyList()
+        val brewerIds = entries.findCompetitionIdsForBrewer(actorId, ids)
+        val judgedIds = assignments.findJudgedCompetitionIds(actorId).intersect(ids)
+        val adminOrganizations = actor.organizations.filter { it.role == OrganizationRole.ADMIN }.map { it.organization.id }.toSet()
+        return archived.map { competition ->
+            val id = checkNotNull(competition.id)
+            CompetitionArchiveAccess(id, actor.isMaster() || competition.organization?.id?.let { it in adminOrganizations } == true || id in brewerIds || id in judgedIds)
+        }
+    }
+
     fun list(actorId: UUID, organizationId: UUID?): List<CompetitionDetails> {
         val actor = user(actorId)
         if (organizationId != null && !actor.isMaster() && actor.organizations.none { it.organization.id == organizationId }) throw ResponseStatusException(HttpStatus.FORBIDDEN)
@@ -56,7 +80,14 @@ class CompetitionService(
         val competitionIds = allCompetitions.mapNotNull { it.id }.toSet()
         val competitionIdsWithEntries = entries.findCompetitionIdsWithEntries(competitionIds)
         val competitionIdsWithJudgingDone = judgingPlan.competitionsWithJudgingDone(competitionIds)
-        return allCompetitions.map { competition ->
+        val brewerIds = entries.findCompetitionIdsForBrewer(actorId, competitionIds)
+        val judgedIds = assignments.findJudgedCompetitionIds(actorId)
+        val adminOrganizations = actor.organizations.filter { it.role == OrganizationRole.ADMIN }.map { it.organization.id }.toSet()
+        return allCompetitions.filter { competition ->
+            competition.status != CompetitionStatus.ARCHIVED || actor.isMaster() ||
+                competition.organization?.id?.let { it in adminOrganizations } == true ||
+                competition.id in brewerIds || competition.id in judgedIds
+        }.map { competition ->
             val competitionId = checkNotNull(competition.id)
             competition.toDetails(
                 defaultId,
