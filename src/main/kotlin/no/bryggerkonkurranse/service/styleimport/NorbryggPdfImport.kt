@@ -42,7 +42,7 @@ internal fun norbryggPdf(text: String, edition: String): StyleVersionWrite {
             categoryMatch != null -> {
                 finishStyle()
                 activeCategory = categoryMatch.groupValues[1].toInt()
-                categoryNames.putIfAbsent(activeCategory!!, categoryMatch.groupValues[2])
+                categoryNames.putIfAbsent(activeCategory, categoryMatch.groupValues[2])
             }
             activeStyle != null -> activeStyle!!.add(line)
             else -> Unit
@@ -50,7 +50,7 @@ internal fun norbryggPdf(text: String, edition: String): StyleVersionWrite {
     }
     finishStyle()
 
-    parsedBlocks.forEach { (category, block) ->
+    parsedBlocks.forEach { [category, block] ->
         val header = norbryggStyleHeading.matchEntire(block.first()) ?: return@forEach
         stylesByCategory.getOrPut(category) { mutableListOf() } += parseNorbryggBlock(
             category = category,
@@ -60,7 +60,7 @@ internal fun norbryggPdf(text: String, edition: String): StyleVersionWrite {
         )
     }
     require(stylesByCategory.isNotEmpty())
-    stylesByCategory.forEach { (number, styles) ->
+    stylesByCategory.forEach { [number, styles] ->
         val name = categoryNames[number].orEmpty()
         require(name.isNotBlank() && styles.isNotEmpty())
         categories += StyleCategoryData(number, name, styles)
@@ -97,7 +97,7 @@ private fun parseNorbryggBlock(category: Int, code: String, name: String, lines:
                 current = "notes"
             }
             section != null -> current = section
-            current != null -> sections.getOrPut(current!!) { mutableListOf() } += line
+            current != null -> sections.getOrPut(current) { mutableListOf() } += line
         }
     }
     fun value(key: String) = sections[key]?.joinToString(" ")?.trim()?.takeIf(String::isNotEmpty)
@@ -127,23 +127,23 @@ internal fun parseNorbryggVitals(line: String): StyleVitalsData? {
         }
         return minimum to maximum
     }
-    val og = range(0)
-    val fg = range(1)
-    val abv = range(2)
-    val ibu = range(3)
-    val ebc = range(4)
+    (val first, val second) = range(0)
+    (val first1 = first, val second1 = second) = range(1)
+    (val first2 = first, val second2 = second) = range(2)
+    (val first3 = first, val second3 = second) = range(3)
+    (val first4 = first, val second4 = second) = range(4)
     fun gravity(value: Double?) = value?.let { if (it >= 100) it else it * 1000 }
     return StyleVitalsData(
-        ogMin = gravity(og.first), ogMax = gravity(og.second), fgMin = gravity(fg.first), fgMax = gravity(fg.second),
-        abvMin = abv.first, abvMax = abv.second, ibuMin = ibu.first, ibuMax = ibu.second,
-        ebcMin = ebc.first, ebcMax = ebc.second,
+        ogMin = gravity(first), ogMax = gravity(second), fgMin = gravity(first1), fgMax = gravity(second1),
+        abvMin = first2, abvMax = second2, ibuMin = first3, ibuMax = second3,
+        ebcMin = first4, ebcMax = second4,
     )
 }
 
 private fun norbryggSection(line: String): String? = when (line) {
-    "Aroma", "\$URPD" -> "aroma"
+    "Aroma", $$"$URPD" -> "aroma"
     "Farge/utseende", ")DUJH\u0012XWVHHQGH" -> "look"
-    "Smak", "\$PDN" -> "flavor"
+    "Smak", $$"$PDN" -> "flavor"
     "Kropp", ".URSS" -> "mouthfeel"
     "Eksempler", "(NVHPSOHU" -> "examples"
     else -> null

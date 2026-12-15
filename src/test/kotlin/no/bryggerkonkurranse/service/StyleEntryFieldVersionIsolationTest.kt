@@ -6,7 +6,6 @@ import no.bryggerkonkurranse.model.BeerStyleData
 import no.bryggerkonkurranse.model.StyleCategoryData
 import no.bryggerkonkurranse.model.StyleEntryField
 import no.bryggerkonkurranse.model.StyleEntryFieldType
-import no.bryggerkonkurranse.model.StyleVersionWrite
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotSame
 import org.junit.jupiter.api.Test
