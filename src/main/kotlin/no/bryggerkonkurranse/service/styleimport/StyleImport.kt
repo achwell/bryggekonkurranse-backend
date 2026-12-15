@@ -38,9 +38,9 @@ internal object StyleImport {
             val cover = stripper.getText(pdf)
             val isBa = "Brewers Association" in cover && Regex("""\d{4} Beer Style Guidelines""").containsMatchIn(cover)
             val isBjcp = "styles.bjcp.org/" in cover && "Beer Judge Certification Program" in cover
-            require(isBa || isBjcp)
-            stripper.endPage = pdf.numberOfPages
-            stripper.sortByPosition = isBjcp
+            val norbryggEdition = Regex("""Utgave\s+(\d{4}-\d{2}-\d{2})""").find(cover)?.groupValues?.get(1)
+            val isNorbrygg = norbryggEdition != null
+            require(isBa || isBjcp || isNorbrygg)
             val output =
                 object : StringWriter() {
                     override fun write(
@@ -54,12 +54,21 @@ internal object StyleImport {
 
                     override fun write(str: String) = write(str, 0, str.length)
                 }
-            stripper.writeText(pdf, output)
-            if (isBjcp) {
-                ParsedStyleImport("BJCP PDF", bjcp(output.toString(), beverage, edition ?: defaultBjcpEdition))
-            } else {
+            stripper.endPage = pdf.numberOfPages
+            if (isNorbrygg) {
                 require(beverage == BeverageType.BEER && edition == null)
-                ParsedStyleImport("Brewers Association PDF", brewersAssociation(output.toString()))
+                stripper.sortByPosition = false
+                stripper.writeText(pdf, output)
+                ParsedStyleImport("Norbrygg PDF", norbryggPdf(output.toString(), norbryggEdition))
+            } else {
+                stripper.sortByPosition = isBjcp
+                stripper.writeText(pdf, output)
+                if (isBjcp) {
+                    ParsedStyleImport("BJCP PDF", bjcp(output.toString(), beverage, edition ?: defaultBjcpEdition))
+                } else {
+                    require(beverage == BeverageType.BEER && edition == null)
+                    ParsedStyleImport("Brewers Association PDF", brewersAssociation(output.toString()))
+                }
             }
         }
     }
@@ -90,7 +99,7 @@ internal object StyleImport {
         require(root.localName == "styles" && root.namespaceURI == NORBRYGG_NAMESPACE)
         val label = LocalDate.parse(root.requiredText("version")).toString()
         val categories =
-            root.children("type").map { category ->
+            root.children("type").mapIndexed { categoryIndex, category ->
                 val styles =
                     category.children("style").map { style ->
                         BeerStyleData(
@@ -129,7 +138,7 @@ internal object StyleImport {
                     }
                 require(styles.isNotEmpty())
                 StyleCategoryData(
-                    number = category.requiredText("type_number").toInt(),
+                    number = category.text("type_number")?.toIntOrNull() ?: categoryIndex + 1,
                     name = category.requiredText("type_name"),
                     styles = styles,
                 )

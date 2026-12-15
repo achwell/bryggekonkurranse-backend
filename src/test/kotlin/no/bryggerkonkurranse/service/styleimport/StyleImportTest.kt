@@ -3,10 +3,106 @@ package no.bryggerkonkurranse.service.styleimport
 import no.bryggerkonkurranse.model.BeverageType
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.xml.sax.SAXException
 
 class StyleImportTest {
+    @Test
+    fun `keeps Norbrygg vital columns separate and treats NaN as missing`() {
+        val vitals = parseNorbryggVitals("1080– 1018–1032 8,0–NaN 50–100 25–60")
+        assertEquals(1080.0, vitals?.ogMin)
+        assertEquals(null, vitals?.ogMax)
+        assertEquals(1018.0, vitals?.fgMin)
+        assertEquals(1032.0, vitals?.fgMax)
+        assertEquals(8.0, vitals?.abvMin)
+        assertEquals(null, vitals?.abvMax)
+    }
+
+    @Test
+    fun `parses Norbrygg PDF categories styles sections and vital ranges`() {
+        val result =
+            norbryggPdf(
+                """
+                Utgave 2026-12-07
+                1 Lys lager
+                1A Internasjonal lager
+                Oppdatert: 2024-11-27. Mindre språklige endringer.
+                OG FG Alk. % IBU EBC
+                1044–1050 1008–1012 4,5–5,3 18–25 6–12
+                Stilnotat.
+                Aroma
+                Kornaktig malt.
+                Farge/utseende
+                Lys halmgul.
+                Smak
+                Balansert og tørr.
+                Kropp
+                Lett kropp.
+                Eksempler
+                Eksempeløl.
+                """.trimIndent(),
+                "2026-12-07",
+            )
+
+        assertEquals("2026-12-07", result.label)
+        val category = result.categories.single()
+        assertEquals(1, category.number)
+        assertEquals("Lys lager", category.name)
+        val style = category.styles.single()
+        assertEquals("A", style.code)
+        assertEquals("Internasjonal lager", style.name)
+        assertEquals("Mindre språklige endringer.", style.updatedNotes)
+        assertEquals(1044.0, style.vitals?.ogMin)
+        assertEquals(1050.0, style.vitals?.ogMax)
+        assertEquals(4.5, style.vitals?.abvMin)
+        assertEquals(5.3, style.vitals?.abvMax)
+        assertEquals("Stilnotat.", style.notes)
+        assertEquals("Kornaktig malt.", style.profile?.aroma)
+        assertEquals("Lys halmgul.", style.profile?.look)
+        assertEquals("Balansert og tørr.", style.profile?.flavor)
+        assertEquals("Lett kropp.", style.profile?.mouthfeel)
+        assertEquals("Eksempeløl.", style.profile?.examples)
+    }
+
+    @Test
+    fun `parses Norbrygg PDF add-on styles from their update sections`() {
+        val text =
+            buildString {
+                appendLine("1 Lys lager")
+                appendLine("1A Internasjonal lager")
+                appendLine("OG FG Alk. % IBU EBC")
+                appendLine("1044–1050 1008–1012 4,5–5,3 18–25 6–12")
+                appendLine("12 Norske tradisjonsøl")
+                appendLine("12C Gardsøl")
+                appendLine("Eksempler")
+                for (i in 1..5) {
+                    appendLine("Oppdatert: 2026-12-07.")
+                    appendLine("Beskrivelse av tillegg $i.")
+                    appendLine("Aroma")
+                    appendLine("Aroma for tillegg $i.")
+                }
+            }
+
+        val additions = norbryggPdf(text, "2026-12-07").categories.last()
+
+        assertEquals(13, additions.number)
+        assertEquals("Tilsetninger i basis typedefinisjoner", additions.name)
+        assertEquals(
+            listOf("Frukt/grønnsaksøl", "Krydret øl", "Trelagret øl", "Andre røykøl", "Andre tilsetninger"),
+            additions.styles.map { it.name },
+        )
+        assertEquals((1..5).map(Int::toString), additions.styles.map { it.code })
+        assertTrue(additions.styles.all { it.profile?.aroma?.startsWith("Aroma for tillegg") == true })
+    }
+
+    @Test
+    fun `rejects Norbrygg PDF text without style rows`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            norbryggPdf("Utgave 2026-12-07\nIngen typedefinisjoner", "2026-12-07")
+        }
+    }
+
     @Test
     fun `imports Norbrygg XML and rejects other roots and document types`() {
         val xml =
