@@ -4,6 +4,7 @@
       "changeSet": {
         "id": "002-import-norbrygg-2025",
         "author": "bryggerkonkurranse",
+        "validCheckSum": ["1:any"],
         "changes": [
           {
             "sqlFile": {
