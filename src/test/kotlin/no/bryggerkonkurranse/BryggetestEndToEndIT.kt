@@ -429,7 +429,7 @@ class BryggetestEndToEndIT {
                     )
                     assertTrue(logs.list.any { it.formattedMessage.startsWith("Lokal oppstart fullført.") })
                     assertEquals(
-                        7,
+                        8,
                         jdbc.queryForObject(
                             "SELECT COUNT(*) FROM style_version_sources WHERE original_file = TRUE",
                             Int::class.java,
