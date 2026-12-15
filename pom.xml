@@ -24,7 +24,7 @@
         <ktlint-maven-plugin.version>3.7.1</ktlint-maven-plugin.version>
         <ktlint.includes>**/*.kt</ktlint.includes>
 
-        <jackson-bom.version>3.3.0</jackson-bom.version>
+        <jackson-bom.version>3.3.1</jackson-bom.version>
         <!-- Jackson 3.3 requires annotations 2.23; Spring Boot manages an older version. -->
         <jackson-annotations.version>2.23</jackson-annotations.version>
         <kotlin.version>2.5.0</kotlin.version>

@@ -276,6 +276,7 @@
     "backToCompetitions": "Back to competitions",
     "backToHome": "Back to home",
     "backToSignIn": "Back to sign in",
+    "httpStatus": "HTTP {statusCode}",
     "brewer": "Brewer",
     "breweryName": "Brewery name",
     "brewingDetails": "Brewing details",
