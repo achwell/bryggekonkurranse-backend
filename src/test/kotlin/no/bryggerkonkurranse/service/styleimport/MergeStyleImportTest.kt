@@ -3,12 +3,15 @@ package no.bryggerkonkurranse.service.styleimport
 import no.bryggerkonkurranse.model.BeerStyleData
 import no.bryggerkonkurranse.model.StyleCategoryData
 import no.bryggerkonkurranse.model.StyleImportChoice
+import no.bryggerkonkurranse.model.StyleEntryField
+import no.bryggerkonkurranse.model.StyleEntryFieldType
 import no.bryggerkonkurranse.model.StyleProfileData
 import no.bryggerkonkurranse.model.StyleVersionWrite
 import no.bryggerkonkurranse.model.StyleVitalsData
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.util.UUID
 
 class MergeStyleImportTest {
     private val original =
@@ -83,6 +86,19 @@ class MergeStyleImportTest {
         val result = mergeStyleImport(version(fresh), listOf(category(manual)), null, false)
         assertTrue(result.conflicts.isEmpty())
         assertEquals("Ny kilde", result.style().notes)
+    }
+
+    @Test
+    fun `copies entry fields to a renamed-code style and keeps the previous version fields`() {
+        val field = StyleEntryField(UUID.randomUUID(), "Påmeldingsfelt for stil 13", StyleEntryFieldType.TEXT, true)
+        val previousStyle = original.copy(code = "A", name = "Fruktøl", entryFields = listOf(field))
+        val incomingStyle = original.copy(code = "1", name = "Fruktøl", entryFields = emptyList())
+        val previousVersion = version(previousStyle)
+
+        val merged = mergeStyleImport(version(incomingStyle), previousVersion.categories, null, false)
+
+        assertEquals(listOf(field), merged.style().entryFields)
+        assertEquals(listOf(field), previousVersion.categories.single().styles.single().entryFields)
     }
 
     private fun merge(
