@@ -138,7 +138,7 @@ internal object StyleImport {
                     }
                 require(styles.isNotEmpty())
                 StyleCategoryData(
-                    number = category.text("type_number")?.toIntOrNull() ?: categoryIndex + 1,
+                    number = category.text("type_number")?.toIntOrNull() ?: (categoryIndex + 1),
                     name = category.requiredText("type_name"),
                     styles = styles,
                 )

@@ -21,48 +21,47 @@ class StyleImportTest {
 
     @Test
     fun `parses Norbrygg PDF categories styles sections and vital ranges`() {
-        val result =
-            norbryggPdf(
-                """
-                Utgave 2026-12-07
-                1 Lys lager
-                1A Internasjonal lager
-                Oppdatert: 2024-11-27. Mindre språklige endringer.
-                OG FG Alk. % IBU EBC
-                1044–1050 1008–1012 4,5–5,3 18–25 6–12
-                Stilnotat.
-                Aroma
-                Kornaktig malt.
-                Farge/utseende
-                Lys halmgul.
-                Smak
-                Balansert og tørr.
-                Kropp
-                Lett kropp.
-                Eksempler
-                Eksempeløl.
-                """.trimIndent(),
-                "2026-12-07",
-            )
+        (val label, val categories) = norbryggPdf(
+            """
+                    Utgave 2026-12-07
+                    1 Lys lager
+                    1A Internasjonal lager
+                    Oppdatert: 2024-11-27. Mindre språklige endringer.
+                    OG FG Alk. % IBU EBC
+                    1044–1050 1008–1012 4,5–5,3 18–25 6–12
+                    Stilnotat.
+                    Aroma
+                    Kornaktig malt.
+                    Farge/utseende
+                    Lys halmgul.
+                    Smak
+                    Balansert og tørr.
+                    Kropp
+                    Lett kropp.
+                    Eksempler
+                    Eksempeløl.
+                    """.trimIndent(),
+            "2026-12-07",
+        )
 
-        assertEquals("2026-12-07", result.label)
-        val category = result.categories.single()
-        assertEquals(1, category.number)
-        assertEquals("Lys lager", category.name)
-        val style = category.styles.single()
-        assertEquals("A", style.code)
-        assertEquals("Internasjonal lager", style.name)
-        assertEquals("Mindre språklige endringer.", style.updatedNotes)
-        assertEquals(1044.0, style.vitals?.ogMin)
-        assertEquals(1050.0, style.vitals?.ogMax)
-        assertEquals(4.5, style.vitals?.abvMin)
-        assertEquals(5.3, style.vitals?.abvMax)
-        assertEquals("Stilnotat.", style.notes)
-        assertEquals("Kornaktig malt.", style.profile?.aroma)
-        assertEquals("Lys halmgul.", style.profile?.look)
-        assertEquals("Balansert og tørr.", style.profile?.flavor)
-        assertEquals("Lett kropp.", style.profile?.mouthfeel)
-        assertEquals("Eksempeløl.", style.profile?.examples)
+        assertEquals("2026-12-07", label)
+        (val number, val name, val styles) = categories.single()
+        assertEquals(1, number)
+        assertEquals("Lys lager", name)
+        (val code, val name1 = name, val updatedNotes, val notes, val vitals, val profile) = styles.single()
+        assertEquals("A", code)
+        assertEquals("Internasjonal lager", name1)
+        assertEquals("Mindre språklige endringer.", updatedNotes)
+        assertEquals(1044.0, vitals?.ogMin)
+        assertEquals(1050.0, vitals?.ogMax)
+        assertEquals(4.5, vitals?.abvMin)
+        assertEquals(5.3, vitals?.abvMax)
+        assertEquals("Stilnotat.", notes)
+        assertEquals("Kornaktig malt.", profile?.aroma)
+        assertEquals("Lys halmgul.", profile?.look)
+        assertEquals("Balansert og tørr.", profile?.flavor)
+        assertEquals("Lett kropp.", profile?.mouthfeel)
+        assertEquals("Eksempeløl.", profile?.examples)
     }
 
     @Test
@@ -84,16 +83,16 @@ class StyleImportTest {
                 }
             }
 
-        val additions = norbryggPdf(text, "2026-12-07").categories.last()
+        (val number, val name, val styles) = norbryggPdf(text, "2026-12-07").categories.last()
 
-        assertEquals(13, additions.number)
-        assertEquals("Tilsetninger i basis typedefinisjoner", additions.name)
+        assertEquals(13, number)
+        assertEquals("Tilsetninger i basis typedefinisjoner", name)
         assertEquals(
             listOf("Frukt/grønnsaksøl", "Krydret øl", "Trelagret øl", "Andre røykøl", "Andre tilsetninger"),
-            additions.styles.map { it.name },
+            styles.map { it.name },
         )
-        assertEquals((1..5).map(Int::toString), additions.styles.map { it.code })
-        assertTrue(additions.styles.all { it.profile?.aroma?.startsWith("Aroma for tillegg") == true })
+        assertEquals((1..5).map(Int::toString), styles.map { it.code })
+        assertTrue(styles.all { it.profile?.aroma?.startsWith("Aroma for tillegg") == true })
     }
 
     @Test
