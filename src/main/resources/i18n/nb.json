@@ -276,6 +276,7 @@
     "backToCompetitions": "Tilbake til konkurranser",
     "backToHome": "Til forsiden",
     "backToSignIn": "Tilbake til innlogging",
+    "httpStatus": "HTTP {statusCode}",
     "brewer": "Brygger",
     "breweryName": "Bryggerinavn",
     "brewingDetails": "Bryggedata",
