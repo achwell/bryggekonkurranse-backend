@@ -154,7 +154,13 @@ private fun mergeCategoryStyle(
 ): BeerStyleData {
     // A duplicate in either the saved data or incoming category is ambiguous, so leave it untouched.
     if (requestedStyleCountsByKey[key] != 1) return style
-    val savedStyle = context.savedStylesByKey[key]?.singleOrNull() ?: return style
+    val savedStyle = context.savedStylesByKey[key]?.singleOrNull()
+    if (savedStyle == null) {
+        val sameName = context.savedStylesByKey.values.flatten().filter { it.name.trim().equals(style.name.trim(), ignoreCase = true) }
+        return sameName.singleOrNull()?.let { previous ->
+            style.copy(entryFields = previous.entryFields.ifEmpty { style.entryFields })
+        } ?: style
+    }
 
     val styleWithInheritedFields = style.copy(entryFields = savedStyle.entryFields.ifEmpty { style.entryFields })
     val originalSourceStyle = context.sourceStylesByKey[key]?.singleOrNull() ?: return styleWithInheritedFields
