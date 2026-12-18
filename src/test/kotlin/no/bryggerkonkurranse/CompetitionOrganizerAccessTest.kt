@@ -145,20 +145,57 @@ class CompetitionOrganizerAccessTest {
             val brewerId = id("brewer@example.test")
             val adminId = id("admin@example.test")
             val organizationId = UUID.randomUUID().toString()
-            jdbc.update("INSERT INTO organizations (id, name, organization_number, locked) VALUES (?, 'Demo organization', '222222222', FALSE)", organizationId)
-            fun grantRole(userId: String, role: String) {
-                jdbc.update("DELETE FROM organization_memberships WHERE organization_id = ? AND user_id = ? AND role = ?", organizationId, userId, role)
-                jdbc.update("INSERT INTO organization_memberships (id, organization_id, user_id, role) VALUES (?, ?, ?, ?)", UUID.randomUUID().toString(), organizationId, userId, role)
+            jdbc
+                .update(
+                    "INSERT INTO organizations (id, name, organization_number, locked) VALUES (?, 'Demo organization', '222222222', FALSE)",
+                    organizationId,
+                )
+
+            fun grantRole(
+                userId: String,
+                role: String,
+            ) {
+                jdbc
+                    .update(
+                        "DELETE FROM organization_memberships WHERE organization_id = ? AND user_id = ? AND role = ?",
+                        organizationId,
+                        userId,
+                        role,
+                    )
+                jdbc
+                    .update(
+                        "INSERT INTO organization_memberships (id, organization_id, user_id, role) VALUES (?, ?, ?, ?)",
+                        UUID.randomUUID().toString(),
+                        organizationId,
+                        userId,
+                        role,
+                    )
             }
-            fun removeRole(userId: String, role: String) {
-                jdbc.update("DELETE FROM organization_memberships WHERE organization_id = ? AND user_id = ? AND role = ?", organizationId, userId, role)
+
+            fun removeRole(
+                userId: String,
+                role: String,
+            ) {
+                jdbc
+                    .update(
+                        "DELETE FROM organization_memberships WHERE organization_id = ? AND user_id = ? AND role = ?",
+                        organizationId,
+                        userId,
+                        role,
+                    )
             }
             listOf(ownerId, assignedId, otherId).forEach { grantRole(it, "ORGANIZER") }
             grantRole(adminId, "ADMIN")
             listOf(ownerId, assignedId).forEach {
                 jdbc.update("DELETE FROM user_roles WHERE user_id = ? AND role = 'BREWER'", it)
             }
-            jdbc.update("INSERT INTO organization_memberships (id, organization_id, user_id, role) VALUES (?, ?, ?, NULL)", UUID.randomUUID().toString(), organizationId, brewerId)
+            jdbc
+                .update(
+                    "INSERT INTO organization_memberships (id, organization_id, user_id, role) VALUES (?, ?, ?, NULL)",
+                    UUID.randomUUID().toString(),
+                    organizationId,
+                    brewerId,
+                )
             grantRole(otherId, "JUDGE")
             val competitionId = UUID.randomUUID().toString()
             val otherCompetitionId = UUID.randomUUID().toString()
@@ -231,7 +268,13 @@ class CompetitionOrganizerAccessTest {
                 "PRELIMINARY",
                 "Round",
             )
-            jdbc.update("INSERT INTO judging_round_entries (competition_id, round_id, entry_id) VALUES (?, ?, ?)", competitionId, roundId, entryId)
+            jdbc
+                .update(
+                    "INSERT INTO judging_round_entries (competition_id, round_id, entry_id) VALUES (?, ?, ?)",
+                    competitionId,
+                    roundId,
+                    entryId,
+                )
             val base = "/api/v1/competitions/$competitionId"
 
             fun getStatus(
@@ -365,7 +408,8 @@ class CompetitionOrganizerAccessTest {
             )
 
             fun visibleIds(session: MockHttpSession): Set<String> {
-                val response = mvc.perform(get("/api/v1/competitions").param("organizationId", organizationId).session(session)).andReturn().response
+                val response =
+                    mvc.perform(get("/api/v1/competitions").param("organizationId", organizationId).session(session)).andReturn().response
                 assertEquals(200, response.status)
                 assertEquals("no-store", response.getHeader("Cache-Control"))
                 return mapper
@@ -585,7 +629,13 @@ class CompetitionOrganizerAccessTest {
                 styleId,
                 versionId,
             )
-            jdbc.update("INSERT INTO judging_round_entries (competition_id, round_id, entry_id) VALUES (?, ?, ?)", competitionId, roundId, secondEntryId)
+            jdbc
+                .update(
+                    "INSERT INTO judging_round_entries (competition_id, round_id, entry_id) VALUES (?, ?, ?)",
+                    competitionId,
+                    roundId,
+                    secondEntryId,
+                )
             jdbc.update(
                 "INSERT INTO judging_assignments (id, entry_id, judge_id, round_id, score) VALUES (?, ?, ?, ?, ?)",
                 UUID.randomUUID().toString(),

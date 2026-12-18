@@ -110,9 +110,10 @@ internal fun bjcp(
     require(categories.size >= if (beverage == BeverageType.BEER) 30 else 2)
     return StyleVersionWrite(
         label = edition.groupValues[1],
-        categories = categories.map { (number, name, styles) ->
-            StyleCategoryData(number = number, name = name, styles = styles.map(::bjcpStyle))
-        },
+        categories =
+            categories.map { (number, name, styles) ->
+                StyleCategoryData(number = number, name = name, styles = styles.map(::bjcpStyle))
+            },
     )
 }
 

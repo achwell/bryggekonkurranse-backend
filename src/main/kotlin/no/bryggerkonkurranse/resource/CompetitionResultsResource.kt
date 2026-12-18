@@ -49,7 +49,10 @@ class CompetitionResultsResource(
         @PathVariable competitionId: UUID,
         authentication: Authentication,
     ): ResponseEntity<PublishedCompetitionResults> =
-        ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(publishedResults.getPublished(competitionId = competitionId, actorId = authentication.userId))
+        ResponseEntity
+            .ok()
+            .cacheControl(CacheControl.noStore())
+            .body(publishedResults.getPublished(competitionId = competitionId, actorId = authentication.userId))
 
     @GetMapping("/{entryId}/judge-sheets.pdf", produces = [MediaType.APPLICATION_PDF_VALUE])
     @Operation(summary = "Download judge sheets for an entry")
@@ -200,7 +203,10 @@ class CompetitionResultsResource(
         @PathVariable competitionId: UUID,
         authentication: Authentication,
     ): ResponseEntity<CompetitionResultsPreview> =
-        ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(previews.preview(competitionId = competitionId, actorId = authentication.userId))
+        ResponseEntity
+            .ok()
+            .cacheControl(CacheControl.noStore())
+            .body(previews.preview(competitionId = competitionId, actorId = authentication.userId))
 
     @PostMapping("/publish")
     @Operation(summary = "Publish competition results")

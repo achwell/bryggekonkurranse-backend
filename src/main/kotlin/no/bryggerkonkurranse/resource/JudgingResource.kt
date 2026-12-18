@@ -68,7 +68,10 @@ class JudgingResource(
         @PathVariable competitionId: UUID,
         authentication: Authentication,
     ): ResponseEntity<JudgingWorkspace> =
-        ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(judging.workspace(competitionId = competitionId, actorId = authentication.userId))
+        ResponseEntity
+            .ok()
+            .cacheControl(CacheControl.noStore())
+            .body(judging.workspace(competitionId = competitionId, actorId = authentication.userId))
 
     @PostMapping("/judging")
     @Operation(summary = "Assign a judge to an entry")
@@ -167,7 +170,10 @@ class JudgingResource(
         @PathVariable competitionId: UUID,
         authentication: Authentication,
     ): ResponseEntity<List<JudgeAssignment>> =
-        ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(judging.assignedBeers(competitionId = competitionId, judgeId = authentication.userId))
+        ResponseEntity
+            .ok()
+            .cacheControl(CacheControl.noStore())
+            .body(judging.assignedBeers(competitionId = competitionId, judgeId = authentication.userId))
 
     @PutMapping("/judge-assignments/{assignmentId}")
     @Operation(summary = "Save a judge review")
@@ -176,7 +182,8 @@ class JudgingResource(
         @PathVariable assignmentId: UUID,
         authentication: Authentication,
         @Valid @RequestBody body: JudgeReviewWrite,
-    ): JudgeAssignment = judging.review(competitionId = competitionId, judgeId = authentication.userId, assignmentId = assignmentId, body = body)
+    ): JudgeAssignment =
+        judging.review(competitionId = competitionId, judgeId = authentication.userId, assignmentId = assignmentId, body = body)
 
     @PutMapping("/judge-assignments/{assignmentId}/disqualification")
     @Operation(summary = "Disqualify an assigned entry")

@@ -34,8 +34,18 @@ class StyleEntryFieldVersionIsolationTest {
         oldVersion.categories.add(categoryData.toEntity(oldVersion))
         newVersion.categories.add(categoryData.copy(styles = categoryData.styles.map { it.copy(code = "1") }).toEntity(newVersion))
 
-        val oldFields = oldVersion.categories.single().styles.single().entryFields
-        val newFields = newVersion.categories.single().styles.single().entryFields
+        val oldFields =
+            oldVersion.categories
+                .single()
+                .styles
+                .single()
+                .entryFields
+        val newFields =
+            newVersion.categories
+                .single()
+                .styles
+                .single()
+                .entryFields
         assertNotSame(oldFields, newFields)
         assertEquals(fieldId, oldFields.single().id)
         assertEquals(fieldId, newFields.single().id)

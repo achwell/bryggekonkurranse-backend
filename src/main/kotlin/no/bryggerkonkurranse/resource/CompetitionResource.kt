@@ -5,8 +5,8 @@ import jakarta.validation.Valid
 import no.bryggerkonkurranse.configuration.AUTH_VERSION
 import no.bryggerkonkurranse.configuration.COMPETITIONS_API_PATH
 import no.bryggerkonkurranse.configuration.SessionUser
-import no.bryggerkonkurranse.model.CompetitionDetails
 import no.bryggerkonkurranse.model.CompetitionArchiveAccess
+import no.bryggerkonkurranse.model.CompetitionDetails
 import no.bryggerkonkurranse.model.CompetitionOrganizers
 import no.bryggerkonkurranse.model.CompetitionOrganizersWrite
 import no.bryggerkonkurranse.model.CompetitionWrite
@@ -34,13 +34,25 @@ class CompetitionResource(
 ) {
     @GetMapping
     @Operation(summary = "List competitions available to the current user")
-    fun listCompetitions(authentication: Authentication, @RequestParam(required = false) organizationId: UUID?): ResponseEntity<List<CompetitionDetails>> =
-        ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(competitions.list(actorId = authentication.userId, organizationId = organizationId))
+    fun listCompetitions(
+        authentication: Authentication,
+        @RequestParam(required = false) organizationId: UUID?,
+    ): ResponseEntity<List<CompetitionDetails>> =
+        ResponseEntity
+            .ok()
+            .cacheControl(CacheControl.noStore())
+            .body(competitions.list(actorId = authentication.userId, organizationId = organizationId))
 
     @GetMapping("/archive-access")
     @Operation(summary = "List archived competition access for the current user")
-    fun listArchiveAccess(authentication: Authentication, @RequestParam(required = false) organizationId: UUID?): ResponseEntity<List<CompetitionArchiveAccess>> =
-        ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(competitions.archiveAccess(actorId = authentication.userId, organizationId = organizationId))
+    fun listArchiveAccess(
+        authentication: Authentication,
+        @RequestParam(required = false) organizationId: UUID?,
+    ): ResponseEntity<List<CompetitionArchiveAccess>> =
+        ResponseEntity
+            .ok()
+            .cacheControl(CacheControl.noStore())
+            .body(competitions.archiveAccess(actorId = authentication.userId, organizationId = organizationId))
 
     @GetMapping("/my-judge-assignments")
     @Operation(summary = "List competition ids with a judge assignment for the current user")

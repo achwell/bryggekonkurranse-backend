@@ -46,38 +46,60 @@ class AdminUsersResource(
     private val registrations: AccountRegistrationService,
     private val organizations: OrganizationRepository,
 ) {
-    data class MembershipWrite(val userId: UUID, val roles: Set<OrganizationRole>, val member: Boolean = true)
+    data class MembershipWrite(
+        val userId: UUID,
+        val roles: Set<OrganizationRole>,
+        val member: Boolean = true,
+    )
 
     @GetMapping("/organizations/{organizationId}/memberships")
     @Transactional(readOnly = true)
-    fun memberships(@PathVariable organizationId: UUID, authentication: Authentication): List<MembershipWrite> {
+    fun memberships(
+        @PathVariable organizationId: UUID,
+        authentication: Authentication,
+    ): List<MembershipWrite> {
         requireOrganizationAdmin(orgId = organizationId, userId = (authentication.principal as SessionUser).userId)
         return users.findAll().flatMap { user ->
-            user.organizations.filter { it.organization.id == organizationId }.groupBy { it.user.id }
+            user.organizations
+                .filter { it.organization.id == organizationId }
+                .groupBy { it.user.id }
                 .map { [userId, memberships] -> MembershipWrite(checkNotNull(userId), memberships.mapNotNull { it.role }.toSet(), true) }
         }
     }
 
     @PutMapping("/organizations/{organizationId}/memberships")
     @Transactional
-    fun setMembership(@PathVariable organizationId: UUID, @RequestBody body: MembershipWrite, authentication: Authentication) {
+    fun setMembership(
+        @PathVariable organizationId: UUID,
+        @RequestBody body: MembershipWrite,
+        authentication: Authentication,
+    ) {
         requireOrganizationAdmin(orgId = organizationId, userId = (authentication.principal as SessionUser).userId)
         val org = organizations.findById(organizationId).orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND) }
         val user = users.lockById(body.userId) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
         user.organizations.removeIf { it.organization.id == organizationId }
         if (body.member) {
-            if (body.roles.isEmpty()) user.organizations.add(OrganizationMembership(organization = org, user = user, role = null))
-            else body.roles.forEach { role -> user.organizations.add(OrganizationMembership(organization = org, user = user, role = role)) }
+            if (body.roles.isEmpty()) {
+                user.organizations.add(OrganizationMembership(organization = org, user = user, role = null))
+            } else {
+                body.roles.forEach { role -> user.organizations.add(OrganizationMembership(organization = org, user = user, role = role)) }
+            }
         }
     }
 
-    private fun requireOrganizationAdmin(orgId: UUID, userId: UUID) {
+    private fun requireOrganizationAdmin(
+        orgId: UUID,
+        userId: UUID,
+    ) {
         val actor = users.findById(userId).orElseThrow { ResponseStatusException(HttpStatus.UNAUTHORIZED) }
         val organization = organizations.findById(orgId).orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND) }
-        if (!actor.isMaster() && (organization.locked || actor.organizations.none { it.organization.id == orgId && it.role == OrganizationRole.ADMIN })) {
+        if (!actor.isMaster() &&
+            (organization.locked || actor.organizations.none { it.organization.id == orgId && it.role == OrganizationRole.ADMIN })
+        ) {
             throw ResponseStatusException(HttpStatus.FORBIDDEN)
         }
     }
+
     @GetMapping
     @Operation(summary = "List users for administration")
     @Transactional(readOnly = true)
@@ -91,16 +113,25 @@ class AdminUsersResource(
                     displayName = profile.fullName().ifBlank { user.displayName },
                     profile = profile,
                     roles = user.roles.sorted(),
-                    organizations = user.organizations.groupBy { it.organization.id }.map { [orgId, memberships] ->
-                        OrganizationSummary(
-                            id = checkNotNull(orgId),
-                            name = memberships.first().organization.name,
-                            roles = memberships.mapNotNull { it.role }.distinct(),
-                            organizationNumber = memberships.first().organization.organizationNumber,
-                            logoDataUrl = memberships.first().organization.logoDataUrl,
-                        )
-                    },
-                    judgeQualifications = if (user.organizations.any { it.role == OrganizationRole.JUDGE }) user.effectiveJudgeQualifications() else emptyList(),
+                    organizations =
+                        user.organizations.groupBy { it.organization.id }.map { [orgId, memberships] ->
+                            OrganizationSummary(
+                                id = checkNotNull(orgId),
+                                name = memberships.first().organization.name,
+                                roles = memberships.mapNotNull { it.role }.distinct(),
+                                organizationNumber = memberships.first().organization.organizationNumber,
+                                logoDataUrl = memberships.first().organization.logoDataUrl,
+                            )
+                        },
+                    judgeQualifications =
+                        if (user.organizations.any {
+                                it.role == OrganizationRole.JUDGE
+                            }
+                        ) {
+                            user.effectiveJudgeQualifications()
+                        } else {
+                            emptyList()
+                        },
                     judgeActive = user.judgeActive,
                     locked = user.locked,
                 )
@@ -162,7 +193,10 @@ class AdminUsersResource(
         @RequestBody body: LockedWrite,
         authentication: Authentication,
     ) {
-        val actor = users.findById((authentication.principal as SessionUser).userId).orElseThrow { ResponseStatusException(HttpStatus.UNAUTHORIZED) }
+        val actor =
+            users.findById((authentication.principal as SessionUser).userId).orElseThrow {
+                ResponseStatusException(HttpStatus.UNAUTHORIZED)
+            }
         if (!actor.isMaster()) throw ResponseStatusException(HttpStatus.FORBIDDEN)
         if (id == actor.id) {
             throw ResponseStatusException(HttpStatus.CONFLICT, "You cannot lock your own account")
@@ -188,5 +222,4 @@ class AdminUsersResource(
         accounts.flush()
         users.delete(user)
     }
-
 }

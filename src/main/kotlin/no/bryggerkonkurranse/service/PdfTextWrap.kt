@@ -11,7 +11,11 @@ internal class PdfTextWrap(
         size: Float,
     ): List<String> = value.lineSequence().flatMap { paragraph -> wrapParagraph(paragraph, width, size).asSequence() }.toList()
 
-    private fun wrapParagraph(paragraph: String, width: Float, size: Float): List<String> {
+    private fun wrapParagraph(
+        paragraph: String,
+        width: Float,
+        size: Float,
+    ): List<String> {
         val lines = mutableListOf<String>()
         var line = StringBuilder()
         var lineWidth = 0f
@@ -51,5 +55,8 @@ internal class PdfTextWrap(
             if (runCatching { font.getStringWidth(glyph) }.isSuccess) glyph else "[U+${character.toString(16).uppercase()}]"
         }
 
-    private fun glyphWidth(glyph: String, size: Float): Float = font.getStringWidth(glyph) * size / 1000
+    private fun glyphWidth(
+        glyph: String,
+        size: Float,
+    ): Float = font.getStringWidth(glyph) * size / 1000
 }

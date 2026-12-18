@@ -61,10 +61,11 @@ class StyleGuidelineService(
             id = id,
             name = guideline.name,
             beverageType = guideline.beverageType,
-            versions = versions
-                .findAllByGuidelineIdOrderByLabelDesc(id)
-                .map { it.toSummary(defaultVersionId, originals) }
-                .sortedByDescending { it.isDefault },
+            versions =
+                versions
+                    .findAllByGuidelineIdOrderByLabelDesc(id)
+                    .map { it.toSummary(defaultVersionId, originals) }
+                    .sortedByDescending { it.isDefault },
             isDefault = id == settings.defaultGuidelineId(),
         )
     }
@@ -202,14 +203,15 @@ class StyleGuidelineService(
         val source = previous?.let { sources.find(it.id) }
         return ImportReview(
             previous = previous,
-            merged = mergeStyleImport(
-                incoming = body,
-                previous = stored?.categories.orEmpty(),
-                source = source?.stored,
-                positionalCodes = positionalCodes,
-                choices = choices,
-                importSource = source?.imported,
-            ),
+            merged =
+                mergeStyleImport(
+                    incoming = body,
+                    previous = stored?.categories.orEmpty(),
+                    source = source?.stored,
+                    positionalCodes = positionalCodes,
+                    choices = choices,
+                    importSource = source?.imported,
+                ),
             revision = digest(listOf(stored, source, body, positionalCodes)),
             previousSourceAvailable = source != null,
         )

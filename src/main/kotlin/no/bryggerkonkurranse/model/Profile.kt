@@ -20,5 +20,3 @@ data class Profile(
     val customPictureAvailable: Boolean,
     val judgeQualifications: List<JudgeQualification>,
 )
-
-data class OrganizationSummary(val id: UUID, val name: String, val roles: List<OrganizationRole>, val organizationNumber: String, val logoDataUrl: String?)

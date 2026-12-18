@@ -2,9 +2,9 @@ package no.bryggerkonkurranse.service.styleimport
 
 import no.bryggerkonkurranse.model.BeerStyleData
 import no.bryggerkonkurranse.model.StyleCategoryData
-import no.bryggerkonkurranse.model.StyleImportChoice
 import no.bryggerkonkurranse.model.StyleEntryField
 import no.bryggerkonkurranse.model.StyleEntryFieldType
+import no.bryggerkonkurranse.model.StyleImportChoice
 import no.bryggerkonkurranse.model.StyleProfileData
 import no.bryggerkonkurranse.model.StyleVersionWrite
 import no.bryggerkonkurranse.model.StyleVitalsData
@@ -98,7 +98,14 @@ class MergeStyleImportTest {
         val merged = mergeStyleImport(version(incomingStyle), previousVersion.categories, null, false)
 
         assertEquals(listOf(field), merged.style().entryFields)
-        assertEquals(listOf(field), previousVersion.categories.single().styles.single().entryFields)
+        assertEquals(
+            listOf(field),
+            previousVersion.categories
+                .single()
+                .styles
+                .single()
+                .entryFields,
+        )
     }
 
     private fun merge(

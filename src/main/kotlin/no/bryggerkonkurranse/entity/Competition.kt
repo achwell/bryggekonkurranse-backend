@@ -3,7 +3,6 @@ package no.bryggerkonkurranse.entity
 import jakarta.persistence.CollectionTable
 import jakarta.persistence.Column
 import jakarta.persistence.ElementCollection
-import jakarta.persistence.Embeddable
 import jakarta.persistence.Entity
 import jakarta.persistence.EnumType
 import jakarta.persistence.Enumerated
@@ -110,10 +109,3 @@ class Competition(
     )
     var coOrganizers: MutableSet<User> = mutableSetOf()
 }
-
-@Embeddable
-data class CompetitionStyleCategory(
-    @field:JdbcTypeCode(SqlTypes.CHAR)
-    @field:Column(nullable = false, length = 36) var versionId: UUID,
-    @field:Column(nullable = false) var categoryNumber: Int,
-)

@@ -29,7 +29,7 @@ class CompetitionReportService(
         val reviews =
             rows.associate { row ->
                 row.entryId.toString() to
-                        row.reviews.mapIndexed { index, (val score, val feedback, val roundName) ->
+                    row.reviews.mapIndexed { index, (val score, val feedback, val roundName) ->
                         CompetitionReportReview(
                             round = roundName ?: backendText("backendReportReviewFallback", "number" to "${index + 1}"),
                             score = score,

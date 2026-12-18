@@ -23,14 +23,17 @@ class JacksonCollectionNullTest {
 
     @Test
     fun `explicit null and missing collection and map fields deserialize to empty defaults`() {
-        (val styleVersionIds, val styleCategorySelections) = mapper.readValue(
-            """{"name":"Test","styleVersionIds":null,"styleCategorySelections":null,"fieldValues":null}""",
-            CompetitionWrite::class.java,
-        )
+        (val styleVersionIds, val styleCategorySelections) =
+            mapper.readValue(
+                """{"name":"Test","styleVersionIds":null,"styleCategorySelections":null,"fieldValues":null}""",
+                CompetitionWrite::class.java,
+            )
         assertEquals(emptyList<Any>(), styleVersionIds)
         assertEquals(emptyList<Any>(), styleCategorySelections)
 
-        (val styleVersionIds1 = styleVersionIds, val judgingStages, val status) = mapper.readValue("""{"name":"Test"}""", CompetitionWrite::class.java)
+        (val styleVersionIds1 = styleVersionIds, val judgingStages, val status) =
+            mapper
+                .readValue("""{"name":"Test"}""", CompetitionWrite::class.java)
         assertEquals(emptyList<Any>(), styleVersionIds1)
         assertEquals(JudgingStage.entries, judgingStages)
         assertEquals(CompetitionStatus.PLANNING, status)

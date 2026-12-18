@@ -18,10 +18,14 @@ class CompetitionReportPdfTest {
         val entryId = UUID.randomUUID()
         val result = RankedBeerResult(entryId, 1, "Sommerøl", style, 40.0, 2, null, "Bryggeri")
         val results = PublishedCompetitionResults(null, listOf(result), 0)
-        val reviews = mapOf(entryId.toString() to listOf(
-            CompetitionReportReview("Innledende runde", 38, "Ren aroma"),
-            CompetitionReportReview("Finale", 42, "God balanse"),
-        ))
+        val reviews =
+            mapOf(
+                entryId.toString() to
+                    listOf(
+                        CompetitionReportReview("Innledende runde", 38, "Ren aroma"),
+                        CompetitionReportReview("Finale", 42, "God balanse"),
+                    ),
+            )
         val data = CompetitionReportData("Testkonkurranse", results, reviews)
         val locale = Locale.forLanguageTag("nb")
 
@@ -42,11 +46,12 @@ class CompetitionReportPdfTest {
     @Test
     fun `generated competition report opens and contains result data`() {
         val style = BeerEntryStyle(UUID.randomUUID(), UUID.randomUUID(), "BJCP", "2025", 1, "Ale", "A", "Blonde Ale")
-        val results = PublishedCompetitionResults(
-            null,
-            listOf(RankedBeerResult(UUID.randomUUID(), 1, "Sommerøl", style, 42.5, 3, null, "Bryggeri")),
-            0,
-        )
+        val results =
+            PublishedCompetitionResults(
+                null,
+                listOf(RankedBeerResult(UUID.randomUUID(), 1, "Sommerøl", style, 42.5, 3, null, "Bryggeri")),
+                0,
+            )
         val bytes = CompetitionReportPdf().render("Testkonkurranse", results, emptyMap(), Locale.forLanguageTag("nb"))
         Loader.loadPDF(bytes).use { pdf ->
             assertEquals(1, pdf.numberOfPages)
@@ -61,13 +66,14 @@ class CompetitionReportPdfTest {
     @Test
     fun `large competition report spans pages and retains final results`() {
         val style = BeerEntryStyle(UUID.randomUUID(), UUID.randomUUID(), "BJCP", "2025", 1, "Ale", "A", "Blonde Ale")
-        val results = PublishedCompetitionResults(
-            null,
-            (1..120).map { rank ->
-                RankedBeerResult(UUID.randomUUID(), rank, "Sommerøl $rank", style, 42.5, 3, null, "Bryggeri $rank")
-            },
-            0,
-        )
+        val results =
+            PublishedCompetitionResults(
+                null,
+                (1..120).map { rank ->
+                    RankedBeerResult(UUID.randomUUID(), rank, "Sommerøl $rank", style, 42.5, 3, null, "Bryggeri $rank")
+                },
+                0,
+            )
         val bytes = CompetitionReportPdf().render("Stor konkurranse", results, emptyMap(), Locale.forLanguageTag("nb"))
         Loader.loadPDF(bytes).use { pdf ->
             assertTrue(pdf.numberOfPages > 1, "Expected the report to span multiple pages")
@@ -85,23 +91,30 @@ class CompetitionReportPdfTest {
         repeat(80) { index ->
             val id = UUID.randomUUID()
             resultRows += RankedBeerResult(id, index + 1, "Beer ${index + 1}", style, 40.0, 2, null, "Brewery ${index + 1}")
-            allReviews[id.toString()] = listOf(
-                CompetitionReportReview("Round one", 30 + index % 10, "Feedback one for beer ${index + 1}"),
-                CompetitionReportReview("Final round", 40 + index % 10, "Feedback final for beer ${index + 1}"),
-            )
+            allReviews[id.toString()] =
+                listOf(
+                    CompetitionReportReview("Round one", 30 + index % 10, "Feedback one for beer ${index + 1}"),
+                    CompetitionReportReview("Final round", 40 + index % 10, "Feedback final for beer ${index + 1}"),
+                )
         }
         val results = PublishedCompetitionResults(null, resultRows, 0)
         val report = CompetitionReportData("Large competition", results, allReviews)
-        val pdfText = Loader.loadPDF(CompetitionReportPdf().render(report.name, results, allReviews, Locale.ENGLISH)).use { pdf ->
-            assertTrue(pdf.numberOfPages > 1)
-            PDFTextStripper().getText(pdf)
-        }
-        val csv = CompetitionReportCsv(no.bryggerkonkurranse.configuration.Messages()).render(report, Locale.ENGLISH).toString(Charsets.UTF_8)
+        val pdfText =
+            Loader.loadPDF(CompetitionReportPdf().render(report.name, results, allReviews, Locale.ENGLISH)).use { pdf ->
+                assertTrue(pdf.numberOfPages > 1)
+                PDFTextStripper().getText(pdf)
+            }
+        val csv =
+            CompetitionReportCsv(no.bryggerkonkurranse.configuration.Messages()).render(report, Locale.ENGLISH).toString(Charsets.UTF_8)
         repeat(80) { index ->
             val beerNumber = index + 1
             listOf(
-                "Round one", "${30 + index % 10}", "Feedback one for beer $beerNumber",
-                "Final round", "${40 + index % 10}", "Feedback final for beer $beerNumber",
+                "Round one",
+                "${30 + index % 10}",
+                "Feedback one for beer $beerNumber",
+                "Final round",
+                "${40 + index % 10}",
+                "Feedback final for beer $beerNumber",
             ).forEach { value ->
                 assertTrue(pdfText.contains(value), "PDF should contain '$value' for beer $beerNumber")
                 assertTrue(csv.contains(value), "CSV should contain '$value' for beer $beerNumber")

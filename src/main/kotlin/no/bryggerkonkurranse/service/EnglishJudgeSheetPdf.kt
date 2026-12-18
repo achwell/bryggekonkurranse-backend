@@ -72,9 +72,10 @@ class EnglishJudgeSheetPdf(
                     add(key = "judgeQualification", value = option(a.qualification, "norbrygg", "bjcp", "shbf", "other", "notCertified"))
                     add(
                         key = "judge",
-                        value = review.judgeLabel(showJudgeNames = showJudgeNames, fallbackNumber = index + 1) {
-                            messages.text(locale, "backendPdfAnonymous", mapOf("number" to it))
-                        },
+                        value =
+                            review.judgeLabel(showJudgeNames = showJudgeNames, fallbackNumber = index + 1) {
+                                messages.text(locale, "backendPdfAnonymous", mapOf("number" to it))
+                            },
                     )
                     add(key = "container", value = option(a.container, "glassBottle", "petBottle", "can"))
                     add(key = "fillLevel", value = option(a.fill, "lowLevel", "normal", "high", "filledToTheTop"))
@@ -83,21 +84,22 @@ class EnglishJudgeSheetPdf(
                     criterion(key = "appearance", item = a.appearance, maximum = 5)
                     add(
                         key = "color",
-                        value = option(
-                            a.color,
-                            "paleStraw",
-                            "straw",
-                            "golden",
-                            "amber",
-                            "copper",
-                            "darkCopper",
-                            "reddishBrownBrown",
-                            "darkReddishBrownDarkBrown",
-                            "redBlackBrownBlack",
-                            "black",
-                            "pink",
-                            "red",
-                        ),
+                        value =
+                            option(
+                                a.color,
+                                "paleStraw",
+                                "straw",
+                                "golden",
+                                "amber",
+                                "copper",
+                                "darkCopper",
+                                "reddishBrownBrown",
+                                "darkReddishBrownDarkBrown",
+                                "redBlackBrownBlack",
+                                "black",
+                                "pink",
+                                "red",
+                            ),
                     )
                     add(key = "clarity", value = option(a.clarity, "clear", "slightHaze", "moderateHaze", "heavyHaze", "opaque"))
                     add(key = "particles", value = label(if (a.particles) "backendPdfYes" else "backendPdfNo"))

@@ -31,12 +31,13 @@ class PublishedResultsMapper {
             unscoredEntries = publication.unscoredEntries,
             ownEntryIds = rows.filter { it.brewerId == brewerId }.map { it.entryId },
             hasJudgeSheets = rows.any { row -> row.reviews.any { it.sheet != null } },
-            publishedRounds = publishedRounds(
-                rows = rows,
-                brewerId = brewerId,
-                shared = sharedCategories,
-                showNames = publication.competition.showJudgeNames,
-            ),
+            publishedRounds =
+                publishedRounds(
+                    rows = rows,
+                    brewerId = brewerId,
+                    shared = sharedCategories,
+                    showNames = publication.competition.showJudgeNames,
+                ),
         )
     }
 
@@ -103,9 +104,10 @@ class PublishedResultsMapper {
         roundName = roundName,
         sheet = sheet,
         date = sheet?.date ?: reviewDate,
-        judgeLabel = judgeLabel(showJudgeNames = showNames, fallbackNumber = fallback) {
-            no.bryggerkonkurranse.configuration.backendText("backendPdfAnonymous", "number" to it)
-        },
+        judgeLabel =
+            judgeLabel(showJudgeNames = showNames, fallbackNumber = fallback) {
+                no.bryggerkonkurranse.configuration.backendText("backendPdfAnonymous", "number" to it)
+            },
     )
 
     private fun CompetitionResultRow.category() = JudgingCategory(versionId = style.versionId, number = style.categoryNumber)

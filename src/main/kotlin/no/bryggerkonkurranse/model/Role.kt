@@ -13,6 +13,3 @@ enum class Role(
     BREWER("BREWER"),
     MASTER("MASTER"),
 }
-
-@Schema(name = "OrganizationRole", enumAsRef = true)
-enum class OrganizationRole { ADMIN, ORGANIZER, JUDGE }

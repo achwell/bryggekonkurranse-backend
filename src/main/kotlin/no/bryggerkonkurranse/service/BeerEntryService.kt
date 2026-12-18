@@ -363,15 +363,16 @@ internal fun BeerEntry.submittedFields(): List<EntryFieldValue> {
         EntryFieldValue(
             field = field.toModel(),
             value = base?.id?.toString() ?: value,
-            displayValue = base?.let {
-                BaseStyleChoice(
-                    id = checkNotNull(it.id),
-                    categoryNumber = it.category.number,
-                    code = it.code,
-                    name = it.name,
-                    versionLabel = it.category.version.label,
-                ).displayLabel()
-            },
+            displayValue =
+                base?.let {
+                    BaseStyleChoice(
+                        id = checkNotNull(it.id),
+                        categoryNumber = it.category.number,
+                        code = it.code,
+                        name = it.name,
+                        versionLabel = it.category.version.label,
+                    ).displayLabel()
+                },
         )
     }
 }

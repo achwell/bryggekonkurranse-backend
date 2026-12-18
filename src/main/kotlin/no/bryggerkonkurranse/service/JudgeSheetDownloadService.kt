@@ -30,7 +30,8 @@ class JudgeSheetDownloadService(
         competitionId: UUID,
         brewerId: UUID,
     ): Set<JudgingCategory> =
-        entries.findAllByCompetitionIdAndBrewerIdOrderByNameAscIdAsc(competitionId = competitionId, brewerId = brewerId)
+        entries
+            .findAllByCompetitionIdAndBrewerIdOrderByNameAscIdAsc(competitionId = competitionId, brewerId = brewerId)
             .map { it.catalogStyle.category() }
             .toSet()
 
@@ -50,7 +51,7 @@ class JudgeSheetDownloadService(
                 ?.takeIf { it.disqualificationComment == null } ?: throw notFound
         if (!actor.isMaster() && entry.brewer.id != actorId && (
                 !entry.competition.shareCategoryReviews ||
-                        entry.catalogStyle.category() !in entrantCategories(competitionId = competitionId, brewerId = actorId)
+                    entry.catalogStyle.category() !in entrantCategories(competitionId = competitionId, brewerId = actorId)
             )
         ) {
             throw notFound
@@ -63,7 +64,7 @@ class JudgeSheetDownloadService(
             entry.judgingAssignments
                 .filter {
                     it.roundId == roundId && it.score != null && it.sheet != null &&
-                            !eligibility.ineligibleForAssignment(entryId = entryId, roundId = roundId, judgeId = checkNotNull(it.judge.id))
+                        !eligibility.ineligibleForAssignment(entryId = entryId, roundId = roundId, judgeId = checkNotNull(it.judge.id))
                 }.sortedBy { it.id }
                 .map { it.toPublishedReview(round, judgeNumbers) }
         if (reviews.isEmpty()) throw notFound
@@ -96,7 +97,7 @@ class JudgeSheetDownloadService(
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
         if (!actor.isMaster() && row.brewerId != actorId && (
                 !publication.competition.shareCategoryReviews ||
-                        row.category() !in entrantCategories(competitionId = competitionId, brewerId = actorId)
+                    row.category() !in entrantCategories(competitionId = competitionId, brewerId = actorId)
             )
         ) {
             throw ResponseStatusException(HttpStatus.NOT_FOUND)
@@ -127,8 +128,15 @@ class JudgeSheetDownloadService(
         val groups =
             publication.rows.filterNot { it.disqualified }.sortedWith(compareBy({ it.placing }, { it.entryId })).mapNotNull { row ->
                 val reviews = row.reviews.filter { it.sheet != null }
-                if (reviews.isEmpty()) null else {
-                    JudgeSheetGroup(entryId = row.entryId, style = row.style, reviews = reviews, showJudgeNames = competition.showJudgeNames)
+                if (reviews.isEmpty()) {
+                    null
+                } else {
+                    JudgeSheetGroup(
+                        entryId = row.entryId,
+                        style = row.style,
+                        reviews = reviews,
+                        showJudgeNames = competition.showJudgeNames,
+                    )
                 }
             }
         if (groups.isEmpty()) throw ResponseStatusException(HttpStatus.NOT_FOUND)

@@ -28,7 +28,8 @@ internal fun StyleGuidelineVersion.toSummary(
 internal fun StyleGuidelineVersion.toDetails() =
     StyleVersionDetails(id = checkNotNull(id), label = label, categories = categories.sortedBy { it.number }.map { it.toData() })
 
-private fun StyleCategory.toData() = StyleCategoryData(number = number, name = name, styles = styles.sortedBy { it.code }.map { it.toData() })
+private fun StyleCategory.toData() =
+    StyleCategoryData(number = number, name = name, styles = styles.sortedBy { it.code }.map { it.toData() })
 
 private fun BeerStyle.toData() =
     BeerStyleData(
@@ -77,12 +78,24 @@ private fun StyleVitalsData.toEntity() =
     )
 
 private fun StyleVitals.toData() =
-    StyleVitalsData(ogMin = ogMin, ogMax = ogMax, fgMin = fgMin, fgMax = fgMax, abvMin = abvMin, abvMax = abvMax, ibuMin = ibuMin, ibuMax = ibuMax, ebcMin = ebcMin, ebcMax = ebcMax)
+    StyleVitalsData(
+        ogMin = ogMin,
+        ogMax = ogMax,
+        fgMin = fgMin,
+        fgMax = fgMax,
+        abvMin = abvMin,
+        abvMax = abvMax,
+        ibuMin = ibuMin,
+        ibuMax = ibuMax,
+        ebcMin = ebcMin,
+        ebcMax = ebcMax,
+    )
 
 private fun StyleProfileData.toEntity() =
     StyleProfile(aroma = aroma, look = look, flavor = flavor, mouthfeel = mouthfeel, examples = examples)
 
-internal fun StyleProfile.toData() = StyleProfileData(aroma = aroma, look = look, flavor = flavor, mouthfeel = mouthfeel, examples = examples)
+internal fun StyleProfile.toData() =
+    StyleProfileData(aroma = aroma, look = look, flavor = flavor, mouthfeel = mouthfeel, examples = examples)
 
 internal fun StyleFieldDefinition.toModel() = StyleEntryField(id = id, label = label, type = type, required = required)
 
