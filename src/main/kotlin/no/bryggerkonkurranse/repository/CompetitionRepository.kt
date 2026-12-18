@@ -12,13 +12,17 @@ interface CompetitionRepository : JpaRepository<Competition, UUID> {
     @EntityGraph(attributePaths = ["styleVersions", "styleVersions.guideline"])
     fun findAllByOrderByNameAsc(): List<Competition>
 
-    @EntityGraph(attributePaths = ["styleVersions", "styleVersions.guideline"])
+    @EntityGraph(attributePaths = ["styleVersions", "styleVersions.guideline", "organization"])
     fun findDetailsById(id: UUID): Competition?
 
-    @Query("select c from Competition c join fetch c.organization where c.id = :id")
+    @Query("select distinct c from Competition c left join fetch c.organization left join fetch c.coOrganizers where c.id = :id")
     fun findWithOrganization(id: UUID): Competition?
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from Competition c where c.id = :id")
     fun lockById(id: UUID): Competition?
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select distinct c from Competition c left join fetch c.organization left join fetch c.coOrganizers where c.id = :id")
+    fun lockByIdWithOrganization(id: UUID): Competition?
 }

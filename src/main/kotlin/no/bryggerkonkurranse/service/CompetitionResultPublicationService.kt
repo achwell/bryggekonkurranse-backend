@@ -29,8 +29,8 @@ class CompetitionResultPublicationService(
         actorId: UUID,
     ) {
         val competition = competitionService.manageableCompetition(id = competitionId, actorId = actorId)
-        competitionService.requireStatus(competitionId, CompetitionStatus.JUDGING)
-        val rounds = judgingPlan.rounds(competitionId)
+        competitionService.requireCompetitionStatus(competition, CompetitionStatus.JUDGING)
+        val rounds = judgingPlan.rounds(competitionId, includePanelMembers = false)
         val beers = entries.findAllForResultsByCompetitionId(competitionId)
         val (ranked, unscored) =
             ranking.rank(
@@ -45,7 +45,7 @@ class CompetitionResultPublicationService(
 
         val now = Instant.now()
         val publication =
-            publications.findByCompetitionId(competitionId)
+            publications.findWithRowsByCompetitionId(competitionId)
                 ?: CompetitionResultPublication(competition = competition, publishedAt = now, unscoredEntries = unscored)
 
         // Clear the previous edition before reusing its entry IDs within the publication.

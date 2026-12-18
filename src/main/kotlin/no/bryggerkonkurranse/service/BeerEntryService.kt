@@ -112,7 +112,7 @@ class BeerEntryService(
         val competition = lockCompetition(competitionId)
         requireEntryRegistration(competition)
         requireOpenRegistration(competition.registrationDeadline)
-        val rounds = judgingPlan.rounds(competitionId)
+        val rounds = judgingPlan.rounds(competitionId, includePanelMembers = false)
         if (rounds.any { it.stage != competition.stages().first() } ||
             (rounds.isNotEmpty() && competition.stages().first() != JudgingStage.PRELIMINARY)
         ) {
@@ -149,7 +149,13 @@ class BeerEntryService(
             if (judgingPlan.entryIsScheduled(entryId)) {
                 throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendStyleLockedAfterScheduled"))
             }
-            if (competition.stages().first() != JudgingStage.PRELIMINARY && judgingPlan.rounds(competitionId).isNotEmpty()) {
+            val rounds =
+                if (competition.stages().first() != JudgingStage.PRELIMINARY) {
+                    judgingPlan.rounds(competitionId, includePanelMembers = false)
+                } else {
+                    null
+                }
+            if (!rounds.isNullOrEmpty()) {
                 throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendStyleLockedAfterFinal"))
             }
             val style = resolveStyle(competition = competition, styleId = body.styleId, lock = true)
@@ -158,7 +164,7 @@ class BeerEntryService(
                     competitionId = competitionId,
                     brewerId = brewerId,
                     category = style.category(),
-                    rounds = judgingPlan.rounds(competitionId),
+                    rounds = rounds ?: judgingPlan.rounds(competitionId, includePanelMembers = false),
                 )
             }
             val recorded = recordFields(style = style, submitted = body.fieldValues)

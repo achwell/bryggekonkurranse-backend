@@ -7,6 +7,7 @@ import no.bryggerkonkurranse.model.JudgingRound
 import no.bryggerkonkurranse.model.Role
 import no.bryggerkonkurranse.repository.BeerEntryRepository
 import no.bryggerkonkurranse.repository.CompetitionResultRepository
+import no.bryggerkonkurranse.repository.JudgingAssignmentRepository
 import no.bryggerkonkurranse.repository.JudgingPlanRepository
 import no.bryggerkonkurranse.repository.UserRepository
 import org.springframework.http.HttpStatus
@@ -22,6 +23,7 @@ class JudgeSheetDownloadService(
     private val competitionService: CompetitionService,
     private val entries: BeerEntryRepository,
     private val publications: CompetitionResultRepository,
+    private val assignments: JudgingAssignmentRepository,
     private val users: UserRepository,
     private val judgingPlan: JudgingPlanRepository,
     private val judgeSheetPdf: JudgeSheetPdf,
@@ -31,8 +33,8 @@ class JudgeSheetDownloadService(
         brewerId: UUID,
     ): Set<JudgingCategory> =
         entries
-            .findAllByCompetitionIdAndBrewerIdOrderByNameAscIdAsc(competitionId = competitionId, brewerId = brewerId)
-            .map { it.catalogStyle.category() }
+            .findUsedCategoriesByCompetitionAndBrewer(competitionId = competitionId, brewerId = brewerId)
+            .map { JudgingCategory(versionId = it.versionId, number = it.categoryNumber) }
             .toSet()
 
     fun downloadClosedRoundJudgeSheets(
@@ -42,12 +44,12 @@ class JudgeSheetDownloadService(
         actorId: UUID,
         locale: Locale,
     ): ByteArray {
-        val actor = users.findById(actorId).orElseThrow { ResponseStatusException(HttpStatus.UNAUTHORIZED) }
+        val actor = users.findWithRolesById(actorId) ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
         val notFound = ResponseStatusException(HttpStatus.NOT_FOUND)
         if (!actor.isMaster() && Role.BREWER !in actor.roles) throw notFound
         val entry =
             entries
-                .findByIdAndCompetitionId(id = entryId, competitionId = competitionId)
+                .findForJudgeSheetByIdAndCompetitionId(id = entryId, competitionId = competitionId)
                 ?.takeIf { it.disqualificationComment == null } ?: throw notFound
         if (!actor.isMaster() && entry.brewer.id != actorId && (
                 !entry.competition.shareCategoryReviews ||
@@ -56,18 +58,19 @@ class JudgeSheetDownloadService(
         ) {
             throw notFound
         }
-        val rounds = judgingPlan.rounds(competitionId)
+        val rounds = judgingPlan.rounds(competitionId, includePanelMembers = false)
         val round = rounds.firstOrNull { (val id, val closed) -> id == roundId && closed } ?: throw notFound
         val eligibility = JudgingEligibility(entries = entries.findAllByCompetitionIdOrderByNameAscIdAsc(competitionId), rounds = rounds)
-        val judgeNumbers = judgingPlan.judgeNumbers(competitionId)
-        val reviews =
-            entry.judgingAssignments
+        val eligibleAssignments =
+            assignments
+                .findAllByEntryIdAndRoundIdOrderByIdAsc(entryId = entryId, roundId = roundId)
                 .filter {
-                    it.roundId == roundId && it.score != null && it.sheet != null &&
+                    it.score != null && it.sheet != null &&
                         !eligibility.ineligibleForAssignment(entryId = entryId, roundId = roundId, judgeId = checkNotNull(it.judge.id))
-                }.sortedBy { it.id }
-                .map { it.toPublishedReview(round, judgeNumbers) }
-        if (reviews.isEmpty()) throw notFound
+                }
+        if (eligibleAssignments.isEmpty()) throw notFound
+        val judgeNumbers = judgingPlan.judgeNumbersFor(competitionId, eligibleAssignments.mapNotNull { it.judge.id }.toSet())
+        val reviews = eligibleAssignments.map { it.toPublishedReview(round, judgeNumbers) }
         return judgeSheetPdf.render(
             entry.competition.name,
             listOf(
@@ -89,9 +92,9 @@ class JudgeSheetDownloadService(
         locale: Locale,
         roundId: String? = null,
     ): ByteArray {
-        val actor = users.findById(actorId).orElseThrow { ResponseStatusException(HttpStatus.UNAUTHORIZED) }
+        val actor = users.findWithRolesById(actorId) ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
         if (!actor.isMaster() && Role.BREWER !in actor.roles) throw ResponseStatusException(HttpStatus.NOT_FOUND)
-        val publication = publications.findByCompetitionId(competitionId) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        val publication = publications.findWithRowsAndCompetitionByCompetitionId(competitionId) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
         val row =
             publication.rows.firstOrNull { it.entryId == entryId && !it.disqualified }
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
@@ -124,7 +127,7 @@ class JudgeSheetDownloadService(
         locale: Locale,
     ): ByteArray {
         val competition = competitionService.manageableCompetition(id = competitionId, actorId = actorId, lock = false)
-        val publication = publications.findByCompetitionId(competitionId) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        val publication = publications.findWithRowsByCompetitionId(competitionId) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
         val groups =
             publication.rows.filterNot { it.disqualified }.sortedWith(compareBy({ it.placing }, { it.entryId })).mapNotNull { row ->
                 val reviews = row.reviews.filter { it.sheet != null }

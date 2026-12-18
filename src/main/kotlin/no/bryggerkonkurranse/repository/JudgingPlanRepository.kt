@@ -2,6 +2,7 @@ package no.bryggerkonkurranse.repository
 
 import no.bryggerkonkurranse.model.JudgingPanel
 import no.bryggerkonkurranse.model.JudgingRound
+import no.bryggerkonkurranse.model.JudgingRoundInfo
 import no.bryggerkonkurranse.model.JudgingSite
 import no.bryggerkonkurranse.model.JudgingStage
 import org.springframework.jdbc.core.JdbcTemplate
@@ -13,6 +14,65 @@ import java.util.UUID
 class JudgingPlanRepository(
     private val jdbc: JdbcTemplate,
 ) {
+    data class RoundWithSiteName(
+        val round: JudgingRound,
+        val siteName: String,
+    )
+
+    data class PanelWithNameConflict(
+        val panel: JudgingPanel,
+        val nameTaken: Boolean,
+    )
+
+    data class RoundPolicy(
+        val closed: Boolean,
+        val panelManaged: Boolean,
+        val hasScoredAssignments: Boolean,
+    )
+
+    fun roundPolicy(
+        competitionId: UUID,
+        roundId: UUID,
+    ): RoundPolicy? =
+        jdbc
+            .query(
+                """
+                SELECT r.closed, r.panel_managed,
+                    EXISTS (
+                        SELECT 1 FROM judging_assignments a
+                        WHERE a.round_id = r.id AND a.score IS NOT NULL
+                    ) AS has_scored_assignments
+                FROM judging_rounds r
+                WHERE r.competition_id = ? AND r.id = ?
+                """.trimIndent(),
+                { row, _ ->
+                    RoundPolicy(
+                        closed = row.getBoolean("closed"),
+                        panelManaged = row.getBoolean("panel_managed"),
+                        hasScoredAssignments = row.getBoolean("has_scored_assignments"),
+                    )
+                },
+                competitionId.toString(),
+                roundId.toString(),
+            ).firstOrNull()
+
+    fun judgesAssignedToOpenRounds(
+        competitionId: UUID,
+        siteId: UUID,
+    ): Set<UUID> =
+        jdbc
+            .query(
+                """
+                SELECT DISTINCT a.judge_id
+                FROM judging_rounds r
+                JOIN judging_assignments a ON a.round_id = r.id
+                WHERE r.competition_id = ? AND r.site_id = ? AND r.closed = FALSE
+                """.trimIndent(),
+                { row, _ -> UUID.fromString(row.getString("judge_id")) },
+                competitionId.toString(),
+                siteId.toString(),
+            ).toSet()
+
     fun hasJudgingBeenDone(competitionId: UUID): Boolean =
         jdbc.queryForObject<Boolean>(
             """
@@ -23,6 +83,52 @@ class JudgingPlanRepository(
             )
             """.trimIndent(),
             competitionId.toString(),
+        ) == true
+
+    fun judgeHasConflictOfInterest(
+        competitionId: UUID,
+        roundId: UUID,
+        entryId: UUID,
+        judgeId: UUID,
+    ): Boolean =
+        jdbc.queryForObject<Boolean>(
+            """
+            SELECT EXISTS (
+                SELECT 1
+                FROM beer_entries brewer_entry
+                JOIN beer_styles brewer_style ON brewer_style.id = brewer_entry.style_id
+                JOIN style_categories brewer_category ON brewer_category.id = brewer_style.category_id
+                WHERE brewer_entry.competition_id = ? AND brewer_entry.brewer_id = ?
+                    AND (
+                        EXISTS (
+                            SELECT 1
+                            FROM judging_rounds r
+                            JOIN beer_entries target_entry ON target_entry.id = ?
+                            JOIN beer_styles target_style ON target_style.id = target_entry.style_id
+                            JOIN style_categories target_category ON target_category.id = target_style.category_id
+                            WHERE r.id = ? AND r.stage <> 'OVERALL_FINAL'
+                                AND target_category.version_id = brewer_category.version_id
+                                AND target_category.category_number = brewer_category.category_number
+                        )
+                        OR EXISTS (
+                            SELECT 1
+                            FROM judging_rounds r
+                            JOIN judging_round_entries re ON re.round_id = r.id
+                            JOIN beer_entries overall_entry ON overall_entry.id = re.entry_id
+                            JOIN beer_styles overall_style ON overall_style.id = overall_entry.style_id
+                            JOIN style_categories overall_category ON overall_category.id = overall_style.category_id
+                            WHERE r.id = ? AND r.stage = 'OVERALL_FINAL'
+                                AND overall_category.version_id = brewer_category.version_id
+                                AND overall_category.category_number = brewer_category.category_number
+                        )
+                    )
+            )
+            """.trimIndent(),
+            competitionId.toString(),
+            judgeId.toString(),
+            entryId.toString(),
+            roundId.toString(),
+            roundId.toString(),
         ) == true
 
     fun competitionsWithJudgingDone(competitionIds: Set<UUID>): Set<UUID> {
@@ -116,14 +222,50 @@ class JudgingPlanRepository(
                 competitionId.toString(),
             ).toMap()
 
+    fun judgeNumber(
+        competitionId: UUID,
+        judgeId: UUID,
+    ): Int? = judgeNumbersFor(competitionId, setOf(judgeId))[judgeId]
+
+    fun judgeNumbersFor(
+        competitionId: UUID,
+        judgeIds: Set<UUID>,
+    ): Map<UUID, Int> {
+        if (judgeIds.isEmpty()) return emptyMap()
+        val placeholders = judgeIds.joinToString(", ") { "?" }
+        return jdbc
+            .query(
+                "SELECT judge_id, judge_number FROM competition_judge_numbers WHERE competition_id = ? AND judge_id IN ($placeholders)",
+                { row, _ -> UUID.fromString(row.getString("judge_id")) to row.getInt("judge_number") },
+                *(listOf(competitionId.toString()) + judgeIds.map(UUID::toString)).toTypedArray(),
+            ).toMap()
+    }
+
     // Call with the competition locked. Keep numbers reserved even if assignments are removed.
     fun registerJudgeNumbers(
         competitionId: UUID,
         judgeIds: Collection<UUID>,
-    ) {
-        val existing = judgeNumbers(competitionId)
-        val firstNumber = (existing.values.maxOrNull() ?: 0) + 1
-        val additional = judgeIds.distinct().filterNot(existing::containsKey)
+    ): Map<UUID, Int> {
+        val requestedJudgeIds = judgeIds.distinct()
+        if (requestedJudgeIds.isEmpty()) return judgeNumbers(competitionId)
+        val placeholders = requestedJudgeIds.joinToString(", ") { "?" }
+        val rows =
+            jdbc.query(
+                """
+                SELECT judge_id, judge_number
+                FROM competition_judge_numbers
+                WHERE competition_id = ? AND judge_id IN ($placeholders)
+                UNION ALL
+                SELECT CAST(NULL AS CHAR(36)), COALESCE(MAX(judge_number), 0)
+                FROM competition_judge_numbers
+                WHERE competition_id = ?
+                """.trimIndent(),
+                { row, _ -> row.getString("judge_id")?.let(UUID::fromString) to row.getInt("judge_number") },
+                *(listOf(competitionId.toString()) + requestedJudgeIds.map(UUID::toString) + competitionId.toString()).toTypedArray(),
+            )
+        val existing = rows.mapNotNull { (judgeId, number) -> judgeId?.let { it to number } }.toMap()
+        val firstNumber = (rows.first { it.first == null }.second) + 1
+        val additional = requestedJudgeIds.filterNot(existing::containsKey)
         if (additional.isNotEmpty()) {
             jdbc.batchUpdate(
                 "INSERT INTO competition_judge_numbers (competition_id, judge_id, judge_number) VALUES (?, ?, ?)",
@@ -132,26 +274,17 @@ class JudgingPlanRepository(
                 },
             )
         }
+        return existing + additional.mapIndexed { index, judgeId -> judgeId to (firstNumber + index) }
     }
 
     fun sites(
         competitionId: UUID,
         activeOnly: Boolean = false,
     ): List<JudgingSite> {
-        val judges =
-            jdbc
-                .query(
-                    """
-                    SELECT sj.site_id, sj.judge_id
-                    FROM judging_site_judges sj JOIN judging_sites s ON s.id = sj.site_id
-                    WHERE s.competition_id = ?
-                    """.trimIndent(),
-                    { row, _ -> UUID.fromString(row.getString("site_id")) to UUID.fromString(row.getString("judge_id")) },
-                    competitionId.toString(),
-                ).groupBy({ it.first }, { it.second })
-        return jdbc.query(
+        val rows = jdbc.query(
             """
-            SELECT s.* FROM judging_sites s
+            SELECT s.*, sj.judge_id FROM judging_sites s
+            LEFT JOIN judging_site_judges sj ON sj.site_id = s.id
             WHERE s.competition_id = ?
                 AND (? = FALSE OR EXISTS (
                     SELECT 1 FROM beer_entries e
@@ -160,7 +293,7 @@ class JudgingPlanRepository(
                     WHERE e.competition_id = s.competition_id
                         AND c.version_id = s.version_id AND c.category_number = s.category_number
                 ))
-            ORDER BY s.name, s.id
+            ORDER BY s.name, s.id, sj.judge_id
             """.trimIndent(),
             { row, _ ->
                 val id = UUID.fromString(row.getString("id"))
@@ -169,40 +302,173 @@ class JudgingPlanRepository(
                     versionId = UUID.fromString(row.getString("version_id")),
                     categoryNumber = row.getInt("category_number"),
                     name = row.getString("name"),
-                    judgeIds = judges[id].orEmpty(),
-                )
+                    judgeIds = emptyList(),
+                ) to row.getString("judge_id")?.let(UUID::fromString)
             },
             competitionId.toString(),
             activeOnly,
         )
+        return rows
+            .groupBy { it.first.id }
+            .values
+            .map { siteRows -> siteRows.first().first.copy(judgeIds = siteRows.mapNotNull { it.second }) }
     }
 
+    fun site(
+        competitionId: UUID,
+        siteId: UUID,
+        activeOnly: Boolean = false,
+    ): JudgingSite? {
+        val rows = jdbc.query(
+            """
+            SELECT s.*, sj.judge_id FROM judging_sites s
+            LEFT JOIN judging_site_judges sj ON sj.site_id = s.id
+            WHERE s.competition_id = ? AND s.id = ?
+                AND (? = FALSE OR EXISTS (
+                    SELECT 1 FROM beer_entries e
+                    JOIN beer_styles bs ON bs.id = e.style_id
+                    JOIN style_categories c ON c.id = bs.category_id
+                    WHERE e.competition_id = s.competition_id
+                        AND c.version_id = s.version_id AND c.category_number = s.category_number
+                ))
+            ORDER BY sj.judge_id
+            """.trimIndent(),
+            { row, _ ->
+                JudgingSite(
+                    id = UUID.fromString(row.getString("id")),
+                    versionId = UUID.fromString(row.getString("version_id")),
+                    categoryNumber = row.getInt("category_number"),
+                    name = row.getString("name"),
+                    judgeIds = emptyList(),
+                ) to row.getString("judge_id")?.let(UUID::fromString)
+            },
+            competitionId.toString(),
+            siteId.toString(),
+            activeOnly,
+        )
+        if (rows.isEmpty()) return null
+        val (site, _) = rows.first()
+        return site.copy(judgeIds = rows.mapNotNull { it.second })
+    }
+
+    fun hasSiteForVersionsAndIds(
+        competitionId: UUID,
+        versionIds: Set<UUID>,
+        siteIds: Set<UUID>,
+    ): Boolean {
+        if (versionIds.isEmpty() || siteIds.isEmpty()) return false
+        val versionPlaceholders = versionIds.joinToString(", ") { "?" }
+        val sitePlaceholders = siteIds.joinToString(", ") { "?" }
+        return jdbc.queryForObject<Boolean>(
+            """
+            SELECT EXISTS (
+                SELECT 1 FROM judging_sites
+                WHERE competition_id = ?
+                    AND version_id IN ($versionPlaceholders)
+                    AND id IN ($sitePlaceholders)
+            )
+            """.trimIndent(),
+            *(listOf(competitionId.toString()) + versionIds.map(UUID::toString) + siteIds.map(UUID::toString)).toTypedArray(),
+        ) == true
+    }
+
+    fun panel(
+        competitionId: UUID,
+        panelId: UUID,
+    ): JudgingPanel? {
+        val rows = jdbc.query(
+            """
+            SELECT p.id, p.site_id, p.name, m.judge_id
+            FROM judging_panels p
+            LEFT JOIN judging_panel_members m ON m.panel_id = p.id
+            WHERE p.competition_id = ? AND p.id = ?
+            ORDER BY m.member_position
+            """.trimIndent(),
+            { row, _ ->
+                JudgingPanel(
+                    id = UUID.fromString(row.getString("id")),
+                    siteId = row.getString("site_id")?.let(UUID::fromString),
+                    name = row.getString("name"),
+                    judgeIds = emptyList(),
+                ) to row.getString("judge_id")?.let(UUID::fromString)
+            },
+            competitionId.toString(),
+            panelId.toString(),
+        )
+        if (rows.isEmpty()) return null
+        val (panel, _) = rows.first()
+        return panel.copy(judgeIds = rows.mapNotNull { it.second })
+    }
+
+    fun panelForUpdate(
+        competitionId: UUID,
+        panelId: UUID,
+        requestedName: String,
+    ): PanelWithNameConflict? {
+        val rows = jdbc.query(
+            """
+            SELECT p.id, p.site_id, p.name, m.judge_id,
+                EXISTS (
+                    SELECT 1 FROM judging_panels other
+                    WHERE other.competition_id = p.competition_id AND other.id <> p.id
+                        AND LOWER(other.name) = LOWER(?)
+                ) AS name_taken
+            FROM judging_panels p
+            LEFT JOIN judging_panel_members m ON m.panel_id = p.id
+            WHERE p.competition_id = ? AND p.id = ?
+            ORDER BY m.member_position
+            """.trimIndent(),
+            { row, _ ->
+                JudgingPanel(
+                    id = UUID.fromString(row.getString("id")),
+                    siteId = row.getString("site_id")?.let(UUID::fromString),
+                    name = row.getString("name"),
+                    judgeIds = emptyList(),
+                ) to (row.getString("judge_id")?.let(UUID::fromString) to row.getBoolean("name_taken"))
+            },
+            requestedName,
+            competitionId.toString(),
+            panelId.toString(),
+        )
+        if (rows.isEmpty()) return null
+        val (panel, _) = rows.first()
+        return PanelWithNameConflict(
+            panel = panel.copy(judgeIds = rows.mapNotNull { it.second.first }),
+            nameTaken = rows.first().second.second,
+        )
+    }
+
+    fun panelNameTaken(competitionId: UUID, name: String): Boolean =
+        jdbc.queryForObject<Boolean>(
+            "SELECT EXISTS (SELECT 1 FROM judging_panels WHERE competition_id = ? AND LOWER(name) = LOWER(?))",
+            competitionId.toString(),
+            name,
+        ) == true
+
     fun panels(competitionId: UUID): List<JudgingPanel> {
-        val members =
-            jdbc
-                .query(
-                    """
-                    SELECT m.panel_id, m.judge_id
-                    FROM judging_panel_members m JOIN judging_panels p ON p.id = m.panel_id
-                    WHERE p.competition_id = ?
-                    ORDER BY m.panel_id, m.member_position
-                    """.trimIndent(),
-                    { row, _ -> UUID.fromString(row.getString("panel_id")) to UUID.fromString(row.getString("judge_id")) },
-                    competitionId.toString(),
-                ).groupBy({ it.first }, { it.second })
-        return jdbc.query(
-            "SELECT id, site_id, name FROM judging_panels WHERE competition_id = ? ORDER BY name, id",
+        val rows = jdbc.query(
+            """
+            SELECT p.id, p.site_id, p.name, m.judge_id
+            FROM judging_panels p
+            LEFT JOIN judging_panel_members m ON m.panel_id = p.id
+            WHERE p.competition_id = ?
+            ORDER BY p.name, p.id, m.member_position
+            """.trimIndent(),
             { row, _ ->
                 val id = UUID.fromString(row.getString("id"))
                 JudgingPanel(
                     id = id,
                     siteId = row.getString("site_id")?.let(UUID::fromString),
                     name = row.getString("name"),
-                    judgeIds = members[id].orEmpty(),
-                )
+                    judgeIds = emptyList(),
+                ) to row.getString("judge_id")?.let(UUID::fromString)
             },
             competitionId.toString(),
         )
+        return rows
+            .groupBy { it.first.id }
+            .values
+            .map { panelRows -> panelRows.first().first.copy(judgeIds = panelRows.mapNotNull { it.second }) }
     }
 
     fun ensureSiteForPanel(competitionId: UUID): JudgingSite? {
@@ -248,61 +514,115 @@ class JudgingPlanRepository(
         )
     }
 
-    fun deletePanel(panelId: UUID) {
-        jdbc.update("DELETE FROM judging_panels WHERE id = ?", panelId.toString())
-    }
+    fun deletePanel(
+        competitionId: UUID,
+        panelId: UUID,
+    ): Int = jdbc.update("DELETE FROM judging_panels WHERE competition_id = ? AND id = ?", competitionId.toString(), panelId.toString())
 
-    fun rounds(competitionId: UUID): List<JudgingRound> {
-        val entries =
-            jdbc
-                .query(
-                    """
-                    SELECT re.round_id, re.entry_id
-                    FROM judging_round_entries re
-                    JOIN judging_rounds r ON r.id = re.round_id
-                    JOIN judging_sites s ON s.id = r.site_id
-                    WHERE s.competition_id = ?
-                    """.trimIndent(),
-                    { row, _ -> UUID.fromString(row.getString("round_id")) to UUID.fromString(row.getString("entry_id")) },
-                    competitionId.toString(),
-                ).groupBy({ it.first }, { it.second })
-        val panelMembers =
-            jdbc
-                .query(
-                    """
-                    SELECT m.round_id, m.judge_id
-                    FROM judging_round_panel_members m
-                    JOIN judging_rounds r ON r.id = m.round_id
-                    JOIN judging_sites s ON s.id = r.site_id
-                    WHERE s.competition_id = ?
-                    ORDER BY m.round_id, m.member_position
-                    """.trimIndent(),
-                    { row, _ -> UUID.fromString(row.getString("round_id")) to UUID.fromString(row.getString("judge_id")) },
-                    competitionId.toString(),
-                ).groupBy({ it.first }, { it.second })
-        return jdbc
+    fun rounds(
+        competitionId: UUID,
+        includePanelMembers: Boolean = true,
+    ): List<JudgingRound> = roundDetails(competitionId, includePanelMembers).map { it.round }
+
+    fun roundsWithSiteNames(competitionId: UUID): List<RoundWithSiteName> = roundDetails(competitionId, includePanelMembers = false)
+
+    fun round(
+        competitionId: UUID,
+        roundId: UUID,
+        includePanelMembers: Boolean = false,
+    ): JudgingRound? = roundDetails(competitionId, includePanelMembers, roundId).firstOrNull()?.round
+
+    fun roundInfo(
+        competitionId: UUID,
+        roundId: UUID,
+    ): JudgingRoundInfo? =
+        jdbc
             .query(
                 """
-                SELECT r.* FROM judging_rounds r JOIN judging_sites s ON s.id = r.site_id
-                WHERE s.competition_id = ?
-                ORDER BY r.name, r.id
+                SELECT r.id, r.name, r.stage, r.closed, s.name AS site_name
+                FROM judging_rounds r
+                JOIN judging_sites s ON s.id = r.site_id
+                WHERE s.competition_id = ? AND r.id = ?
                 """.trimIndent(),
                 { row, _ ->
-                    val id = UUID.fromString(row.getString("id"))
-                    JudgingRound(
-                        id = id,
-                        siteId = UUID.fromString(row.getString("site_id")),
-                        stage = JudgingStage.valueOf(row.getString("stage")),
+                    JudgingRoundInfo(
+                        id = UUID.fromString(row.getString("id")),
                         name = row.getString("name"),
+                        siteName = row.getString("site_name"),
+                        stage = JudgingStage.valueOf(row.getString("stage")),
                         closed = row.getBoolean("closed"),
-                        entryIds = entries[id].orEmpty(),
-                        panelJudgeIds = panelMembers[id].orEmpty(),
-                        panelManaged = row.getBoolean("panel_managed"),
-                        panelId = row.getString("panel_id")?.let(UUID::fromString),
                     )
                 },
                 competitionId.toString(),
-            ).sortedBy { it.stage }
+                roundId.toString(),
+            ).firstOrNull()
+
+    private fun roundDetails(
+        competitionId: UUID,
+        includePanelMembers: Boolean,
+        roundId: UUID? = null,
+    ): List<RoundWithSiteName> {
+        val roundFilter = roundId?.let { "AND r.id = ?" }.orEmpty()
+        val parameters = if (roundId == null) arrayOf(competitionId.toString()) else arrayOf(competitionId.toString(), roundId.toString())
+        val panelMembers =
+            if (includePanelMembers) {
+                jdbc
+                    .query(
+                        """
+                        SELECT m.round_id, m.judge_id
+                        FROM judging_round_panel_members m
+                        JOIN judging_rounds r ON r.id = m.round_id
+                        JOIN judging_sites s ON s.id = r.site_id
+                        WHERE s.competition_id = ? $roundFilter
+                        ORDER BY m.round_id, m.member_position
+                        """.trimIndent(),
+                        { row, _ -> UUID.fromString(row.getString("round_id")) to UUID.fromString(row.getString("judge_id")) },
+                        *parameters,
+                    ).groupBy({ it.first }, { it.second })
+            } else {
+                emptyMap()
+            }
+        val rounds =
+            jdbc
+                .query(
+                    """
+                    SELECT r.*, s.name AS round_site_name, re.entry_id AS round_entry_id FROM judging_rounds r
+                    JOIN judging_sites s ON s.id = r.site_id
+                    LEFT JOIN judging_round_entries re ON re.round_id = r.id
+                    WHERE s.competition_id = ? $roundFilter
+                    ORDER BY r.name, r.id, re.entry_id
+                    """.trimIndent(),
+                    { row, _ ->
+                        val id = UUID.fromString(row.getString("id"))
+                        val round =
+                            JudgingRound(
+                                id = id,
+                                siteId = UUID.fromString(row.getString("site_id")),
+                                stage = JudgingStage.valueOf(row.getString("stage")),
+                                name = row.getString("name"),
+                                closed = row.getBoolean("closed"),
+                                entryIds = emptyList(),
+                                panelManaged = row.getBoolean("panel_managed"),
+                                panelId = row.getString("panel_id")?.let(UUID::fromString),
+                            )
+                        Triple(round, row.getString("round_entry_id")?.let(UUID::fromString), row.getString("round_site_name"))
+                    },
+                    *parameters,
+                )
+        return rounds
+            .groupBy { it.first.id }
+            .values
+            .map { roundRows ->
+                val first = roundRows.first()
+                RoundWithSiteName(
+                    round =
+                        first.first.copy(
+                            entryIds = roundRows.mapNotNull { it.second },
+                            panelJudgeIds = panelMembers[first.first.id].orEmpty(),
+                        ),
+                    siteName = first.third,
+                )
+            }.sortedBy { it.round.stage }
     }
 
     fun syncSites(competitionId: UUID) {

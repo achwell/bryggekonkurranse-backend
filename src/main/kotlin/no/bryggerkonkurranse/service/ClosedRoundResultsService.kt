@@ -25,7 +25,7 @@ class ClosedRoundResultsService(
         showJudgeNames: Boolean,
         publishedRoundIds: Set<String>,
     ): List<ClosedRoundResults> {
-        val rounds = judgingPlan.rounds(competitionId)
+        val rounds = judgingPlan.rounds(competitionId, includePanelMembers = false)
         val closedRounds = rounds.filter { (val id, val closed) -> closed && id.toString() !in publishedRoundIds }
         if (closedRounds.isEmpty()) return emptyList()
         val beers = entries.findAllForResultsByCompetitionId(competitionId)

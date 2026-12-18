@@ -2,6 +2,7 @@ package no.bryggerkonkurranse.service
 
 import no.bryggerkonkurranse.configuration.backendText
 import no.bryggerkonkurranse.entity.BeerEntry
+import no.bryggerkonkurranse.entity.Competition
 import no.bryggerkonkurranse.entity.JudgingAssignment
 import no.bryggerkonkurranse.entity.User
 import no.bryggerkonkurranse.model.CompetitionStatus
@@ -36,15 +37,23 @@ class JudgingPlanService(
     private val users: UserRepository,
     private val publications: CompetitionResultRepository,
 ) {
-    private data class RoundCreationContext(
-        val competitionId: UUID,
+    private data class RoundValidationContext(
         val stage: JudgingStage,
-        val stagePosition: Int,
         val stages: List<JudgingStage>,
         val rounds: List<JudgingRound>,
         val siteId: UUID,
         val versionId: UUID,
         val categoryNumber: Int,
+        val chosenEntryIds: Set<UUID>,
+        val nonDisqualifiedEntries: Map<UUID, BeerEntry>,
+        val allEntries: List<BeerEntry>,
+    )
+
+    private data class PreviousStageValidationContext(
+        val stage: JudgingStage,
+        val stagePosition: Int,
+        val stages: List<JudgingStage>,
+        val rounds: List<JudgingRound>,
         val chosenEntryIds: Set<UUID>,
         val nonDisqualifiedEntries: Map<UUID, BeerEntry>,
         val allEntries: List<BeerEntry>,
@@ -57,17 +66,13 @@ class JudgingPlanService(
         body: DisqualificationWrite,
     ) {
         val competition = manageableCompetition(competitionId = competitionId, actorId = actorId)
-        requireNotArchived(competitionId)
+        requireNotArchived(competition)
         if (competition.judgingStarted) throw conflict(backendText("backendDisqualificationLocked"))
         val entry = entries.findByIdAndCompetitionId(entryId, competitionId) ?: throw notFound()
         val comment = body.comment.trim()
         if (comment.isEmpty()) throw invalid(backendText("backendExplainDisqualification"))
         entry.disqualificationComment = comment
-        publications
-            .findByCompetitionId(competitionId)
-            ?.rows
-            ?.firstOrNull { it.entryId == entryId }
-            ?.disqualified = true
+        publications.setEntryDisqualified(competitionId = competitionId, entryId = entryId, disqualified = true)
     }
 
     fun reinstate(
@@ -76,15 +81,11 @@ class JudgingPlanService(
         entryId: UUID,
     ) {
         val competition = manageableCompetition(competitionId = competitionId, actorId = actorId)
-        requireNotArchived(competitionId)
+        requireNotArchived(competition)
         if (competition.judgingStarted) throw conflict(backendText("backendDisqualificationLocked"))
         val entry = entries.findByIdAndCompetitionId(entryId, competitionId) ?: throw notFound()
         entry.disqualificationComment = null
-        publications
-            .findByCompetitionId(competitionId)
-            ?.rows
-            ?.firstOrNull { it.entryId == entryId }
-            ?.disqualified = false
+        publications.setEntryDisqualified(competitionId = competitionId, entryId = entryId, disqualified = false)
     }
 
     fun updateSite(
@@ -93,24 +94,13 @@ class JudgingPlanService(
         siteId: UUID,
         body: JudgingSiteWrite,
     ): JudgingSite {
-        manageableCompetition(competitionId = competitionId, actorId = actorId)
-        requireNotArchived(competitionId)
-        val site = plan.sites(competitionId, activeOnly = true).firstOrNull { it.id == siteId } ?: throw notFound()
+        val competition = manageableCompetition(competitionId = competitionId, actorId = actorId)
+        requireNotArchived(competition)
+        val site = plan.site(competitionId = competitionId, siteId = siteId, activeOnly = true) ?: throw notFound()
         val judgeIds = distinctIds(body.judgeIds)
-        val judges = requireJudges(ids = judgeIds, competitionId = competitionId, requireActive = false)
+        val judges = requireJudges(ids = judgeIds, organizationId = competition.organization?.id, requireActive = false)
 
-        val openRounds =
-            plan
-                .rounds(competitionId)
-                .filter { (val siteId1 = siteId, val closed) -> siteId1 == siteId && !closed }
-                .map { it.id }
-                .toSet()
-        val activeJudges =
-            assignments
-                .findAllByEntryCompetitionId(competitionId)
-                .filter { it.roundId in openRounds }
-                .map { it.judge.id }
-                .toSet()
+        val activeJudges = plan.judgesAssignedToOpenRounds(competitionId = competitionId, siteId = siteId)
         if (!judgeIds.containsAll(activeJudges)) {
             throw conflict(backendText("backendJudgeHasOpenAssignment"))
         }
@@ -127,22 +117,19 @@ class JudgingPlanService(
         body: JudgingRoundWrite,
     ): JudgingRound {
         val competition = manageableCompetition(competitionId = competitionId, actorId = actorId)
-        requireNotArchived(competitionId)
+        requireNotArchived(competition)
         plan.syncSites(competitionId)
         (val id, val versionId1 = versionId, val categoryNumber) =
-            plan.sites(competitionId, activeOnly = true).firstOrNull { it.id == body.siteId }
-                ?: throw notFound()
+            plan.site(competitionId = competitionId, siteId = body.siteId, activeOnly = true) ?: throw notFound()
         val chosen = distinctIds(body.entryIds)
         val allEntries = entries.findAllByCompetitionIdOrderByNameAscIdAsc(competitionId)
         val competitionEntries =
             allEntries.filter { it.disqualificationComment == null }.associateBy { entry -> checkNotNull(entry.id) { "Persisted competition entry must have an ID" } }
-        val rounds = plan.rounds(competitionId)
+        val rounds = plan.rounds(competitionId, includePanelMembers = false)
         val stages = competition.stages()
         val context =
-            RoundCreationContext(
-                competitionId = competitionId,
+            RoundValidationContext(
                 stage = body.stage,
-                stagePosition = stages.indexOf(body.stage),
                 stages = stages,
                 rounds = rounds,
                 siteId = id,
@@ -167,13 +154,13 @@ class JudgingPlanService(
         ).also(plan::insertRound)
     }
 
-    private fun validateRoundEntries(context: RoundCreationContext) {
+    private fun validateRoundEntries(context: RoundValidationContext) {
         if (!context.nonDisqualifiedEntries.keys.containsAll(context.chosenEntryIds)) {
             throw invalid(backendText("backendSelectCompetitionEntries"))
         }
     }
 
-    private fun validateRoundCategory(context: RoundCreationContext) {
+    private fun validateRoundCategory(context: RoundValidationContext) {
         if (context.stage != JudgingStage.OVERALL_FINAL &&
             context.chosenEntryIds.any { entryId ->
                 val (versionId, number) =
@@ -188,19 +175,20 @@ class JudgingPlanService(
         }
     }
 
-    private fun validateRoundSequence(context: RoundCreationContext) {
-        if (context.stagePosition < 0) throw invalid(backendText("backendStageNotSelected"))
+    private fun validateRoundSequence(context: RoundValidationContext) {
+        val stagePosition = context.stages.indexOf(context.stage)
+        if (stagePosition < 0) throw invalid(backendText("backendStageNotSelected"))
         if (context.rounds.any { it.stage > context.stage }) throw conflict(backendText("backendLaterStageStarted"))
         val current = context.rounds.filter { it.stage == context.stage }
         validateNoRoundConflicts(context = context, currentStageRounds = current)
         when {
-            context.stagePosition == 0 && context.stage != JudgingStage.PRELIMINARY -> validateFirstFinalEntries(context = context)
-            context.stagePosition > 0 -> validateLaterStage(context = context)
+            stagePosition == 0 && context.stage != JudgingStage.PRELIMINARY -> validateFirstFinalEntries(context = context)
+            stagePosition > 0 -> validateLaterStage(context = context, stagePosition = stagePosition)
         }
     }
 
     private fun validateNoRoundConflicts(
-        context: RoundCreationContext,
+        context: RoundValidationContext,
         currentStageRounds: List<JudgingRound>,
     ) {
         if (context.stage == JudgingStage.OVERALL_FINAL && currentStageRounds.isNotEmpty()) {
@@ -215,7 +203,7 @@ class JudgingPlanService(
         }
     }
 
-    private fun validateFirstFinalEntries(context: RoundCreationContext) {
+    private fun validateFirstFinalEntries(context: RoundValidationContext) {
         val requiredEntries =
             context.nonDisqualifiedEntries.filterValues { entry ->
                 context.stage == JudgingStage.OVERALL_FINAL ||
@@ -226,15 +214,24 @@ class JudgingPlanService(
         }
     }
 
-    private fun validateLaterStage(context: RoundCreationContext) {
-        val previousStageRounds = context.rounds.filter { it.stage == context.stages[context.stagePosition - 1] }
-        validatePreviousStagesCompleted(context = context, previousStageRounds = previousStageRounds)
-        validateEntriesAdvanced(context = context, previousStageRounds = previousStageRounds)
-        validatePreviousStageScores(context = context, previousStageRounds = previousStageRounds)
+    private fun validateLaterStage(context: RoundValidationContext, stagePosition: Int) {
+        val previousStage = PreviousStageValidationContext(
+            stage = context.stage,
+            stagePosition = stagePosition,
+            stages = context.stages,
+            rounds = context.rounds,
+            chosenEntryIds = context.chosenEntryIds,
+            nonDisqualifiedEntries = context.nonDisqualifiedEntries,
+            allEntries = context.allEntries,
+        )
+        val previousStageRounds = context.rounds.filter { it.stage == context.stages[stagePosition - 1] }
+        validatePreviousStagesCompleted(previousStage, previousStageRounds)
+        validateEntriesAdvanced(previousStage, previousStageRounds)
+        validatePreviousStageScores(previousStage, previousStageRounds)
     }
 
     private fun validatePreviousStagesCompleted(
-        context: RoundCreationContext,
+        context: PreviousStageValidationContext,
         previousStageRounds: List<JudgingRound>,
     ) {
         val firstStageRounds = context.rounds.filter { it.stage == context.stages.first() }
@@ -256,7 +253,7 @@ class JudgingPlanService(
     }
 
     private fun validateEntriesAdvanced(
-        context: RoundCreationContext,
+        context: PreviousStageValidationContext,
         previousStageRounds: List<JudgingRound>,
     ) {
         val advancedEntries = previousStageRounds.flatMap { it.entryIds }.filter { it in context.nonDisqualifiedEntries.keys }.toSet()
@@ -266,7 +263,7 @@ class JudgingPlanService(
     }
 
     private fun validatePreviousStageScores(
-        context: RoundCreationContext,
+        context: PreviousStageValidationContext,
         previousStageRounds: List<JudgingRound>,
     ) {
         val advancedEntries = previousStageRounds.flatMap { it.entryIds }.filter { it in context.nonDisqualifiedEntries.keys }.toSet()
@@ -274,9 +271,9 @@ class JudgingPlanService(
         val previousRoundIds = previousStageRounds.map { it.id }.toSet()
         val scoredEntries =
             assignments
-                .findAllByEntryCompetitionId(context.competitionId)
+                .findAllByRoundIdIn(previousRoundIds)
                 .filter { assignment ->
-                    assignment.roundId in previousRoundIds && assignment.score != null &&
+                    assignment.score != null &&
                         !eligibility
                             .ineligibleForAssignment(
                                 entryId = checkNotNull(assignment.entry.id),
@@ -295,21 +292,21 @@ class JudgingPlanService(
         actorId: UUID,
         body: JudgingPanelWrite,
     ): JudgingPanel {
-        manageableCompetition(competitionId = competitionId, actorId = actorId)
-        requireNotArchived(competitionId)
+        val competition = manageableCompetition(competitionId = competitionId, actorId = actorId)
+        requireNotArchived(competition)
         val judgeIds = distinctIds(body.judgeIds)
         val name = body.name.trim()
-        requireJudges(ids = judgeIds, competitionId = competitionId, minimum = 2)
-        val existingSites = plan.sites(competitionId)
+        requireJudges(ids = judgeIds, organizationId = competition.organization?.id, minimum = 2)
+        val existingSites = if (body.siteId == null) plan.sites(competitionId) else emptyList()
         (val id, val name1 = name) =
             if (body.siteId != null) {
-                existingSites.firstOrNull { it.id == body.siteId } ?: throw notFound()
+                plan.site(competitionId = competitionId, siteId = body.siteId) ?: throw notFound()
             } else {
                 existingSites.firstOrNull() ?: plan.ensureSiteForPanel(competitionId)
                     ?: throw invalid(backendText("backendSelectSiteCategory"))
             }
-        if (existingSites.isEmpty()) plan.updateSite(siteId = id, name = name1, judges = judgeIds.toSet())
-        if (plan.panels(competitionId).any { it.name.equals(name, ignoreCase = true) }) {
+        if (body.siteId == null && existingSites.isEmpty()) plan.updateSite(siteId = id, name = name1, judges = judgeIds.toSet())
+        if (plan.panelNameTaken(competitionId = competitionId, name = name)) {
             throw conflict(backendText("backendPanelNameTaken"))
         }
         return JudgingPanel(id = UUID.randomUUID(), siteId = id, name = name, judgeIds = judgeIds.toList())
@@ -322,18 +319,19 @@ class JudgingPlanService(
         panelId: UUID,
         body: JudgingPanelWrite,
     ): JudgingPanel {
-        manageableCompetition(competitionId = competitionId, actorId = actorId)
-        requireNotArchived(competitionId)
-        val current = plan.panels(competitionId).firstOrNull { it.id == panelId } ?: throw notFound()
+        val competition = manageableCompetition(competitionId = competitionId, actorId = actorId)
+        requireNotArchived(competition)
+        val name = body.name.trim()
+        val panel = plan.panelForUpdate(competitionId = competitionId, panelId = panelId, requestedName = name) ?: throw notFound()
+        val current = panel.panel
         val requestedSiteId = body.siteId ?: current.siteId
-        val site = requestedSiteId?.let { id -> plan.sites(competitionId).firstOrNull { it.id == id } ?: throw notFound() }
+        val site = requestedSiteId?.let { id -> plan.site(competitionId = competitionId, siteId = id) ?: throw notFound() }
         val judgeIds = distinctIds(body.judgeIds)
-        val judges = requireJudges(ids = judgeIds, competitionId = competitionId, minimum = 2, requireActive = false)
+        val judges = requireJudges(ids = judgeIds, organizationId = competition.organization?.id, minimum = 2, requireActive = false)
         if (judges.any { it.id !in current.judgeIds && !it.judgeActive }) {
             throw invalid(backendText("backendPanelNeedsTwoSiteJudges"))
         }
-        val name = body.name.trim()
-        if (plan.panels(competitionId).any { (val id, val name1 = name) -> id != panelId && name1.equals(name, ignoreCase = true) }) {
+        if (panel.nameTaken) {
             throw conflict(backendText("backendPanelNameTaken"))
         }
         return current.copy(siteId = site?.id, name = name, judgeIds = judgeIds.toList()).also(plan::updatePanel)
@@ -344,10 +342,9 @@ class JudgingPlanService(
         actorId: UUID,
         panelId: UUID,
     ) {
-        manageableCompetition(competitionId = competitionId, actorId = actorId)
-        requireNotArchived(competitionId)
-        if (plan.panels(competitionId).none { it.id == panelId }) throw notFound()
-        plan.deletePanel(panelId)
+        val competition = manageableCompetition(competitionId = competitionId, actorId = actorId)
+        requireNotArchived(competition)
+        if (plan.deletePanel(competitionId = competitionId, panelId = panelId) == 0) throw notFound()
     }
 
     fun assignPanel(
@@ -356,22 +353,24 @@ class JudgingPlanService(
         roundId: UUID,
         panelId: UUID,
     ) {
-        manageableCompetition(competitionId = competitionId, actorId = actorId)
-        requireNotArchived(competitionId)
-        val rounds = plan.rounds(competitionId)
-        (val siteId, val closed, val entryIds) = findRound(rounds = rounds, roundId = roundId)
+        val competition = manageableCompetition(competitionId = competitionId, actorId = actorId)
+        requireNotArchived(competition)
+        val round = plan.round(competitionId = competitionId, roundId = roundId) ?: throw notFound()
+        val siteId = round.siteId
+        val closed = round.closed
+        val entryIds = round.entryIds
         if (closed) throw conflict(backendText("backendRoundClosed"))
 
-        val panel = plan.panels(competitionId).firstOrNull { it.id == panelId } ?: throw notFound()
+        val panel = plan.panel(competitionId = competitionId, panelId = panelId) ?: throw notFound()
         if (panel.siteId != null && panel.siteId != siteId) throw invalid(backendText("backendPanelNeedsTwoSiteJudges"))
         val judgeIds = panel.judgeIds.toSet()
-        val site = plan.sites(competitionId).first { it.id == siteId }
-        val judges = requireJudges(ids = judgeIds, competitionId = competitionId, minimum = 2, errorKey = "backendPanelNeedsTwoSiteJudges")
+        val site = plan.site(competitionId = competitionId, siteId = siteId) ?: throw notFound()
+        val judges = requireJudges(ids = judgeIds, organizationId = competition.organization?.id, minimum = 2, errorKey = "backendPanelNeedsTwoSiteJudges")
         if (!site.judgeIds.containsAll(judgeIds)) throw invalid(backendText("backendPanelNeedsTwoSiteJudges"))
 
         val allEntries = entries.findAllByCompetitionIdOrderByNameAscIdAsc(competitionId)
         val participants = allEntries.filter { it.id in entryIds && it.disqualificationComment == null }
-        val eligibility = JudgingEligibility(entries = allEntries, rounds = rounds)
+        val eligibility = JudgingEligibility(entries = allEntries, rounds = listOf(round))
         if (participants.any { entry ->
                 judgeIds.any { eligibility.ineligibleForAssignment(entryId = checkNotNull(entry.id), roundId = roundId, judgeId = it) }
             }
@@ -379,7 +378,7 @@ class JudgingPlanService(
             throw conflict(backendText("backendJudgeConflict"))
         }
 
-        val current = assignments.findAllByEntryCompetitionId(competitionId).filter { it.roundId == roundId }
+        val current = assignments.findAllByRoundId(roundId)
         val removed = current.filter { it.judge.id !in judgeIds }
         if (removed.any { it.score != null }) throw conflict(backendText("backendPanelHasReviews"))
         val existing = current.groupBy { it.entry.id }.mapValues { [_, reviews] -> reviews.map { it.judge.id }.toSet() }
@@ -400,14 +399,10 @@ class JudgingPlanService(
         actorId: UUID,
         roundId: UUID,
     ) {
-        manageableCompetition(competitionId = competitionId, actorId = actorId)
-        requireNotArchived(competitionId)
-        (val id, val closed) = findRound(rounds = plan.rounds(competitionId), roundId = roundId)
-        if (closed ||
-            assignments
-                .findAllByEntryCompetitionId(competitionId)
-                .any { it.roundId == id && it.score != null }
-        ) {
+        val competition = manageableCompetition(competitionId = competitionId, actorId = actorId)
+        requireNotArchived(competition)
+        val round = plan.roundPolicy(competitionId = competitionId, roundId = roundId) ?: throw notFound()
+        if (round.closed || round.hasScoredAssignments) {
             throw conflict(backendText("backendOnlyUnscoredRoundsDeletable"))
         }
         plan.deleteRound(roundId)
@@ -419,15 +414,21 @@ class JudgingPlanService(
         actorId: UUID,
         roundId: UUID,
     ) {
-        manageableCompetition(competitionId = competitionId, actorId = actorId)
-        requireJudging(competitionId)
-        val rounds = plan.rounds(competitionId)
-        (val id, val closed, val entryIds, val panelJudgeIds, val panelManaged) = findRound(rounds = rounds, roundId = roundId)
+        val competition = manageableCompetition(competitionId = competitionId, actorId = actorId)
+        requireJudging(competition)
+        val round = plan.round(competitionId = competitionId, roundId = roundId, includePanelMembers = true) ?: throw notFound()
+        val id = round.id
+        val closed = round.closed
+        val entryIds = round.entryIds
+        val panelJudgeIds = round.panelJudgeIds
+        val panelManaged = round.panelManaged
         if (closed) return
-        val reviews = assignments.findAllByEntryCompetitionId(competitionId).filter { it.roundId == id }
+        val reviews = assignments.findAllByRoundId(id)
+        val allEntries = entries.findAllByCompetitionIdOrderByNameAscIdAsc(competitionId)
+        val entriesById = allEntries.associateBy { it.id }
         val activeEntryIds =
             entryIds.filter { id ->
-                entries.findByIdAndCompetitionId(id, competitionId)?.disqualificationComment == null
+                entriesById[id]?.disqualificationComment == null
             }
         val activeReviews = reviews.filter { it.entry.disqualificationComment == null }
         if (activeReviews.any { it.score == null } || !activeReviews.map { it.entry.id }.toSet().containsAll(activeEntryIds)) {
@@ -444,7 +445,7 @@ class JudgingPlanService(
                 throw conflict(backendText("backendRoundNeedsCompletedAssignments"))
             }
         }
-        val eligibility = JudgingEligibility(entries = entries.findAllByCompetitionIdOrderByNameAscIdAsc(competitionId), rounds = rounds)
+        val eligibility = JudgingEligibility(entries = allEntries, rounds = listOf(round))
         if (activeReviews.any {
                 eligibility
                     .ineligibleForAssignment(entryId = checkNotNull(it.entry.id), roundId = roundId, judgeId = checkNotNull(it.judge.id))
@@ -462,20 +463,19 @@ class JudgingPlanService(
 
     private fun findJudges(
         ids: Set<UUID>,
-        competitionId: UUID,
+        organizationId: UUID?,
     ): List<User> {
-        if (ids.isEmpty()) return emptyList()
-        val organizationId = competitionService.organizationId(competitionId) ?: return emptyList()
+        if (ids.isEmpty() || organizationId == null) return emptyList()
         return users.findAllWithOrganizationRoleAndIdIn(OrganizationRole.JUDGE, organizationId, ids)
     }
 
     private fun requireJudges(
         ids: Set<UUID>,
-        competitionId: UUID,
+        organizationId: UUID?,
         minimum: Int = 0,
         errorKey: String = "backendSelectJudgesRole",
         requireActive: Boolean = true,
-    ) = findJudges(ids = ids, competitionId = competitionId).also { judges ->
+    ) = findJudges(ids = ids, organizationId = organizationId).also { judges ->
         if (ids.size < minimum || judges.size != ids.size) throw invalid(backendText(errorKey))
         if (requireActive && judges.any { !it.judgeActive }) throw invalid(backendText(errorKey))
     }
@@ -485,13 +485,13 @@ class JudgingPlanService(
         actorId: UUID,
     ) = competitionService.manageableCompetition(id = competitionId, actorId = actorId)
 
-    private fun requireJudging(competitionId: UUID) {
-        competitionService.requireStatus(competitionId, CompetitionStatus.JUDGING)
+    private fun requireJudging(competition: Competition) {
+        competitionService.requireCompetitionStatus(competition, CompetitionStatus.JUDGING)
     }
 
-    private fun requireNotArchived(competitionId: UUID) {
-        competitionService.requireStatus(
-            competitionId,
+    private fun requireNotArchived(competition: Competition) {
+        competitionService.requireCompetitionStatus(
+            competition,
             CompetitionStatus.PLANNING,
             CompetitionStatus.REGISTRATION,
             CompetitionStatus.JUDGING,

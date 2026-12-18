@@ -17,6 +17,7 @@ import jakarta.persistence.OrderColumn
 import jakarta.persistence.Table
 import no.bryggerkonkurranse.model.JudgingStage
 import org.hibernate.annotations.JdbcTypeCode
+import org.hibernate.annotations.BatchSize
 import org.hibernate.annotations.OnDelete
 import org.hibernate.annotations.OnDeleteAction
 import org.hibernate.type.SqlTypes
@@ -54,5 +55,6 @@ class CompetitionResultRow(
     @ElementCollection
     @CollectionTable(name = "competition_result_reviews", joinColumns = [JoinColumn(name = "result_id")])
     @OrderColumn(name = "review_order")
+    @BatchSize(size = 32)
     var reviews: MutableList<PublishedReview> = mutableListOf()
 }
