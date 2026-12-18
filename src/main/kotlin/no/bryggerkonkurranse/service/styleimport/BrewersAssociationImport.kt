@@ -57,9 +57,10 @@ internal fun brewersAssociation(text: String): StyleVersionWrite {
     require(groups.isNotEmpty() && groups.all { it.styles.isNotEmpty() })
     return StyleVersionWrite(
         label = label,
-        categories = groups.mapIndexed { index, (name, styles) ->
-            StyleCategoryData(number = index + 1, name = name, styles = styles)
-        },
+        categories =
+            groups.mapIndexed { index, (name, styles) ->
+                StyleCategoryData(number = index + 1, name = name, styles = styles)
+            },
     )
 }
 

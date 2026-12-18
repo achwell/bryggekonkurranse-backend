@@ -1,8 +1,6 @@
 package no.bryggerkonkurranse.model
 
-import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
-import jakarta.validation.constraints.NotNull
 import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Size
 
@@ -12,12 +10,3 @@ data class OrganizationWrite(
     @field:Pattern(regexp = "^data:image/(png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$")
     @field:Size(max = 2800000) val logoDataUrl: String? = null,
 )
-
-data class OrganizationRegistration(
-    @field:Valid @field:NotNull var account: Registration,
-    @field:Valid @field:NotNull var organization: OrganizationWrite,
-)
-
-data class OrganizationView(val id: java.util.UUID, val name: String, val organizationNumber: String, val logoDataUrl: String?, val locked: Boolean)
-
-data class LockedWrite(val locked: Boolean)

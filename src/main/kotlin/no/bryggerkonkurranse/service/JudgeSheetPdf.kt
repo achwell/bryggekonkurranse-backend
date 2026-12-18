@@ -68,7 +68,10 @@ class JudgeSheetPdf(
                         page.resources = templatePage.resources
                         val overflow =
                             PDPageContentStream(document, page, AppendMode.APPEND, true, true).use { stream ->
-                                val judgeLabel = review.judgeLabel(showJudgeNames = showJudgeNames, fallbackNumber = index + 1) { nb("backendPdfAnonymous", "number" to it) }
+                                val judgeLabel =
+                                    review.judgeLabel(showJudgeNames = showJudgeNames, fallbackNumber = index + 1) {
+                                        nb("backendPdfAnonymous", "number" to it)
+                                    }
                                 fill(
                                     page = SheetPage(stream, font, ::nb),
                                     competition = competition,
@@ -130,7 +133,15 @@ class JudgeSheetPdf(
             field(label = nb("backendPdfContainerComment"), value = a.containerComment, x = 385f, y = 644f, width = 166f, rows = 2)
             text(checkNotNull(a.aroma.score).toInt().toString(), 517f, 620f)
             field(label = nb("backendPdfAroma"), value = a.aroma.description, x = 179f, y = 592f, width = 373f, rows = 3, spacing = 15f)
-            field(label = nb("backendPdfAromaDeduction"), value = a.aroma.deduction, x = 179f, y = 531f, width = 373f, rows = 2, spacing = 15f)
+            field(
+                label = nb("backendPdfAromaDeduction"),
+                value = a.aroma.deduction,
+                x = 179f,
+                y = 531f,
+                width = 373f,
+                rows = 2,
+                spacing = 15f,
+            )
 
             text(checkNotNull(a.appearance.score).toInt().toString(), 517f, 498f)
             mark(
@@ -143,7 +154,15 @@ class JudgeSheetPdf(
 
             text(checkNotNull(a.flavor.score).toInt().toString(), 517f, 426f)
             field(label = nb("backendPdfFlavor"), value = a.flavor.description, x = 179f, y = 398f, width = 373f, rows = 5, spacing = 15f)
-            field(label = nb("backendPdfFlavorDeduction"), value = a.flavor.deduction, x = 179f, y = 307f, width = 373f, rows = 2, spacing = 15f)
+            field(
+                label = nb("backendPdfFlavorDeduction"),
+                value = a.flavor.deduction,
+                x = 179f,
+                y = 307f,
+                width = 373f,
+                rows = 2,
+                spacing = 15f,
+            )
 
             text(checkNotNull(a.mouthfeel.score).toInt().toString(), 517f, 274f)
             mark(x = listOf(233f, 262f, 306f)[a.body.ordinal], y = 260f)
@@ -178,24 +197,30 @@ class JudgeSheetPdf(
         private lateinit var page: SheetPage
         private var y = 0f
 
-        fun addSection(label: String, lines: List<String>) {
-            if (y < SECTION_HEADER_LIMIT) startPage()
+        fun addSection(
+            label: String,
+            lines: List<String>,
+        ) {
+            if (y < sectionHeaderLimit) startPage()
 
-            page.text(label, LEFT_MARGIN, y, SECTION_TITLE_SIZE)
-            y -= SECTION_TITLE_GAP
+            page.text(label, leftMargin, y, sectionTitleSize)
+            y -= sectionTitleGap
 
             lines.forEach { line -> addLine(label, line) }
-            y -= SECTION_GAP
+            y -= sectionGap
         }
 
-        private fun addLine(label: String, line: String) {
-            if (y < LINE_LIMIT) {
+        private fun addLine(
+            label: String,
+            line: String,
+        ) {
+            if (y < lineLimit) {
                 startPage()
-                page.text(nb("backendPdfContinued", "label" to label), LEFT_MARGIN, y, SECTION_TITLE_SIZE)
-                y -= SECTION_TITLE_GAP
+                page.text(nb("backendPdfContinued", "label" to label), leftMargin, y, sectionTitleSize)
+                y -= sectionTitleGap
             }
-            page.text(line, LEFT_MARGIN, y, BODY_SIZE)
-            y -= LINE_GAP
+            page.text(line, leftMargin, y, bodySize)
+            y -= lineGap
         }
 
         private fun startPage() {
@@ -203,12 +228,12 @@ class JudgeSheetPdf(
             val content = PDPageContentStream(document, PDPage(PDRectangle.A4).also(document::addPage))
             stream = content
             page = SheetPage(content, font, ::nb)
-            page.text(nb("backendPdfContinuation"), LEFT_MARGIN, TITLE_Y, TITLE_SIZE)
-            page.text(nb("backendPdfSample", "code" to code), LEFT_MARGIN, SAMPLE_Y, SAMPLE_SIZE)
-            page.lines(round, ROUND_WIDTH, ROUND_SIZE).forEachIndexed { index, line ->
-                page.text(line, LEFT_MARGIN, ROUND_Y - ROUND_LINE_GAP * index, ROUND_SIZE)
+            page.text(nb("backendPdfContinuation"), leftMargin, titleY, titleSize)
+            page.text(nb("backendPdfSample", "code" to code), leftMargin, sampleY, sampleSize)
+            page.lines(round, roundWidth, roundSize).forEachIndexed { index, line ->
+                page.text(line, leftMargin, roundY - roundLineGap * index, roundSize)
             }
-            y = CONTENT_START_Y
+            y = contentStartY
         }
 
         fun close() {
@@ -216,23 +241,23 @@ class JudgeSheetPdf(
             stream = null
         }
 
-        private val LEFT_MARGIN = 48f
-        private val TITLE_Y = 790f
-        private val SAMPLE_Y = 765f
-        private val ROUND_Y = 748f
-        private val CONTENT_START_Y = 710f
-        private val SECTION_HEADER_LIMIT = 79f
-        private val LINE_LIMIT = 52f
-        private val ROUND_WIDTH = 498f
-        private val TITLE_SIZE = 18f
-        private val SAMPLE_SIZE = 11f
-        private val SECTION_TITLE_SIZE = 11f
-        private val BODY_SIZE = 10f
-        private val ROUND_SIZE = 10f
-        private val ROUND_LINE_GAP = 13f
-        private val SECTION_TITLE_GAP = 16f
-        private val SECTION_GAP = 12f
-        private val LINE_GAP = 14f
+        private val leftMargin = 48f
+        private val titleY = 790f
+        private val sampleY = 765f
+        private val roundY = 748f
+        private val contentStartY = 710f
+        private val sectionHeaderLimit = 79f
+        private val lineLimit = 52f
+        private val roundWidth = 498f
+        private val titleSize = 18f
+        private val sampleSize = 11f
+        private val sectionTitleSize = 11f
+        private val bodySize = 10f
+        private val roundSize = 10f
+        private val roundLineGap = 13f
+        private val sectionTitleGap = 16f
+        private val sectionGap = 12f
+        private val lineGap = 14f
     }
 
     private class SheetPage(

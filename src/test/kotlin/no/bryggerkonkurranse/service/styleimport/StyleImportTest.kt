@@ -21,28 +21,29 @@ class StyleImportTest {
 
     @Test
     fun `parses Norbrygg PDF categories styles sections and vital ranges`() {
-        (val label, val categories) = norbryggPdf(
-            """
-                    Utgave 2026-12-07
-                    1 Lys lager
-                    1A Internasjonal lager
-                    Oppdatert: 2024-11-27. Mindre språklige endringer.
-                    OG FG Alk. % IBU EBC
-                    1044–1050 1008–1012 4,5–5,3 18–25 6–12
-                    Stilnotat.
-                    Aroma
-                    Kornaktig malt.
-                    Farge/utseende
-                    Lys halmgul.
-                    Smak
-                    Balansert og tørr.
-                    Kropp
-                    Lett kropp.
-                    Eksempler
-                    Eksempeløl.
-                    """.trimIndent(),
-            "2026-12-07",
-        )
+        (val label, val categories) =
+            norbryggPdf(
+                """
+                Utgave 2026-12-07
+                1 Lys lager
+                1A Internasjonal lager
+                Oppdatert: 2024-11-27. Mindre språklige endringer.
+                OG FG Alk. % IBU EBC
+                1044–1050 1008–1012 4,5–5,3 18–25 6–12
+                Stilnotat.
+                Aroma
+                Kornaktig malt.
+                Farge/utseende
+                Lys halmgul.
+                Smak
+                Balansert og tørr.
+                Kropp
+                Lett kropp.
+                Eksempler
+                Eksempeløl.
+                """.trimIndent(),
+                "2026-12-07",
+            )
 
         assertEquals("2026-12-07", label)
         (val number, val name, val styles) = categories.single()
@@ -118,10 +119,11 @@ class StyleImportTest {
             """.trimIndent()
         (val format, val result = version) = StyleImport.read(xml.toByteArray(), BeverageType.BEER, null)
         assertEquals("Norbrygg XML", format)
-        (val vitals, val profile) = result.categories
-            .single()
-            .styles
-            .single()
+        (val vitals, val profile) =
+            result.categories
+                .single()
+                .styles
+                .single()
         assertEquals("2026-12-02", result.label)
         assertEquals(1044.0, vitals?.ogMin)
         assertEquals("Malt", profile?.aroma)
@@ -154,10 +156,11 @@ class StyleImportTest {
             }
         (val label, val categories) = bjcp(text, BeverageType.CIDER, null)
         assertEquals("2025", label)
-        (val vitals, val profile) = categories
-            .first()
-            .styles
-            .single()
+        (val vitals, val profile) =
+            categories
+                .first()
+                .styles
+                .single()
         assertEquals(1035.0, vitals?.ogMin)
         assertEquals("Fresh apples.", profile?.flavor)
         assertEquals("2015", bjcp(text, BeverageType.CIDER, "2015").label)

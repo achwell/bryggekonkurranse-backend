@@ -63,24 +63,51 @@ class BryggetestEndToEndIT {
                 val reset = context.getBean(DemoDataResetJob::class.java)
                 val demoOrganizationId = "00000000-0000-0000-0000-000000000001"
                 val fixtureUserId = "e1000000-0000-4000-8000-000000000001"
-                assertEquals(20, jdbc.queryForObject("SELECT COUNT(*) FROM app_users WHERE email LIKE '%@bryggetest.example'", Int::class.java))
-                assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM competitions WHERE organization_id = ?", Int::class.java, demoOrganizationId))
+                assertEquals(
+                    20,
+                    jdbc.queryForObject("SELECT COUNT(*) FROM app_users WHERE email LIKE '%@bryggetest.example'", Int::class.java),
+                )
+                assertEquals(
+                    2,
+                    jdbc.queryForObject("SELECT COUNT(*) FROM competitions WHERE organization_id = ?", Int::class.java, demoOrganizationId),
+                )
 
                 jdbc.update("UPDATE organizations SET locked = TRUE WHERE id = ?", demoOrganizationId)
                 jdbc.update("UPDATE app_users SET locked = TRUE WHERE id = ?", fixtureUserId)
                 jdbc.update("UPDATE local_accounts SET reset_token_hash = 'invalid-token-hash' WHERE user_id = ?", fixtureUserId)
-                jdbc.update("INSERT INTO competitions (id, organization_id, name) VALUES (?, ?, 'Weekly reset should remove this')", UUID.randomUUID().toString(), demoOrganizationId)
+                jdbc
+                    .update(
+                        "INSERT INTO competitions (id, organization_id, name) VALUES (?, ?, 'Weekly reset should remove this')",
+                        UUID.randomUUID().toString(),
+                        demoOrganizationId,
+                    )
 
                 val schedule = DemoDataResetJob::class.java.getMethod("resetDemoData").getAnnotation(Scheduled::class.java)
                 assertEquals("0 0 0 * * MON", schedule.cron)
                 assertEquals("Europe/Oslo", schedule.zone)
                 reset.resetDemoData()
 
-                assertEquals(false, jdbc.queryForObject("SELECT locked FROM organizations WHERE id = ?", Boolean::class.java, demoOrganizationId))
+                assertEquals(
+                    false,
+                    jdbc.queryForObject("SELECT locked FROM organizations WHERE id = ?", Boolean::class.java, demoOrganizationId),
+                )
                 assertEquals(false, jdbc.queryForObject("SELECT locked FROM app_users WHERE id = ?", Boolean::class.java, fixtureUserId))
-                assertEquals(null, jdbc.queryForObject("SELECT reset_token_hash FROM local_accounts WHERE user_id = ?", String::class.java, fixtureUserId))
-                assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM competitions WHERE organization_id = ?", Int::class.java, demoOrganizationId))
-                assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM competitions WHERE name = 'Weekly reset should remove this'", Int::class.java))
+                assertEquals(
+                    null,
+                    jdbc.queryForObject("SELECT reset_token_hash FROM local_accounts WHERE user_id = ?", String::class.java, fixtureUserId),
+                )
+                assertEquals(
+                    2,
+                    jdbc.queryForObject("SELECT COUNT(*) FROM competitions WHERE organization_id = ?", Int::class.java, demoOrganizationId),
+                )
+                assertEquals(
+                    0,
+                    jdbc
+                        .queryForObject(
+                            "SELECT COUNT(*) FROM competitions WHERE name = 'Weekly reset should remove this'",
+                            Int::class.java,
+                        ),
+                )
             }
         }
     }
@@ -198,7 +225,10 @@ class BryggetestEndToEndIT {
                     ),
                 )
                 assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM competitions", Int::class.java))
-                assertEquals(20, jdbc.queryForObject("SELECT COUNT(*) FROM app_users WHERE email LIKE '%@bryggetest.example'", Int::class.java))
+                assertEquals(
+                    20,
+                    jdbc.queryForObject("SELECT COUNT(*) FROM app_users WHERE email LIKE '%@bryggetest.example'", Int::class.java),
+                )
                 val masterEmail = "e2e-master-${UUID.randomUUID()}@bryggetest.example"
                 val masterPassword = UUID.randomUUID().toString()
                 val masterUserId = UUID.randomUUID().toString()
@@ -293,8 +323,12 @@ class BryggetestEndToEndIT {
                 val session = MockHttpSession()
                 val csrf =
                     mapper
-                        .readTree(mvc.perform(get("$auth/csrf").session(session)).andReturn().response.contentAsByteArray)
-                        .required("token")
+                        .readTree(
+                            mvc
+                                .perform(get("$auth/csrf").session(session))
+                                .andReturn()
+                                .response.contentAsByteArray,
+                        ).required("token")
                         .asString()
                 val login =
                     mvc
@@ -310,18 +344,19 @@ class BryggetestEndToEndIT {
                 val index = mvc.perform(get("/api/v1/style-guidelines").session(authenticated)).andReturn().response
                 assertEquals(200, index.status)
                 val listed = mapper.readTree(index.contentAsByteArray).toList().associateBy { it.required("name").asString() }
-                val expected = mapOf(
-                    "Norbrygg" to mapOf("2025-12-01" to 69),
-                    "Brewers Association" to mapOf("2026" to 169),
-                    "BJCP" to mapOf("2021" to 128, "2015" to 123),
-                    "BJCP – Mjød" to mapOf("2015" to 13),
-                    "BJCP – Sider" to mapOf("2025" to 16, "2015" to 11),
-                    "SHBF" to mapOf("2020" to 86),
-                    "Danske Øldommere" to mapOf("2022" to 68),
-                    "World Beer Awards" to mapOf("2026" to 109),
-                    "Brussels Beer Challenge" to mapOf("2026" to 97),
-                    "European Beer Star" to mapOf("2026" to 77),
-                )
+                val expected =
+                    mapOf(
+                        "Norbrygg" to mapOf("2025-12-01" to 69),
+                        "Brewers Association" to mapOf("2026" to 169),
+                        "BJCP" to mapOf("2021" to 128, "2015" to 123),
+                        "BJCP – Mjød" to mapOf("2015" to 13),
+                        "BJCP – Sider" to mapOf("2025" to 16, "2015" to 11),
+                        "SHBF" to mapOf("2020" to 86),
+                        "Danske Øldommere" to mapOf("2022" to 68),
+                        "World Beer Awards" to mapOf("2026" to 109),
+                        "Brussels Beer Challenge" to mapOf("2026" to 97),
+                        "European Beer Star" to mapOf("2026" to 77),
+                    )
                 assertTrue(listed.keys.containsAll(expected.keys), "All bundled style guides should appear in the API")
                 var displayedStyles = 0
                 for ([name, expectedVersions] in expected) {
@@ -329,14 +364,20 @@ class BryggetestEndToEndIT {
                     val guideResponse =
                         mvc.perform(get("/api/v1/style-guidelines/$guideId").session(authenticated)).andReturn().response
                     assertEquals(200, guideResponse.status, name)
-                    val versions = mapper.readTree(guideResponse.contentAsByteArray).required("versions").toList().associateBy { it.required("label").asString() }
+                    val versions =
+                        mapper
+                            .readTree(guideResponse.contentAsByteArray)
+                            .required("versions")
+                            .toList()
+                            .associateBy { it.required("label").asString() }
                     assertTrue(versions.keys.containsAll(expectedVersions.keys), "$name should list each bundled version")
                     for ([label, count] in expectedVersions) {
                         val versionId = versions.getValue(label).required("id").asString()
                         val versionResponse =
                             mvc
                                 .perform(get("/api/v1/style-guidelines/$guideId/versions/$versionId").session(authenticated))
-                                .andReturn().response
+                                .andReturn()
+                                .response
                         assertEquals(200, versionResponse.status, "$name $label")
                         val categories = mapper.readTree(versionResponse.contentAsByteArray).required("categories").toList()
                         val styles = categories.flatMap { it.required("styles").toList() }

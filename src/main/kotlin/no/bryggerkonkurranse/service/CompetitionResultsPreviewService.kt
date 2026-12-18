@@ -31,18 +31,26 @@ class CompetitionResultsPreviewService(
             results = ranked.map { it.toModel() },
             unscoredEntries = unscored,
             pendingReviews = pending,
-            rounds = rounds.map { round ->
-                RoundResultsPreview(
-                    id = round.id,
-                    name = round.name,
-                    stage = round.stage,
-                    closed = round.closed,
-                    results =
-                        ranking.rankedBeers(
-                            ranking.scoreRound(round = round, beers = activeBeers, eligibility = eligibility, judgeNumbers = emptyMap()),
-                        ).map { it.toModel() },
-                )
-            },
+            rounds =
+                rounds.map { round ->
+                    RoundResultsPreview(
+                        id = round.id,
+                        name = round.name,
+                        stage = round.stage,
+                        closed = round.closed,
+                        results =
+                            ranking
+                                .rankedBeers(
+                                    ranking
+                                        .scoreRound(
+                                            round = round,
+                                            beers = activeBeers,
+                                            eligibility = eligibility,
+                                            judgeNumbers = emptyMap(),
+                                        ),
+                                ).map { it.toModel() },
+                    )
+                },
         )
     }
 }

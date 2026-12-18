@@ -47,7 +47,12 @@ class SecurityConfiguration(
             val account =
                 accounts.findByEmail(normalized)
                     ?: throw UsernameNotFoundException("Unknown account")
-            if (account.user.locked || (!account.user.isMaster() && account.user.organizations.isNotEmpty() && account.user.organizations.none { !it.organization.locked })) {
+            if (account.user.locked ||
+                (
+                    !account.user.isMaster() && account.user.organizations.isNotEmpty() &&
+                        account.user.organizations.none { !it.organization.locked }
+                )
+            ) {
                 throw DisabledException("Account is locked")
             }
             SessionUser(

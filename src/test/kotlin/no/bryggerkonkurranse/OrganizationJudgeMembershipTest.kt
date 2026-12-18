@@ -34,8 +34,14 @@ class OrganizationJudgeMembershipTest {
                 }
 
             transactions.executeWithoutResult {
-                assertEquals(listOf(judgeId), users.findAllWithOrganizationRole(OrganizationRole.JUDGE, firstOrganizationId).mapNotNull { it.id })
-                assertEquals(listOf(judgeId), users.findAllWithOrganizationRole(OrganizationRole.JUDGE, secondOrganizationId).mapNotNull { it.id })
+                assertEquals(
+                    listOf(judgeId),
+                    users.findAllWithOrganizationRole(OrganizationRole.JUDGE, firstOrganizationId).mapNotNull { it.id },
+                )
+                assertEquals(
+                    listOf(judgeId),
+                    users.findAllWithOrganizationRole(OrganizationRole.JUDGE, secondOrganizationId).mapNotNull { it.id },
+                )
             }
         }
     }

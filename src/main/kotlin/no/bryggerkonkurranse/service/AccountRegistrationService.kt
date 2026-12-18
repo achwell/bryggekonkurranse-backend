@@ -50,13 +50,14 @@ class AccountRegistrationService(
     fun createOrganization(registration: OrganizationRegistration) {
         val user = create(registration.account)
         val (name, organizationNumber, logoDataUrl) = registration.organization
-        val organization = try {
-            organizations.saveAndFlush(
-                Organization(name = name.trim(), organizationNumber = organizationNumber, logoDataUrl = logoDataUrl),
-            )
-        } catch (failure: DataIntegrityViolationException) {
-            throw ResponseStatusException(HttpStatus.CONFLICT, "Organization name or number already exists", failure)
-        }
+        val organization =
+            try {
+                organizations.saveAndFlush(
+                    Organization(name = name.trim(), organizationNumber = organizationNumber, logoDataUrl = logoDataUrl),
+                )
+            } catch (failure: DataIntegrityViolationException) {
+                throw ResponseStatusException(HttpStatus.CONFLICT, "Organization name or number already exists", failure)
+            }
         user.organizations.add(
             OrganizationMembership(
                 organization = organization,

@@ -131,49 +131,145 @@ class AdminUsersAccessTest {
             val admin = login("admin-test@example.test")
             val adminId = jdbc.queryForObject("SELECT id FROM app_users WHERE email = ?", String::class.java, "admin-test@example.test")!!
             val organizationId = UUID.randomUUID().toString()
-            jdbc.update("INSERT INTO organizations (id, name, organization_number, locked) VALUES (?, 'Test organization', '111111111', FALSE)", organizationId)
-            jdbc.update("INSERT INTO organization_memberships (id, organization_id, user_id, role) VALUES (?, ?, ?, 'ADMIN')", UUID.randomUUID().toString(), organizationId, adminId)
+            jdbc
+                .update(
+                    "INSERT INTO organizations (id, name, organization_number, locked) VALUES (?, 'Test organization', '111111111', FALSE)",
+                    organizationId,
+                )
+            jdbc
+                .update(
+                    "INSERT INTO organization_memberships (id, organization_id, user_id, role) VALUES (?, ?, ?, 'ADMIN')",
+                    UUID.randomUUID().toString(),
+                    organizationId,
+                    adminId,
+                )
             val demoOrganizationId = "00000000-0000-0000-0000-000000000001"
-            jdbc.update("INSERT INTO organizations (id, name, organization_number, locked) VALUES (?, 'Demo-organisasjon', '000000000', FALSE)", demoOrganizationId)
-            val createdOrganization = mvc.perform(
-                post(organizationsApi).session(admin).header("X-CSRF-TOKEN", csrf(admin)).contentType("application/json").content("""{"name":"Created organization","organizationNumber":"123456789","logoDataUrl":"data:image/png;base64,aGVsbG8="}"""),
-            ).andReturn().response
+            jdbc
+                .update(
+                    "INSERT INTO organizations (id, name, organization_number, locked) VALUES (?, 'Demo-organisasjon', '000000000', FALSE)",
+                    demoOrganizationId,
+                )
+            val createdOrganization =
+                mvc
+                    .perform(
+                        post(organizationsApi)
+                            .session(admin)
+                            .header("X-CSRF-TOKEN", csrf(admin))
+                            .contentType("application/json")
+                            .content(
+                                """{"name":"Created organization","organizationNumber":"123456789","logoDataUrl":"data:image/png;base64,aGVsbG8="}""",
+                            ),
+                    ).andReturn()
+                    .response
             assertEquals(201, createdOrganization.status)
             val createdOrganizationId = mapper.readTree(createdOrganization.contentAsByteArray).required("id").asString()
             assertEquals("123456789", mapper.readTree(createdOrganization.contentAsByteArray).required("organizationNumber").asString())
-            assertEquals("data:image/png;base64,aGVsbG8=", mapper.readTree(createdOrganization.contentAsByteArray).required("logoDataUrl").asString())
+            assertEquals(
+                "data:image/png;base64,aGVsbG8=",
+                mapper.readTree(createdOrganization.contentAsByteArray).required("logoDataUrl").asString(),
+            )
             for (invalidNumber in listOf("12345678", "1234567890", "12345abcd")) {
-                assertEquals(400, mvc.perform(
-                    post(organizationsApi).session(admin).header("X-CSRF-TOKEN", csrf(admin)).contentType("application/json").content("""{"name":"Invalid org $invalidNumber","organizationNumber":"$invalidNumber"}"""),
-                ).andReturn().response.status)
+                assertEquals(
+                    400,
+                    mvc
+                        .perform(
+                            post(organizationsApi)
+                                .session(admin)
+                                .header("X-CSRF-TOKEN", csrf(admin))
+                                .contentType("application/json")
+                                .content("""{"name":"Invalid org $invalidNumber","organizationNumber":"$invalidNumber"}"""),
+                        ).andReturn()
+                        .response.status,
+                )
             }
-            assertEquals(400, mvc.perform(
-                post(organizationsApi).session(admin).header("X-CSRF-TOKEN", csrf(admin)).contentType("application/json").content("""{"name":"Invalid logo","organizationNumber":"123456780","logoDataUrl":"data:image/gif;base64,aGVsbG8="}"""),
-            ).andReturn().response.status)
+            assertEquals(
+                400,
+                mvc
+                    .perform(
+                        post(organizationsApi)
+                            .session(admin)
+                            .header("X-CSRF-TOKEN", csrf(admin))
+                            .contentType("application/json")
+                            .content(
+                                """{"name":"Invalid logo","organizationNumber":"123456780","logoDataUrl":"data:image/gif;base64,aGVsbG8="}""",
+                            ),
+                    ).andReturn()
+                    .response.status,
+            )
             val me = mvc.perform(get("$auth/me").session(admin)).andReturn().response
             assertEquals(200, me.status)
             val selectableOrganizations = mapper.readTree(me.contentAsByteArray).required("organizations")
-            assertFalse((0 until selectableOrganizations.size()).any { selectableOrganizations.get(it).required("id").asString() == demoOrganizationId })
-            val organizationRegistration = """{"account":${registration("org-admin@example.test")},"organization":{"name":"Login-created organization","organizationNumber":"765432109"}}"""
-            assertEquals(400, mvc.perform(
-                post("$auth/register-organization").session(guest).header("X-CSRF-TOKEN", csrf(guest)).contentType("application/json").content(organizationRegistration.replace("765432109", "76543210")),
-            ).andReturn().response.status)
-            assertEquals(201, mvc.perform(
-                post("$auth/register-organization").session(guest).header("X-CSRF-TOKEN", csrf(guest)).contentType("application/json").content(organizationRegistration),
-            ).andReturn().response.status)
-            val organizationAdminId = jdbc.queryForObject("SELECT id FROM app_users WHERE email = ?", String::class.java, "org-admin@example.test")!!
-            assertEquals(1, jdbc.queryForObject(
-                "SELECT COUNT(*) FROM organizations o JOIN organization_memberships m ON m.organization_id = o.id WHERE o.organization_number = '765432109' AND m.user_id = ? AND m.role = 'ADMIN'",
-                Int::class.java,
-                organizationAdminId,
-            ))
-            assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM user_roles WHERE user_id = ? AND role = 'BREWER'", Int::class.java, organizationAdminId))
-            assertEquals(200, mvc.perform(
-                put("$organizationsApi/$createdOrganizationId").session(admin).header("X-CSRF-TOKEN", csrf(admin)).contentType("application/json").content("""{"name":"Renamed organization","organizationNumber":"987654321"}"""),
-            ).andReturn().response.status)
-            assertEquals(204, mvc.perform(
-                delete("$organizationsApi/$createdOrganizationId").session(admin).header("X-CSRF-TOKEN", csrf(admin)),
-            ).andReturn().response.status)
+            assertFalse(
+                (0 until selectableOrganizations.size()).any {
+                    selectableOrganizations.get(it).required("id").asString() == demoOrganizationId
+                },
+            )
+            val organizationRegistration =
+                """{"account":${registration("org-admin@example.test")},"organization":{"name":"Login-created organization","organizationNumber":"765432109"}}"""
+            assertEquals(
+                400,
+                mvc
+                    .perform(
+                        post("$auth/register-organization")
+                            .session(guest)
+                            .header("X-CSRF-TOKEN", csrf(guest))
+                            .contentType("application/json")
+                            .content(organizationRegistration.replace("765432109", "76543210")),
+                    ).andReturn()
+                    .response.status,
+            )
+            assertEquals(
+                201,
+                mvc
+                    .perform(
+                        post("$auth/register-organization")
+                            .session(guest)
+                            .header("X-CSRF-TOKEN", csrf(guest))
+                            .contentType("application/json")
+                            .content(organizationRegistration),
+                    ).andReturn()
+                    .response.status,
+            )
+            val organizationAdminId =
+                jdbc
+                    .queryForObject("SELECT id FROM app_users WHERE email = ?", String::class.java, "org-admin@example.test")!!
+            assertEquals(
+                1,
+                jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM organizations o JOIN organization_memberships m ON m.organization_id = o.id WHERE o.organization_number = '765432109' AND m.user_id = ? AND m.role = 'ADMIN'",
+                    Int::class.java,
+                    organizationAdminId,
+                ),
+            )
+            assertEquals(
+                1,
+                jdbc
+                    .queryForObject(
+                        "SELECT COUNT(*) FROM user_roles WHERE user_id = ? AND role = 'BREWER'",
+                        Int::class.java,
+                        organizationAdminId,
+                    ),
+            )
+            assertEquals(
+                200,
+                mvc
+                    .perform(
+                        put("$organizationsApi/$createdOrganizationId")
+                            .session(admin)
+                            .header("X-CSRF-TOKEN", csrf(admin))
+                            .contentType("application/json")
+                            .content("""{"name":"Renamed organization","organizationNumber":"987654321"}"""),
+                    ).andReturn()
+                    .response.status,
+            )
+            assertEquals(
+                204,
+                mvc
+                    .perform(
+                        delete("$organizationsApi/$createdOrganizationId").session(admin).header("X-CSRF-TOKEN", csrf(admin)),
+                    ).andReturn()
+                    .response.status,
+            )
             val internationalProfile = profile("admin-test@example.test").replace("+47 12345678", "+1 2125551234")
             assertEquals(
                 204,
@@ -247,7 +343,13 @@ class AdminUsersAccessTest {
                     .response.status,
             )
             val brewer = login("Admin-Created-Brewer@Example.test")
-            assertEquals(403, mvc.perform(get(organizationsApi).session(brewer)).andReturn().response.status)
+            assertEquals(
+                403,
+                mvc
+                    .perform(get(organizationsApi).session(brewer))
+                    .andReturn()
+                    .response.status,
+            )
             val listing = mvc.perform(get(users).session(admin)).andReturn().response
             assertEquals(200, listing.status)
             assertFalse(listing.contentAsString.contains("password", ignoreCase = true))
@@ -255,11 +357,19 @@ class AdminUsersAccessTest {
             val listed = mapper.readTree(listing.contentAsByteArray).toList()
             val first = listed.single { it.required("profile").required("email").asString() == "admin-test@example.test" }
             assertEquals(listOf("BREWER", "MASTER"), first.required("roles").toList().map { it.asString() })
-            assertTrue(first.required("organizations").toList().any { it.required("roles").toList().any { role -> role.asString() == "ADMIN" } })
+            assertTrue(
+                first.required("organizations").toList().any { it.required("roles").toList().any { role -> role.asString() == "ADMIN" } },
+            )
             val second = listed.single { it.required("profile").required("email").asString() == "admin-created-brewer@example.test" }
             assertEquals(listOf("BREWER"), second.required("roles").toList().map { it.asString() })
             val id = UUID.fromString(second.required("id").asString())
-            jdbc.update("INSERT INTO organization_memberships (id, organization_id, user_id, role) VALUES (?, ?, ?, 'JUDGE')", UUID.randomUUID().toString(), organizationId, id.toString())
+            jdbc
+                .update(
+                    "INSERT INTO organization_memberships (id, organization_id, user_id, role) VALUES (?, ?, ?, 'JUDGE')",
+                    UUID.randomUUID().toString(),
+                    organizationId,
+                    id.toString(),
+                )
             assertEquals(
                 403,
                 mvc

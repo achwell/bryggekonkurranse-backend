@@ -23,8 +23,8 @@ import no.bryggerkonkurranse.repository.StyleGuidelineSettingsRepository
 import no.bryggerkonkurranse.repository.StyleGuidelineVersionRepository
 import no.bryggerkonkurranse.repository.UserRepository
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import org.springframework.http.HttpStatus
 import org.springframework.web.server.ResponseStatusException
@@ -38,13 +38,15 @@ class CompetitionServiceTest {
     fun `manageable competition allows an organizer in its organization`() {
         val actorId = UUID.randomUUID()
         val organizationId = UUID.randomUUID()
-        val organization = mockk<Organization> {
-            every { id } returns organizationId
-            every { locked } returns false
-        }
-        val actor = User("Organizer").also {
-            it.organizations.add(OrganizationMembership(organization, it, OrganizationRole.ORGANIZER))
-        }
+        val organization =
+            mockk<Organization> {
+                every { id } returns organizationId
+                every { locked } returns false
+            }
+        val actor =
+            User("Organizer").also {
+                it.organizations.add(OrganizationMembership(organization, it, OrganizationRole.ORGANIZER))
+            }
         val competition = mockk<Competition> { every { this@mockk.organization } returns organization }
         val service = accessService(actorId, actor, competition)
 
@@ -56,10 +58,11 @@ class CompetitionServiceTest {
         val actorId = UUID.randomUUID()
         val actor = User("Co-organizer")
         val coOrganizer = mockk<User> { every { id } returns actorId }
-        val competition = mockk<Competition> {
-            every { organization } returns Organization("Test", "123456789")
-            every { coOrganizers } returns mutableSetOf(coOrganizer)
-        }
+        val competition =
+            mockk<Competition> {
+                every { organization } returns Organization("Test", "123456789")
+                every { coOrganizers } returns mutableSetOf(coOrganizer)
+            }
         val service = accessService(actorId, actor, competition)
 
         assertSame(competition, service.manageableCompetition(UUID.randomUUID(), actorId))
@@ -70,15 +73,17 @@ class CompetitionServiceTest {
         val actorId = UUID.randomUUID()
         val organization = Organization("Test", "123456789")
         val actor = User("Co-organizer")
-        val competition = mockk<Competition> {
-            every { this@mockk.organization } returns organization
-            every { coOrganizers } returns mutableSetOf(mockk<User> { every { id } returns actorId })
-        }
+        val competition =
+            mockk<Competition> {
+                every { this@mockk.organization } returns organization
+                every { coOrganizers } returns mutableSetOf(mockk<User> { every { id } returns actorId })
+            }
         val service = accessService(actorId, actor, competition)
 
-        val failure = assertThrows(ResponseStatusException::class.java) {
-            service.organizers(UUID.randomUUID(), actorId)
-        }
+        val failure =
+            assertThrows(ResponseStatusException::class.java) {
+                service.organizers(UUID.randomUUID(), actorId)
+            }
 
         assertEquals(HttpStatus.FORBIDDEN, failure.statusCode)
     }
@@ -96,18 +101,21 @@ class CompetitionServiceTest {
     private fun assertOrganizerMembershipCanManage(role: OrganizationRole) {
         val actorId = UUID.randomUUID()
         val organizationId = UUID.randomUUID()
-        val organization = mockk<Organization> {
-            every { id } returns organizationId
-            every { locked } returns false
-        }
-        val actor = User("Organizer").also {
-            it.organizations.add(OrganizationMembership(organization, it, role))
-        }
-        val competition = mockk<Competition> {
-            every { this@mockk.organization } returns organization
-            every { coOrganizers } returns mutableSetOf()
-            every { organizer } returns actor
-        }
+        val organization =
+            mockk<Organization> {
+                every { id } returns organizationId
+                every { locked } returns false
+            }
+        val actor =
+            User("Organizer").also {
+                it.organizations.add(OrganizationMembership(organization, it, role))
+            }
+        val competition =
+            mockk<Competition> {
+                every { this@mockk.organization } returns organization
+                every { coOrganizers } returns mutableSetOf()
+                every { organizer } returns actor
+            }
         val service = accessService(actorId, actor, competition, organizationId)
 
         service.organizers(UUID.randomUUID(), actorId)
@@ -117,18 +125,21 @@ class CompetitionServiceTest {
     fun `manageable competition rejects a user without an organizer role`() {
         val actorId = UUID.randomUUID()
         val organization = Organization("Test", "123456789")
-        val actor = User("Judge").also {
-            it.organizations.add(OrganizationMembership(organization, it, OrganizationRole.JUDGE))
-        }
-        val competition = mockk<Competition> {
-            every { this@mockk.organization } returns organization
-            every { coOrganizers } returns mutableSetOf()
-        }
+        val actor =
+            User("Judge").also {
+                it.organizations.add(OrganizationMembership(organization, it, OrganizationRole.JUDGE))
+            }
+        val competition =
+            mockk<Competition> {
+                every { this@mockk.organization } returns organization
+                every { coOrganizers } returns mutableSetOf()
+            }
         val service = accessService(actorId, actor, competition)
 
-        val failure = assertThrows(ResponseStatusException::class.java) {
-            service.manageableCompetition(UUID.randomUUID(), actorId)
-        }
+        val failure =
+            assertThrows(ResponseStatusException::class.java) {
+                service.manageableCompetition(UUID.randomUUID(), actorId)
+            }
         assertEquals(HttpStatus.FORBIDDEN, failure.statusCode)
     }
 
@@ -136,15 +147,17 @@ class CompetitionServiceTest {
     fun `manageable competition hides locked organization from non-master`() {
         val actorId = UUID.randomUUID()
         val organization = Organization("Locked", "123456789").also { it.locked = true }
-        val actor = User("Organizer").also {
-            it.organizations.add(OrganizationMembership(organization, it, OrganizationRole.ORGANIZER))
-        }
+        val actor =
+            User("Organizer").also {
+                it.organizations.add(OrganizationMembership(organization, it, OrganizationRole.ORGANIZER))
+            }
         val competition = mockk<Competition> { every { this@mockk.organization } returns organization }
         val service = accessService(actorId, actor, competition)
 
-        val failure = assertThrows(ResponseStatusException::class.java) {
-            service.manageableCompetition(UUID.randomUUID(), actorId)
-        }
+        val failure =
+            assertThrows(ResponseStatusException::class.java) {
+                service.manageableCompetition(UUID.randomUUID(), actorId)
+            }
         assertEquals(HttpStatus.NOT_FOUND, failure.statusCode)
     }
 
@@ -153,10 +166,11 @@ class CompetitionServiceTest {
         val actorId = UUID.randomUUID()
         val actor = User("Master").also { it.roles.add(Role.MASTER) }
         val organization = Organization("Locked", "123456789").also { it.locked = true }
-        val competition = mockk<Competition> {
-            every { this@mockk.organization } returns organization
-            every { coOrganizers } returns mutableSetOf()
-        }
+        val competition =
+            mockk<Competition> {
+                every { this@mockk.organization } returns organization
+                every { coOrganizers } returns mutableSetOf()
+            }
         val service = accessService(actorId, actor, competition)
 
         assertSame(competition, service.manageableCompetition(UUID.randomUUID(), actorId))
@@ -178,9 +192,10 @@ class CompetitionServiceTest {
                 mockk(relaxed = true),
             )
 
-        val failure = assertThrows(ResponseStatusException::class.java) {
-            service.manageableCompetition(UUID.randomUUID(), actorId)
-        }
+        val failure =
+            assertThrows(ResponseStatusException::class.java) {
+                service.manageableCompetition(UUID.randomUUID(), actorId)
+            }
 
         assertEquals(HttpStatus.UNAUTHORIZED, failure.statusCode)
     }
@@ -191,17 +206,19 @@ class CompetitionServiceTest {
         competition: Competition,
         organizationId: UUID? = null,
     ): CompetitionService {
-        val users = mockk<UserRepository> {
-            every { findById(actorId) } returns Optional.of(actor)
-            every { lockById(actorId) } returns actor
-            if (organizationId != null) {
-                every { findAllWithOrganizationRole(OrganizationRole.ORGANIZER, organizationId) } returns emptyList()
+        val users =
+            mockk<UserRepository> {
+                every { findById(actorId) } returns Optional.of(actor)
+                every { lockById(actorId) } returns actor
+                if (organizationId != null) {
+                    every { findAllWithOrganizationRole(OrganizationRole.ORGANIZER, organizationId) } returns emptyList()
+                }
             }
-        }
-        val competitions = mockk<CompetitionRepository> {
-            every { findById(any()) } returns Optional.of(competition)
-            every { lockById(any()) } returns competition
-        }
+        val competitions =
+            mockk<CompetitionRepository> {
+                every { findById(any()) } returns Optional.of(competition)
+                every { lockById(any()) } returns competition
+            }
         return CompetitionService(
             competitions,
             mockk(relaxed = true),

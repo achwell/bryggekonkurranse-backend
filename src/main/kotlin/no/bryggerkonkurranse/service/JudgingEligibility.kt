@@ -11,8 +11,7 @@ internal data class JudgingCategory(
     val number: Int,
 )
 
-internal fun BeerStyle.category() =
-    JudgingCategory(versionId = checkNotNull(category.version.id), number = category.number)
+internal fun BeerStyle.category() = JudgingCategory(versionId = checkNotNull(category.version.id), number = category.number)
 
 internal class JudgingEligibility(
     entries: List<BeerEntry>,

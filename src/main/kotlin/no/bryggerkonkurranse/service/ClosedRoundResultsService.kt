@@ -47,15 +47,16 @@ class ClosedRoundResultsService(
                 stage = round.stage,
                 results = ranked.map { it.toModel() },
                 myResults = own.map { it.toOwnResult(showJudgeNames = showJudgeNames) },
-                categoryReviews = if (shareCategoryReviews) {
-                    other
-                        .filter {
-                            it.scored.entry.catalogStyle
-                                .category() in categories
-                        }.map { it.toOwnResult(showJudgeNames = showJudgeNames) }
-                } else {
-                    emptyList()
-                },
+                categoryReviews =
+                    if (shareCategoryReviews) {
+                        other
+                            .filter {
+                                it.scored.entry.catalogStyle
+                                    .category() in categories
+                            }.map { it.toOwnResult(showJudgeNames = showJudgeNames) }
+                    } else {
+                        emptyList()
+                    },
             )
         }
     }
@@ -70,9 +71,10 @@ class ClosedRoundResultsService(
                     roundName = review.roundName,
                     sheet = review.sheet,
                     date = review.sheet?.date ?: review.reviewDate,
-                    judgeLabel = review.judgeLabel(showJudgeNames = showJudgeNames, fallbackNumber = index + 1) {
-                        backendText("backendPdfAnonymous", "number" to it)
-                    },
+                    judgeLabel =
+                        review.judgeLabel(showJudgeNames = showJudgeNames, fallbackNumber = index + 1) {
+                            backendText("backendPdfAnonymous", "number" to it)
+                        },
                 )
             },
         )

@@ -63,7 +63,12 @@ class JudgingService(
         val eligibility = JudgingEligibility(entries = entriesInCompetition, rounds = rounds)
         val judgeNumbers = plan.judgeNumbers(competitionId)
         val organizationId = competition.organization?.id
-        val judges = organizationId?.let { users.findAllWithOrganizationRole(OrganizationRole.JUDGE, it) }.orEmpty().filter { it.judgeActive }.map { it.toJudge(number = judgeNumbers[it.id]) }
+        val judges =
+            organizationId
+                ?.let { users.findAllWithOrganizationRole(OrganizationRole.JUDGE, it) }
+                .orEmpty()
+                .filter { it.judgeActive }
+                .map { it.toJudge(number = judgeNumbers[it.id]) }
         val grouped = assignments.findAllByEntryCompetitionId(competitionId).groupBy { it.entry.id }
         val beers =
             entriesInCompetition.map { entry ->
@@ -72,22 +77,26 @@ class JudgingService(
                     id = entryId,
                     name = entry.name,
                     style = entry.style.toModel(),
-                    assignments = grouped[entryId]
-                        .orEmpty()
-                        .map { assignment ->
-                            val ineligible =
-                                eligibility.ineligibleForAssignment(
-                                    entryId = entryId,
-                                    roundId = assignment.roundId,
-                                    judgeId = checkNotNull(assignment.judge.id),
+                    assignments =
+                        grouped[entryId]
+                            .orEmpty()
+                            .map { assignment ->
+                                val ineligible =
+                                    eligibility.ineligibleForAssignment(
+                                        entryId = entryId,
+                                        roundId = assignment.roundId,
+                                        judgeId = checkNotNull(assignment.judge.id),
+                                    )
+                                assignment.toOrganizerAssignment(
+                                    round = information[assignment.roundId],
+                                    ineligible = ineligible,
+                                    judgeNumber = judgeNumbers[assignment.judge.id],
                                 )
-                            assignment.toOrganizerAssignment(
-                                round = information[assignment.roundId],
-                                ineligible = ineligible,
-                                judgeNumber = judgeNumbers[assignment.judge.id],
-                            )
-                        }.sortedBy { it.judge.name },
-                    ineligibleJudgeIds = judges.map { it.id }.filter { it in eligibility.ineligibleForCategory(entry.catalogStyle.category()) },
+                            }.sortedBy { it.judge.name },
+                    ineligibleJudgeIds =
+                        judges.map { it.id }.filter {
+                            it in eligibility.ineligibleForCategory(entry.catalogStyle.category())
+                        },
                     disqualificationComment = entry.disqualificationComment,
                 )
             }
@@ -123,7 +132,9 @@ class JudgingService(
         requireNotArchived(competitionId)
         val entry = entries.findByIdAndCompetitionId(body.entryId, competitionId) ?: throw notFound()
         val rounds = plan.rounds(competitionId)
-        (val id, val siteId, val stage, val name1 = name, val closed, val entryIds, val panelManaged) = rounds.firstOrNull { it.id == body.roundId } ?: throw notFound()
+        (val id, val siteId, val stage, val name1 = name, val closed, val entryIds, val panelManaged) =
+            rounds.firstOrNull { it.id == body.roundId }
+                ?: throw notFound()
         (val name, val judgeIds) = plan.sites(competitionId).first { it.id == siteId }
         if (closed) throw closed()
         if (panelManaged) throw panelManaged()
@@ -131,7 +142,15 @@ class JudgingService(
             throw ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, backendText("backendAssignmentNeedsRoundSite"))
         }
         val judge = users.findById(body.judgeId).orElse(null)
-        if (judge == null || (!judge.isMaster() && judge.organizations.none { it.organization.id == competitionService.organizationId(competitionId) && it.role == OrganizationRole.JUDGE }) || !judge.judgeActive) {
+        if (judge == null ||
+            (
+                !judge.isMaster() &&
+                    judge.organizations.none {
+                        it.organization.id == competitionService.organizationId(competitionId) && it.role == OrganizationRole.JUDGE
+                    }
+            ) ||
+            !judge.judgeActive
+        ) {
             throw ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, backendText("backendSelectJudgeRole"))
         }
         val eligibility = eligibility(competitionId = competitionId, rounds = rounds)
@@ -179,7 +198,11 @@ class JudgingService(
                 .findAllByEntryCompetitionIdAndJudgeIdOrderByEntryIdAsc(competitionId, judgeId)
                 .filterNot {
                     it.entry.disqualificationComment != null ||
-                            eligibility.ineligibleForAssignment(entryId = checkNotNull(it.entry.id), roundId = it.roundId, judgeId = judgeId)
+                        eligibility.ineligibleForAssignment(
+                            entryId = checkNotNull(it.entry.id),
+                            roundId = it.roundId,
+                            judgeId = judgeId,
+                        )
                 }
         val judgeNumber = plan.judgeNumbers(competitionId)[judgeId]
         return assigned.map { assignment ->
@@ -227,9 +250,9 @@ class JudgingService(
                 throw invalidSheet(backendText("backendSelectProfileQualification"))
             }
             assignment.score = criterionScore(criterion = sheet.aroma, maximum = 15, labelKey = "aroma") +
-                    criterionScore(criterion = sheet.appearance, maximum = 5, labelKey = "appearance", requiresDeduction = false) +
-                    criterionScore(criterion = sheet.flavor, maximum = 25, labelKey = "flavor") +
-                    criterionScore(criterion = sheet.mouthfeel, maximum = 5, labelKey = "mouthfeel", requiresDeduction = false)
+                criterionScore(criterion = sheet.appearance, maximum = 5, labelKey = "appearance", requiresDeduction = false) +
+                criterionScore(criterion = sheet.flavor, maximum = 25, labelKey = "flavor") +
+                criterionScore(criterion = sheet.mouthfeel, maximum = 5, labelKey = "mouthfeel", requiresDeduction = false)
             assignment.sheet = CompletedJudgeSheet(assessment = sheet, date = date)
         } else {
             if (sheet != null) throw invalidSheet(backendText("backendSheetOnlyForBeer"))
@@ -308,18 +331,28 @@ class JudgingService(
 
     private fun invalidSheet(message: String) = ResponseStatusException(HttpStatus.BAD_REQUEST, message)
 
-    private fun requireJudge(user: User?, competitionId: UUID): User {
+    private fun requireJudge(
+        user: User?,
+        competitionId: UUID,
+    ): User {
         if (user == null) throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
         if (competitionService.isOrganizationLocked(competitionId)) throw notFound()
-        if (!user.isMaster() && user.organizations.none { it.organization.id == competitionService.organizationId(competitionId) && it.role == OrganizationRole.JUDGE }) throw ResponseStatusException(HttpStatus.FORBIDDEN)
+        if (!user.isMaster() &&
+            user.organizations.none {
+                it.organization.id == competitionService.organizationId(competitionId) && it.role == OrganizationRole.JUDGE
+            }
+        ) {
+            throw ResponseStatusException(HttpStatus.FORBIDDEN)
+        }
         return user
     }
 
     private fun User.toJudge(number: Int?) = JudgingJudge(id = checkNotNull(id), name = displayName, judgeNumber = number)
 
-    private fun JudgingAssignment.review() = score?.let {
-        JudgeReview(score = it, feedback = feedback, sheet = sheet, date = sheet?.date ?: reviewDate)
-    }
+    private fun JudgingAssignment.review() =
+        score?.let {
+            JudgeReview(score = it, feedback = feedback, sheet = sheet, date = sheet?.date ?: reviewDate)
+        }
 
     private fun JudgingAssignment.toOrganizerAssignment(
         round: JudgingRoundInfo?,
@@ -354,25 +387,27 @@ class JudgingService(
         review = review(),
         round = round,
         beverageType = entry.beverageType,
-        judgeName = if (entry.competition.showJudgeNames) {
-            judge.displayName
-        } else {
-            backendText("backendPdfAnonymous", "number" to formatJudgeNumber(checkNotNull(judgeNumber)))
-        },
+        judgeName =
+            if (entry.competition.showJudgeNames) {
+                judge.displayName
+            } else {
+                backendText("backendPdfAnonymous", "number" to formatJudgeNumber(checkNotNull(judgeNumber)))
+            },
         judgeQualifications = qualifications,
         styleProfile = profileStyle?.profile?.toData(),
         styleProfileSource = profileStyle?.let { "${styleCode(categoryNumber = it.category.number, code = it.code)} ${it.name}" },
-        measurements = entry.measurements?.let { (val abv, val ibu, val ebc, val brewDate, val productionDate, val sweetness, val carbonation) ->
-            EntryMeasurementsData(
-                abv = abv,
-                ibu = ibu,
-                ebc = ebc,
-                brewDate = brewDate,
-                productionDate = productionDate,
-                sweetness = sweetness,
-                carbonation = carbonation,
-            )
-        },
+        measurements =
+            entry.measurements?.let { (val abv, val ibu, val ebc, val brewDate, val productionDate, val sweetness, val carbonation) ->
+                EntryMeasurementsData(
+                    abv = abv,
+                    ibu = ibu,
+                    ebc = ebc,
+                    brewDate = brewDate,
+                    productionDate = productionDate,
+                    sweetness = sweetness,
+                    carbonation = carbonation,
+                )
+            },
         customFields = entry.submittedFields(),
         disqualificationComment = entry.disqualificationComment,
     )

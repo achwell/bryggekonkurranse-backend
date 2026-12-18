@@ -8,4 +8,8 @@ data class CompetitionReportData(
     val reviews: Map<String, List<CompetitionReportReview>>,
 )
 
-data class CompetitionReportReview(val round: String, val score: Int, val feedback: String)
+data class CompetitionReportReview(
+    val round: String,
+    val score: Int,
+    val feedback: String,
+)

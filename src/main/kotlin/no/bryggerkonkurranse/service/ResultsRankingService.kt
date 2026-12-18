@@ -34,9 +34,10 @@ class ResultsRankingService {
                     }
                 if (completed.isEmpty()) return@mapNotNull null
                 val stage = completed.mapNotNull { rounds[it.roundId]?.stage }.maxOrNull()
-                val reviews = completed.map { assignment ->
-                    assignment.toPublishedReview(round = rounds.getValue(assignment.roundId), judgeNumbers = judgeNumbers)
-                }
+                val reviews =
+                    completed.map { assignment ->
+                        assignment.toPublishedReview(round = rounds.getValue(assignment.roundId), judgeNumbers = judgeNumbers)
+                    }
                 val rankingReviews =
                     completed
                         .zip(reviews)
@@ -66,7 +67,7 @@ class ResultsRankingService {
                     .orEmpty()
                     .filter {
                         it.roundId == round.id && it.score != null &&
-                                !eligibility.ineligibleForAssignment(entryId = id, roundId = round.id, judgeId = checkNotNull(it.judge.id))
+                            !eligibility.ineligibleForAssignment(entryId = id, roundId = round.id, judgeId = checkNotNull(it.judge.id))
                     }.map { it.toPublishedReview(round = round, judgeNumbers = judgeNumbers) }
             if (reviews.isEmpty()) null else ScoredBeer(entry = beer, stage = round.stage, reviews = reviews, rankingReviews = reviews)
         }

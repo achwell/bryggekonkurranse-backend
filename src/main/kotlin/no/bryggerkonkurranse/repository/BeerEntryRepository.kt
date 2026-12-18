@@ -38,7 +38,10 @@ interface BeerEntryRepository : JpaRepository<BeerEntry, UUID> {
     ): Set<UUID>
 
     @Query("select distinct e.competition.id from BeerEntry e where e.brewer.id = :brewerId and e.competition.id in :competitionIds")
-    fun findCompetitionIdsForBrewer(@Param("brewerId") brewerId: UUID, @Param("competitionIds") competitionIds: Set<UUID>): Set<UUID>
+    fun findCompetitionIdsForBrewer(
+        @Param("brewerId") brewerId: UUID,
+        @Param("competitionIds") competitionIds: Set<UUID>,
+    ): Set<UUID>
 
     @Query("select distinct e.styleVersion.id from BeerEntry e where e.competition.id = :competitionId")
     fun findUsedVersionIds(competitionId: UUID): Set<UUID>

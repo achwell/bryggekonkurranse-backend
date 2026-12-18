@@ -39,7 +39,10 @@ class BeerEntryResource(
         @PathVariable competitionId: UUID,
         authentication: Authentication,
     ): ResponseEntity<List<BeerEntryDetails>> =
-        ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(entries.list(competitionId = competitionId, brewerId = authentication.userId))
+        ResponseEntity
+            .ok()
+            .cacheControl(CacheControl.noStore())
+            .body(entries.list(competitionId = competitionId, brewerId = authentication.userId))
 
     @GetMapping("/styles")
     @Operation(summary = "List styles available for competition entries")

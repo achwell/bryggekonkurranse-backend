@@ -26,7 +26,9 @@ import java.util.UUID
 
 @RestController
 @RequestMapping(ADMIN_ORGANIZATIONS_API_PATH, version = AUTH_VERSION)
-class AdminOrganizationsResource(private val organizations: OrganizationRepository) {
+class AdminOrganizationsResource(
+    private val organizations: OrganizationRepository,
+) {
     @GetMapping
     @Transactional(readOnly = true)
     fun list(): List<OrganizationView> = organizations.findAll(Sort.by("name")).map { it.toView() }
@@ -34,11 +36,14 @@ class AdminOrganizationsResource(private val organizations: OrganizationReposito
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @Transactional
-    fun create(@Validated @RequestBody body: OrganizationWrite): OrganizationView {
+    fun create(
+        @Validated @RequestBody body: OrganizationWrite,
+    ): OrganizationView {
         try {
-            return organizations.saveAndFlush(
-                Organization(name = body.name.trim(), organizationNumber = body.organizationNumber, logoDataUrl = body.logoDataUrl),
-            ).toView()
+            return organizations
+                .saveAndFlush(
+                    Organization(name = body.name.trim(), organizationNumber = body.organizationNumber, logoDataUrl = body.logoDataUrl),
+                ).toView()
         } catch (failure: DataIntegrityViolationException) {
             throw ResponseStatusException(HttpStatus.CONFLICT, "Organization name already exists", failure)
         }
@@ -46,7 +51,10 @@ class AdminOrganizationsResource(private val organizations: OrganizationReposito
 
     @PutMapping("/{id}")
     @Transactional
-    fun update(@PathVariable id: UUID, @Validated @RequestBody body: OrganizationWrite): OrganizationView {
+    fun update(
+        @PathVariable id: UUID,
+        @Validated @RequestBody body: OrganizationWrite,
+    ): OrganizationView {
         val organization = organizations.findById(id).orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND) }
         organization.name = body.name.trim()
         organization.organizationNumber = body.organizationNumber
@@ -60,7 +68,10 @@ class AdminOrganizationsResource(private val organizations: OrganizationReposito
 
     @PutMapping("/{id}/lock")
     @Transactional
-    fun setLocked(@PathVariable id: UUID, @RequestBody body: LockedWrite): OrganizationView {
+    fun setLocked(
+        @PathVariable id: UUID,
+        @RequestBody body: LockedWrite,
+    ): OrganizationView {
         val organization = organizations.findById(id).orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND) }
         organization.locked = body.locked
         return organization.toView()
@@ -69,7 +80,9 @@ class AdminOrganizationsResource(private val organizations: OrganizationReposito
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Transactional
-    fun delete(@PathVariable id: UUID) {
+    fun delete(
+        @PathVariable id: UUID,
+    ) {
         val organization = organizations.findById(id).orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND) }
         try {
             organizations.delete(organization)

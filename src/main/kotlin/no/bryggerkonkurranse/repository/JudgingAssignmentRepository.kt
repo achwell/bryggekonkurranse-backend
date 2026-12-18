@@ -9,10 +9,14 @@ import java.util.UUID
 
 interface JudgingAssignmentRepository : JpaRepository<JudgingAssignment, UUID> {
     @Query("select distinct a.entry.competition.id from JudgingAssignment a where a.judge.id = :judgeId")
-    fun findAssignedCompetitionIds(@Param("judgeId") judgeId: UUID): Set<UUID>
+    fun findAssignedCompetitionIds(
+        @Param("judgeId") judgeId: UUID,
+    ): Set<UUID>
 
     @Query("select distinct a.entry.competition.id from JudgingAssignment a where a.judge.id = :judgeId and a.reviewDate is not null")
-    fun findJudgedCompetitionIds(@Param("judgeId") judgeId: UUID): Set<UUID>
+    fun findJudgedCompetitionIds(
+        @Param("judgeId") judgeId: UUID,
+    ): Set<UUID>
 
     @EntityGraph(attributePaths = ["judge"])
     fun findAllByEntryCompetitionId(competitionId: UUID): List<JudgingAssignment>

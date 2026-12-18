@@ -202,22 +202,23 @@ class StyleGuidelineResource(
         val sourceEdition = edition?.trim()?.ifEmpty { null }
         if (sourceEdition != null && !Regex("[0-9]{4}").matches(sourceEdition)) throw unrecognizedGuidelines()
         val beverageType = guidelines.getGuideline(guidelineId).beverageType
-        (val format, val version1 = version) = try {
-            StyleImport.read(
-                file = file.bytes,
-                beverage = beverageType,
-                edition = sourceEdition,
-                defaultBjcpEdition = defaultBjcpEdition,
-            )
-        } catch (_: IOException) {
-            throw unrecognizedGuidelines()
-        } catch (_: SAXException) {
-            throw unrecognizedGuidelines()
-        } catch (_: IllegalArgumentException) {
-            throw unrecognizedGuidelines()
-        } catch (_: DateTimeException) {
-            throw unrecognizedGuidelines()
-        }
+        (val format, val version1 = version) =
+            try {
+                StyleImport.read(
+                    file = file.bytes,
+                    beverage = beverageType,
+                    edition = sourceEdition,
+                    defaultBjcpEdition = defaultBjcpEdition,
+                )
+            } catch (_: IOException) {
+                throw unrecognizedGuidelines()
+            } catch (_: SAXException) {
+                throw unrecognizedGuidelines()
+            } catch (_: IllegalArgumentException) {
+                throw unrecognizedGuidelines()
+            } catch (_: DateTimeException) {
+                throw unrecognizedGuidelines()
+            }
         val version = version1.copy(label = label?.trim()?.ifEmpty { null } ?: version1.label)
         if (validator.validate(version).isNotEmpty()) throw unrecognizedGuidelines()
         return InspectedImport(format = format, sourceEdition = version1.label, version = version)

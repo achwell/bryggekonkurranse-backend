@@ -42,8 +42,12 @@ class AccountLockingPasswordResetTest {
 
             fun csrf(session: MockHttpSession): String =
                 mapper
-                    .readTree(mvc.perform(get("$auth/csrf").session(session)).andReturn().response.contentAsByteArray)
-                    .required("token")
+                    .readTree(
+                        mvc
+                            .perform(get("$auth/csrf").session(session))
+                            .andReturn()
+                            .response.contentAsByteArray,
+                    ).required("token")
                     .asString()
 
             fun profile(email: String) =
@@ -52,26 +56,32 @@ class AccountLockingPasswordResetTest {
             fun register(email: String) {
                 val guest = MockHttpSession()
                 val response =
-                    mvc.perform(
-                        post("$auth/register")
-                            .session(guest)
-                            .header("X-CSRF-TOKEN", csrf(guest))
-                            .contentType("application/json")
-                            .content("""{"password":"$password","profile":${profile(email)}}"""),
-                    ).andReturn().response
+                    mvc
+                        .perform(
+                            post("$auth/register")
+                                .session(guest)
+                                .header("X-CSRF-TOKEN", csrf(guest))
+                                .contentType("application/json")
+                                .content("""{"password":"$password","profile":${profile(email)}}"""),
+                        ).andReturn()
+                        .response
                 assertEquals(201, response.status)
             }
 
-            fun loginStatus(email: String, secret: String = password): Pair<Int, MockHttpSession?> {
+            fun loginStatus(
+                email: String,
+                secret: String = password,
+            ): Pair<Int, MockHttpSession?> {
                 val session = MockHttpSession()
                 val response =
-                    mvc.perform(
-                        post("$auth/login")
-                            .session(session)
-                            .header("X-CSRF-TOKEN", csrf(session))
-                            .param("email", email)
-                            .param("password", secret),
-                    ).andReturn()
+                    mvc
+                        .perform(
+                            post("$auth/login")
+                                .session(session)
+                                .header("X-CSRF-TOKEN", csrf(session))
+                                .param("email", email)
+                                .param("password", secret),
+                        ).andReturn()
                 return response.response.status to (response.request.session as? MockHttpSession)
             }
 
@@ -80,7 +90,13 @@ class AccountLockingPasswordResetTest {
             val master = loginStatus("master@example.test").second!!
             val memberId = jdbc.queryForObject("SELECT id FROM app_users WHERE email = 'member@example.test'", String::class.java)!!
             val organizationId = "11111111-1111-4111-8111-111111111111"
-            jdbc.update("INSERT INTO organizations (id,name,organization_number,locked) VALUES (?, ?, ?, FALSE)", organizationId, "Locked org", "123456789")
+            jdbc
+                .update(
+                    "INSERT INTO organizations (id,name,organization_number,locked) VALUES (?, ?, ?, FALSE)",
+                    organizationId,
+                    "Locked org",
+                    "123456789",
+                )
             jdbc.update(
                 "INSERT INTO organization_memberships (id,organization_id,user_id,role) VALUES (UUID(),?, ?, NULL)",
                 organizationId,
@@ -90,71 +106,94 @@ class AccountLockingPasswordResetTest {
 
             assertEquals(
                 200,
-                mvc.perform(
-                    put("$adminOrganizations/$organizationId/lock")
-                        .session(master)
-                        .header("X-CSRF-TOKEN", csrf(master))
-                        .contentType("application/json")
-                        .content("""{"locked":true}"""),
-                ).andReturn().response.status,
+                mvc
+                    .perform(
+                        put("$adminOrganizations/$organizationId/lock")
+                            .session(master)
+                            .header("X-CSRF-TOKEN", csrf(master))
+                            .contentType("application/json")
+                            .content("""{"locked":true}"""),
+                    ).andReturn()
+                    .response.status,
             )
             assertEquals(401, loginStatus("member@example.test").first)
-            assertEquals(401, mvc.perform(get("$auth/me").session(memberSession)).andReturn().response.status)
+            assertEquals(
+                401,
+                mvc
+                    .perform(get("$auth/me").session(memberSession))
+                    .andReturn()
+                    .response.status,
+            )
 
             assertEquals(
                 200,
-                mvc.perform(
-                    put("$adminOrganizations/$organizationId/lock")
-                        .session(master)
-                        .header("X-CSRF-TOKEN", csrf(master))
-                        .contentType("application/json")
-                        .content("""{"locked":false}"""),
-                ).andReturn().response.status,
+                mvc
+                    .perform(
+                        put("$adminOrganizations/$organizationId/lock")
+                            .session(master)
+                            .header("X-CSRF-TOKEN", csrf(master))
+                            .contentType("application/json")
+                            .content("""{"locked":false}"""),
+                    ).andReturn()
+                    .response.status,
             )
             val unlockedMemberSession = loginStatus("member@example.test").second!!
             assertEquals(
                 204,
-                mvc.perform(
-                    put("$adminUsers/$memberId/lock")
-                        .session(master)
-                        .header("X-CSRF-TOKEN", csrf(master))
-                        .contentType("application/json")
-                        .content("""{"locked":true}"""),
-                ).andReturn().response.status,
+                mvc
+                    .perform(
+                        put("$adminUsers/$memberId/lock")
+                            .session(master)
+                            .header("X-CSRF-TOKEN", csrf(master))
+                            .contentType("application/json")
+                            .content("""{"locked":true}"""),
+                    ).andReturn()
+                    .response.status,
             )
             assertEquals(401, loginStatus("member@example.test").first)
-            assertEquals(401, mvc.perform(get("$auth/me").session(unlockedMemberSession)).andReturn().response.status)
+            assertEquals(
+                401,
+                mvc
+                    .perform(get("$auth/me").session(unlockedMemberSession))
+                    .andReturn()
+                    .response.status,
+            )
 
             assertEquals(
                 204,
-                mvc.perform(
-                    put("$adminUsers/$memberId/lock")
-                        .session(master)
-                        .header("X-CSRF-TOKEN", csrf(master))
-                        .contentType("application/json")
-                        .content("""{"locked":false}"""),
-                ).andReturn().response.status,
+                mvc
+                    .perform(
+                        put("$adminUsers/$memberId/lock")
+                            .session(master)
+                            .header("X-CSRF-TOKEN", csrf(master))
+                            .contentType("application/json")
+                            .content("""{"locked":false}"""),
+                    ).andReturn()
+                    .response.status,
             )
             assertEquals(204, loginStatus("member@example.test").first)
 
             val resetRequestSession = MockHttpSession()
             assertEquals(
                 202,
-                mvc.perform(
-                    post("$auth/password-reset/request")
-                        .session(resetRequestSession)
-                        .header("X-CSRF-TOKEN", csrf(resetRequestSession))
-                        .contentType("application/json")
-                        .content("""{"email":"member@example.test"}"""),
-                ).andReturn().response.status,
+                mvc
+                    .perform(
+                        post("$auth/password-reset/request")
+                            .session(resetRequestSession)
+                            .header("X-CSRF-TOKEN", csrf(resetRequestSession))
+                            .contentType("application/json")
+                            .content("""{"email":"member@example.test"}"""),
+                    ).andReturn()
+                    .response.status,
             )
             var storedResetRequest = 0
             repeat(30) {
-                storedResetRequest = jdbc.queryForObject(
-                    "SELECT COUNT(*) FROM local_accounts WHERE user_id = ? AND reset_token_hash IS NOT NULL",
-                    Int::class.java,
-                    memberId,
-                )!!
+                storedResetRequest =
+                    jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM local_accounts WHERE user_id = ? AND reset_token_hash IS NOT NULL",
+                        Int::class.java,
+                        memberId,
+                    )!!
                 if (storedResetRequest > 0) return@repeat
                 Thread.sleep(100)
             }
@@ -174,25 +213,29 @@ class AccountLockingPasswordResetTest {
             val resetConfirmCsrf = csrf(resetConfirmSession)
             assertEquals(
                 204,
-                mvc.perform(
-                    post("$auth/password-reset/confirm")
-                        .session(resetConfirmSession)
-                        .header("X-CSRF-TOKEN", resetConfirmCsrf)
-                        .contentType("application/json")
-                        .content(confirmBody),
-                ).andReturn().response.status,
+                mvc
+                    .perform(
+                        post("$auth/password-reset/confirm")
+                            .session(resetConfirmSession)
+                            .header("X-CSRF-TOKEN", resetConfirmCsrf)
+                            .contentType("application/json")
+                            .content(confirmBody),
+                    ).andReturn()
+                    .response.status,
             )
             assertEquals(401, loginStatus("member@example.test").first)
             assertEquals(204, loginStatus("member@example.test", newPassword).first)
             assertEquals(
                 400,
-                mvc.perform(
-                    post("$auth/password-reset/confirm")
-                        .session(resetConfirmSession)
-                        .header("X-CSRF-TOKEN", resetConfirmCsrf)
-                        .contentType("application/json")
-                        .content(confirmBody),
-                ).andReturn().response.status,
+                mvc
+                    .perform(
+                        post("$auth/password-reset/confirm")
+                            .session(resetConfirmSession)
+                            .header("X-CSRF-TOKEN", resetConfirmCsrf)
+                            .contentType("application/json")
+                            .content(confirmBody),
+                    ).andReturn()
+                    .response.status,
             )
         }
     }

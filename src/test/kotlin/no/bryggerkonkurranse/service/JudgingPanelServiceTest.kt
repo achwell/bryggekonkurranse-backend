@@ -156,7 +156,13 @@ class JudgingPanelServiceTest {
             }
         val users =
             mockk<UserRepository> {
-                every { findAllWithOrganizationRoleAndIdIn(OrganizationRole.JUDGE, any(), setOf(existingJudgeIds[0], inactiveJudgeId)) } returns
+                every {
+                    findAllWithOrganizationRoleAndIdIn(
+                        OrganizationRole.JUDGE,
+                        any(),
+                        setOf(existingJudgeIds[0], inactiveJudgeId),
+                    )
+                } returns
                     listOf(judges[0], judges[2])
             }
         val competitionService =

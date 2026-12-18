@@ -88,22 +88,27 @@ class AuthResource(
         val isJudge = user.organizations.any { it.role == OrganizationRole.JUDGE }
         val qualifications = if (isJudge) user.effectiveJudgeQualifications() else emptyList()
         val visibleMemberships = if (user.isMaster()) user.organizations else user.organizations.filter { !it.organization.locked }
-        val organizationSummaries = visibleMemberships.groupBy { it.organization.id }.map { [orgId, memberships] ->
-            no.bryggerkonkurranse.model.OrganizationSummary(
-                id = checkNotNull(orgId),
-                name = memberships.first().organization.name,
-                roles = memberships.mapNotNull { it.role }.distinct(),
-                organizationNumber = memberships.first().organization.organizationNumber,
-                logoDataUrl = memberships.first().organization.logoDataUrl,
-            )
-            }.toMutableList()
+        val organizationSummaries =
+            visibleMemberships
+                .groupBy { it.organization.id }
+                .map { [orgId, memberships] ->
+                    no.bryggerkonkurranse.model.OrganizationSummary(
+                        id = checkNotNull(orgId),
+                        name = memberships.first().organization.name,
+                        roles = memberships.mapNotNull { it.role }.distinct(),
+                        organizationNumber = memberships.first().organization.organizationNumber,
+                        logoDataUrl = memberships.first().organization.logoDataUrl,
+                    )
+                }.toMutableList()
         val hasNonDemoMembership = visibleMemberships.any { it.organization.id != DEMO_ORGANIZATION_ID }
         if (hasNonDemoMembership) {
             organizationSummaries.removeIf { it.id == DEMO_ORGANIZATION_ID }
         }
         if (user.isMaster()) {
             val known = organizationSummaries.mapTo(mutableSetOf()) { it.id }
-            organizations.findAll().filter { it.id !in known && !(hasNonDemoMembership && it.id == DEMO_ORGANIZATION_ID) }.forEach { organization ->
+            val unknownOrganizations =
+                organizations.findAll().filter { it.id !in known && !(hasNonDemoMembership && it.id == DEMO_ORGANIZATION_ID) }
+            unknownOrganizations.forEach { organization ->
                 organizationSummaries.add(
                     no.bryggerkonkurranse.model.OrganizationSummary(
                         id = checkNotNull(organization.id),
