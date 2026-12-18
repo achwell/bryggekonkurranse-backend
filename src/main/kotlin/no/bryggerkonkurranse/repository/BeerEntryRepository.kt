@@ -9,15 +9,19 @@ import org.springframework.data.repository.query.Param
 import java.util.UUID
 
 interface BeerEntryRepository : JpaRepository<BeerEntry, UUID> {
-    @EntityGraph(attributePaths = ["judgingAssignments"])
+    @EntityGraph(attributePaths = ["judgingAssignments.judge", "catalogStyle.category.version.guideline", "brewer"])
     fun findAllForResultsByCompetitionId(competitionId: UUID): List<BeerEntry>
 
+    @EntityGraph(attributePaths = ["catalogStyle.category.version.guideline", "brewer"])
     fun findAllByCompetitionIdOrderByNameAscIdAsc(competitionId: UUID): List<BeerEntry>
 
     fun findByIdAndCompetitionId(
         id: UUID,
         competitionId: UUID,
     ): BeerEntry?
+
+    @EntityGraph(attributePaths = ["competition", "catalogStyle.category.version.guideline"])
+    fun findForJudgeSheetByIdAndCompetitionId(id: UUID, competitionId: UUID): BeerEntry?
 
     fun findAllByCompetitionIdAndBrewerIdOrderByNameAscIdAsc(
         competitionId: UUID,
@@ -53,6 +57,15 @@ interface BeerEntryRepository : JpaRepository<BeerEntry, UUID> {
     """,
     )
     fun findUsedCategories(competitionId: UUID): List<CompetitionStyleCategory>
+
+    @Query(
+        """
+        select distinct new no.bryggerkonkurranse.entity.CompetitionStyleCategory(e.styleVersion.id, c.number)
+        from BeerEntry e join e.catalogStyle s join s.category c
+        where e.competition.id = :competitionId and e.brewer.id = :brewerId
+        """,
+    )
+    fun findUsedCategoriesByCompetitionAndBrewer(competitionId: UUID, brewerId: UUID): List<CompetitionStyleCategory>
 
     fun existsByStyleVersionGuidelineId(guidelineId: UUID): Boolean
 }

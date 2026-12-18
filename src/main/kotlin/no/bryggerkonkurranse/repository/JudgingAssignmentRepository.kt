@@ -21,7 +21,16 @@ interface JudgingAssignmentRepository : JpaRepository<JudgingAssignment, UUID> {
     @EntityGraph(attributePaths = ["judge"])
     fun findAllByEntryCompetitionId(competitionId: UUID): List<JudgingAssignment>
 
-    @EntityGraph(attributePaths = ["entry"])
+    @EntityGraph(attributePaths = ["entry", "judge"])
+    fun findAllByRoundId(roundId: UUID): List<JudgingAssignment>
+
+    @EntityGraph(attributePaths = ["entry", "judge"])
+    fun findAllByRoundIdIn(roundIds: Set<UUID>): List<JudgingAssignment>
+
+    @EntityGraph(attributePaths = ["judge"])
+    fun findAllByEntryIdAndRoundIdOrderByIdAsc(entryId: UUID, roundId: UUID): List<JudgingAssignment>
+
+    @EntityGraph(attributePaths = ["entry.catalogStyle.category.version.guideline", "entry.competition", "judge"])
     fun findAllByEntryCompetitionIdAndJudgeIdOrderByEntryIdAsc(
         competitionId: UUID,
         judgeId: UUID,
@@ -32,6 +41,7 @@ interface JudgingAssignmentRepository : JpaRepository<JudgingAssignment, UUID> {
         competitionId: UUID,
     ): JudgingAssignment?
 
+    @EntityGraph(attributePaths = ["entry.catalogStyle.category.version.guideline", "entry.competition", "judge"])
     fun findByIdAndEntryCompetitionIdAndJudgeId(
         id: UUID,
         competitionId: UUID,

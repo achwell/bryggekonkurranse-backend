@@ -21,7 +21,7 @@ class CompetitionResultsPreviewService(
         actorId: UUID,
     ): CompetitionResultsPreview {
         competitionService.manageableCompetition(id = competitionId, actorId = actorId, lock = false)
-        val rounds = judgingPlan.rounds(competitionId)
+        val rounds = judgingPlan.rounds(competitionId, includePanelMembers = false)
         val beers = entries.findAllForResultsByCompetitionId(competitionId)
         val eligibility = JudgingEligibility(entries = beers, rounds = rounds)
         val (ranked, unscored, pending) =

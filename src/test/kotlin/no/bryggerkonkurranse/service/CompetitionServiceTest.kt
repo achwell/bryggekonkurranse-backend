@@ -179,7 +179,7 @@ class CompetitionServiceTest {
     @Test
     fun `manageable competition rejects a user that does not exist`() {
         val actorId = UUID.randomUUID()
-        val users = mockk<UserRepository> { every { lockById(actorId) } returns null }
+        val users = mockk<UserRepository> { every { lockWithRolesAndOrganizationsById(actorId) } returns null }
         val service =
             CompetitionService(
                 mockk(relaxed = true),
@@ -209,7 +209,8 @@ class CompetitionServiceTest {
         val users =
             mockk<UserRepository> {
                 every { findById(actorId) } returns Optional.of(actor)
-                every { lockById(actorId) } returns actor
+                every { findWithRolesAndOrganizationsById(actorId) } returns actor
+                every { lockWithRolesAndOrganizationsById(actorId) } returns actor
                 if (organizationId != null) {
                     every { findAllWithOrganizationRole(OrganizationRole.ORGANIZER, organizationId) } returns emptyList()
                 }
@@ -217,7 +218,8 @@ class CompetitionServiceTest {
         val competitions =
             mockk<CompetitionRepository> {
                 every { findById(any()) } returns Optional.of(competition)
-                every { lockById(any()) } returns competition
+                every { findWithOrganization(any()) } returns competition
+                every { lockByIdWithOrganization(any()) } returns competition
             }
         return CompetitionService(
             competitions,
@@ -324,8 +326,9 @@ class CompetitionServiceTest {
             }
         val judgingPlan =
             mockk<JudgingPlanRepository> {
-                every { rounds(competitionId) } returns emptyList()
+                every { rounds(competitionId, includePanelMembers = false) } returns emptyList()
                 every { sites(competitionId) } returns emptyList()
+                every { hasSiteForVersionsAndIds(competitionId, any(), any()) } returns false
                 every { hasJudgingBeenDone(competitionId) } returns false
                 every { syncSites(competitionId) } just runs
             }
@@ -362,6 +365,6 @@ class CompetitionServiceTest {
             ),
         )
 
-        verify(exactly = 1) { judgingPlan.rounds(competitionId) }
+        verify(exactly = 1) { judgingPlan.rounds(competitionId, includePanelMembers = false) }
     }
 }

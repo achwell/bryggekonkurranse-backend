@@ -47,6 +47,11 @@ class CompetitionService(
     private val organizations: OrganizationRepository,
     private val assignments: JudgingAssignmentRepository,
 ) {
+    internal data class VisibleCompetitionContext(
+        val competition: Competition,
+        val actor: User,
+    )
+
     fun judgeAssignmentCompetitionIds(actorId: UUID): Set<UUID> {
         user(actorId)
         return assignments.findAssignedCompetitionIds(actorId)
@@ -132,7 +137,7 @@ class CompetitionService(
         id: UUID,
         actorId: UUID,
     ): CompetitionDetails {
-        val competition = visibleCompetition(id = id, actorId = actorId)
+        val competition = visibleCompetition(id = id, actorId = actorId).competition
         return competition.toDetails(
             guidelineSettings.defaultGuidelineId(),
             entries.existsByCompetitionId(id),
@@ -143,17 +148,16 @@ class CompetitionService(
     internal fun visibleCompetition(
         id: UUID,
         actorId: UUID,
-    ): Competition {
-        user(actorId)
+    ): VisibleCompetitionContext {
+        val actor = users.findWithRolesAndOrganizationsById(actorId) ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
         val competition = competitions.findDetailsById(id) ?: throw notFound()
         if (competition.organization?.locked == true) throw notFound()
-        val actor = user(actorId)
         if (!actor.isMaster() && !competition.openToAllBrewers &&
             actor.organizations.none { it.organization.id == competition.organization?.id }
         ) {
             throw notFound()
         }
-        return competition
+        return VisibleCompetitionContext(competition = competition, actor = actor)
     }
 
     private fun user(id: UUID): User = users.findById(id).orElseThrow { ResponseStatusException(HttpStatus.UNAUTHORIZED) }
@@ -243,7 +247,7 @@ class CompetitionService(
         competition.openToAllBrewers = body.openToAllBrewers
         val requestedStatus = body.status
         if (!canTransition(competition = competition, requested = requestedStatus)) throw invalidStatus()
-        val rounds by lazy { judgingPlan.rounds(id) }
+        val rounds by lazy { judgingPlan.rounds(id, includePanelMembers = false) }
         val oldStages = competition.stages()
         val oldPreliminary = competition.advances(JudgingStage.PRELIMINARY)
         val oldCategoryFinal = competition.advances(JudgingStage.CATEGORY_FINAL)
@@ -289,7 +293,7 @@ class CompetitionService(
         val removedVersions = competition.styleVersions.mapNotNull { it.id }.filterNot { it in selectedIds }
         if (removedVersions.isNotEmpty()) {
             val sitesWithRounds = rounds.map { it.siteId }.toSet()
-            if (judgingPlan.sites(id).any { (val id1 = id, val versionId) -> versionId in removedVersions && id1 in sitesWithRounds }) {
+            if (judgingPlan.hasSiteForVersionsAndIds(competitionId = id, versionIds = removedVersions.toSet(), siteIds = sitesWithRounds)) {
                 throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendVersionUsedByCompetition"))
             }
         }
@@ -455,9 +459,9 @@ class CompetitionService(
         lock: Boolean = true,
     ): Competition {
         val actor =
-            (if (lock) users.lockById(actorId) else users.findById(actorId).orElse(null))
+            (if (lock) users.lockWithRolesAndOrganizationsById(actorId) else users.findWithRolesAndOrganizationsById(actorId))
                 ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
-        val competition = if (lock) competitions.lockById(id) else competitions.findById(id).orElse(null)
+        val competition = if (lock) competitions.lockByIdWithOrganization(id) else competitions.findWithOrganization(id)
         if (competition == null) throw notFound()
         if (!actor.isMaster() && competition.organization?.locked == true) throw notFound()
         if (!actor.isMaster() &&
@@ -471,16 +475,18 @@ class CompetitionService(
         return competition
     }
 
-    internal fun organizationId(competitionId: UUID): UUID? = competitions.findWithOrganization(competitionId)?.organization?.id
-
-    internal fun isOrganizationLocked(competitionId: UUID): Boolean =
-        competitions.findWithOrganization(competitionId)?.organization?.locked == true
-
     internal fun requireStatus(
         id: UUID,
         vararg allowed: CompetitionStatus,
     ): Competition {
         val competition = competitions.findById(id).orElse(null) ?: throw notFound()
+        return requireCompetitionStatus(competition, *allowed)
+    }
+
+    internal fun requireCompetitionStatus(
+        competition: Competition,
+        vararg allowed: CompetitionStatus,
+    ): Competition {
         if (competition.status !in allowed) throw readOnly()
         return competition
     }

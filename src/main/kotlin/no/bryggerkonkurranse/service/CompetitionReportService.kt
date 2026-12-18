@@ -23,7 +23,7 @@ class CompetitionReportService(
         actorId: UUID,
     ): CompetitionReportData {
         val competition = competitionService.manageableCompetition(id = competitionId, actorId = actorId, lock = false)
-        val publication = publications.findByCompetitionId(competitionId) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        val publication = publications.findWithRowsByCompetitionId(competitionId) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
         val rows = publication.rows.filterNot { it.disqualified }.sortedWith(compareBy({ it.placing }, { it.entryId }))
         val results = publishedResultsMapper.toModel(publication = publication, brewerId = null, sharedCategories = emptySet())
         val reviews =
