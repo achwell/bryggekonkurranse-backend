@@ -12,7 +12,7 @@ import java.util.UUID
 interface JudgingAssignmentRepository : JpaRepository<JudgingAssignment, UUID> {
     @Query(
         value = """
-            select cast(a.id as varchar)
+            select a.id
             from judging_assignments a
             join beer_entries e on e.id = a.entry_id
             join judging_rounds r on r.id = a.round_id
