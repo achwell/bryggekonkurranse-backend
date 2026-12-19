@@ -85,16 +85,16 @@ class JudgingPanelServiceTest {
     fun `deletes an existing panel`() {
         val competitionId = UUID.randomUUID()
         val actorId = UUID.randomUUID()
-        val panel = JudgingPanel(UUID.randomUUID(), UUID.randomUUID(), "Panel", listOf(UUID.randomUUID(), UUID.randomUUID()))
+        (val id, val judgeIds) = JudgingPanel(UUID.randomUUID(), UUID.randomUUID(), "Panel", listOf(UUID.randomUUID(), UUID.randomUUID()))
         val plan =
             mockk<JudgingPlanRepository>(relaxed = true) {
-                every { deletePanel(competitionId, panel.id) } returns 1
+                every { deletePanel(competitionId, id) } returns 1
             }
-        val service = service(plan, panel.judgeIds)
+        val service = service(plan, judgeIds)
 
-        service.deletePanel(competitionId, actorId, panel.id)
+        service.deletePanel(competitionId, actorId, id)
 
-        verify { plan.deletePanel(competitionId, panel.id) }
+        verify { plan.deletePanel(competitionId, id) }
     }
 
     @Test

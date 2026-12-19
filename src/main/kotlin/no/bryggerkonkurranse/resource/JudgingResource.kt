@@ -19,6 +19,8 @@ import no.bryggerkonkurranse.model.JudgingSite
 import no.bryggerkonkurranse.model.JudgingSiteWrite
 import no.bryggerkonkurranse.model.JudgingWorkspace
 import no.bryggerkonkurranse.model.OrganizerAssignment
+import no.bryggerkonkurranse.model.PagedList
+import no.bryggerkonkurranse.service.ListPageQuery
 import no.bryggerkonkurranse.service.JudgingPlanService
 import no.bryggerkonkurranse.service.JudgingService
 import org.springframework.http.CacheControl
@@ -32,6 +34,7 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
@@ -174,6 +177,25 @@ class JudgingResource(
             .ok()
             .cacheControl(CacheControl.noStore())
             .body(judging.assignedBeers(competitionId = competitionId, judgeId = authentication.userId))
+
+    @GetMapping("/judge-assignments/page")
+    @Operation(summary = "List a page of the current judge's assignments")
+    fun listJudgeAssignmentsPage(
+        @PathVariable competitionId: UUID,
+        authentication: Authentication,
+        @RequestParam(defaultValue = "0") page: Int,
+        @RequestParam(defaultValue = "25") size: Int,
+        @RequestParam(defaultValue = "name") sort: String,
+        @RequestParam(defaultValue = "asc") direction: String,
+        @RequestParam(defaultValue = "") search: String,
+    ): ResponseEntity<PagedList<JudgeAssignment>> =
+        ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(
+            judging.assignedBeersPage(
+                competitionId = competitionId,
+                judgeId = authentication.userId,
+                query = ListPageQuery(page, size, sort, direction, search),
+            ),
+        )
 
     @PutMapping("/judge-assignments/{assignmentId}")
     @Operation(summary = "Save a judge review")

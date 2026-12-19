@@ -17,13 +17,18 @@ class PublishedResultsMapper {
         publication: CompetitionResultPublication,
         brewerId: java.util.UUID?,
         sharedCategories: Set<JudgingCategory>,
+        includeResults: Boolean = true,
     ): PublishedCompetitionResults {
         val rows = publication.rows.filterNot { it.disqualified }.sortedWith(compareBy({ it.placing }, { it.entryId }))
-        var placing = 0
         val results =
-            rows.mapIndexed { index, row ->
-                if (index == 0 || rows[index - 1].placing != row.placing) placing = index + 1
-                row.toModel().copy(rank = placing)
+            if (includeResults) {
+                var placing = 0
+                rows.mapIndexed { index, row ->
+                    if (index == 0 || rows[index - 1].placing != row.placing) placing = index + 1
+                    row.toModel().copy(rank = placing)
+                }
+            } else {
+                emptyList()
             }
         return PublishedCompetitionResults(
             publishedAt = publication.publishedAt,
@@ -37,6 +42,7 @@ class PublishedResultsMapper {
                     brewerId = brewerId,
                     shared = sharedCategories,
                     showNames = publication.competition.showJudgeNames,
+                    includeResults = includeResults,
                 ),
         )
     }
@@ -46,6 +52,7 @@ class PublishedResultsMapper {
         brewerId: java.util.UUID?,
         shared: Set<JudgingCategory>,
         showNames: Boolean,
+        includeResults: Boolean,
     ): List<PublishedRoundResults> {
         val grouped =
             rows
@@ -63,24 +70,34 @@ class PublishedResultsMapper {
                     .map { [row, reviews] -> row to Score(reviews) }
                     .sortedWith(compareByDescending<Pair<CompetitionResultRow, Score>> { it.second }.thenBy { it.first.entryId })
             var rank = 0
-            val results =
-                scores.mapIndexed { index, [row, score] ->
-                    if (index == 0 || score.compareTo(scores[index - 1].second) != 0) rank = index + 1
-                    row.toModel().copy(rank = rank, averageScore = score.average(), reviewCount = score.count, judgingStage = round.stage)
-                }
+            val includeRoundResults = includeResults || round.id.startsWith("legacy:")
+            val rankedResults = ArrayList<RankedBeerResult>(if (includeRoundResults) scores.size else 0)
             val mine = mutableListOf<OwnBeerResult>()
             val sharedReviews = mutableListOf<OwnBeerResult>()
-            scores.forEachIndexed { index, [row, _] ->
+            scores.forEachIndexed { index, [row, score] ->
+                if (index == 0 || score.compareTo(scores[index - 1].second) != 0) rank = index + 1
                 val destination =
                     when {
                         row.brewerId == brewerId -> mine
                         row.category() in shared -> sharedReviews
                         else -> null
                     }
-                        ?: return@forEachIndexed
+                val rankedResult =
+                    if (includeRoundResults || destination != null) {
+                        row.toModel().copy(
+                            rank = rank,
+                            averageScore = score.average(),
+                            reviewCount = score.count,
+                            judgingStage = round.stage,
+                        )
+                    } else {
+                        null
+                    }
+                if (includeRoundResults) rankedResults += checkNotNull(rankedResult)
+                if (destination == null) return@forEachIndexed
                 destination +=
                     OwnBeerResult(
-                        result = results[index],
+                        result = checkNotNull(rankedResult),
                         reviews = byEntry.getValue(row).mapIndexed { i, review -> review.toModel(showNames = showNames, fallback = i + 1) },
                     )
             }
@@ -88,9 +105,10 @@ class PublishedResultsMapper {
                 id = round.id,
                 name = round.name,
                 stage = round.stage,
-                results = results,
+                results = if (includeRoundResults) rankedResults else emptyList(),
                 myResults = mine,
                 categoryReviews = sharedReviews,
+                resultCount = scores.size,
             )
         }
     }

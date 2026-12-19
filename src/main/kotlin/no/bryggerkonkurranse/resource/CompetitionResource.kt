@@ -10,7 +10,9 @@ import no.bryggerkonkurranse.model.CompetitionDetails
 import no.bryggerkonkurranse.model.CompetitionOrganizers
 import no.bryggerkonkurranse.model.CompetitionOrganizersWrite
 import no.bryggerkonkurranse.model.CompetitionWrite
+import no.bryggerkonkurranse.model.PagedList
 import no.bryggerkonkurranse.service.CompetitionService
+import no.bryggerkonkurranse.service.ListPageQuery
 import org.springframework.http.CacheControl
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -42,6 +44,27 @@ class CompetitionResource(
             .ok()
             .cacheControl(CacheControl.noStore())
             .body(competitions.list(actorId = authentication.userId, organizationId = organizationId))
+
+    @GetMapping("/page")
+    @Operation(summary = "List a page of competitions available to the current user")
+    fun listCompetitionsPage(
+        authentication: Authentication,
+        @RequestParam(required = false) organizationId: UUID?,
+        @RequestParam(required = false) archived: Boolean?,
+        @RequestParam(defaultValue = "0") page: Int,
+        @RequestParam(defaultValue = "25") size: Int,
+        @RequestParam(defaultValue = "name") sort: String,
+        @RequestParam(defaultValue = "asc") direction: String,
+        @RequestParam(defaultValue = "") search: String,
+    ): ResponseEntity<PagedList<CompetitionDetails>> =
+        ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(
+            competitions.listPage(
+                actorId = authentication.userId,
+                organizationId = organizationId,
+                query = ListPageQuery(page, size, sort, direction, search),
+                archived = archived,
+            ),
+        )
 
     @GetMapping("/archive-access")
     @Operation(summary = "List archived competition access for the current user")

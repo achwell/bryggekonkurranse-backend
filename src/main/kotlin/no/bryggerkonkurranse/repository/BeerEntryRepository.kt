@@ -4,11 +4,36 @@ import no.bryggerkonkurranse.entity.BeerEntry
 import no.bryggerkonkurranse.entity.CompetitionStyleCategory
 import org.springframework.data.jpa.repository.EntityGraph
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.domain.Page
+import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 import java.util.UUID
 
 interface BeerEntryRepository : JpaRepository<BeerEntry, UUID> {
+    @Query(
+        """
+        select e.id from BeerEntry e
+        where e.competition.id = :competitionId and e.brewer.id = :brewerId
+            and (:search = '' or lower(e.name) like lower(concat('%', :search, '%')))
+        """,
+        countQuery = """
+        select count(e) from BeerEntry e
+        where e.competition.id = :competitionId and e.brewer.id = :brewerId
+            and (:search = '' or lower(e.name) like lower(concat('%', :search, '%')))
+        """,
+    )
+    fun findPageIdsByCompetitionIdAndBrewerId(
+        competitionId: UUID,
+        brewerId: UUID,
+        search: String,
+        pageable: Pageable,
+    ): Page<UUID>
+
+    @EntityGraph(attributePaths = ["catalogStyle.category.version.guideline", "fieldValues"])
+    @Query("select e from BeerEntry e where e.id in (:ids)")
+    fun findAllWithDetailsByIdIn(@Param("ids") ids: Collection<UUID>): List<BeerEntry>
+
     @EntityGraph(attributePaths = ["judgingAssignments.judge", "catalogStyle.category.version.guideline", "brewer"])
     fun findAllForResultsByCompetitionId(competitionId: UUID): List<BeerEntry>
 

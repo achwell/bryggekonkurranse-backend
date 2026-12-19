@@ -10,6 +10,8 @@ import no.bryggerkonkurranse.model.BeerEntryDetails
 import no.bryggerkonkurranse.model.BeerEntryWrite
 import no.bryggerkonkurranse.model.EntryFieldOptions
 import no.bryggerkonkurranse.model.EntryStyleOption
+import no.bryggerkonkurranse.model.PagedList
+import no.bryggerkonkurranse.service.ListPageQuery
 import no.bryggerkonkurranse.service.BeerEntryService
 import org.springframework.http.CacheControl
 import org.springframework.http.HttpStatus
@@ -43,6 +45,25 @@ class BeerEntryResource(
             .ok()
             .cacheControl(CacheControl.noStore())
             .body(entries.list(competitionId = competitionId, brewerId = authentication.userId))
+
+    @GetMapping("/page")
+    @Operation(summary = "List a page of beer entries in a competition")
+    fun listBeerEntriesPage(
+        @PathVariable competitionId: UUID,
+        authentication: Authentication,
+        @RequestParam(defaultValue = "0") page: Int,
+        @RequestParam(defaultValue = "25") size: Int,
+        @RequestParam(defaultValue = "name") sort: String,
+        @RequestParam(defaultValue = "asc") direction: String,
+        @RequestParam(defaultValue = "") search: String,
+    ): ResponseEntity<PagedList<BeerEntryDetails>> =
+        ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(
+            entries.listPage(
+                competitionId = competitionId,
+                brewerId = authentication.userId,
+                query = ListPageQuery(page, size, sort, direction, search),
+            ),
+        )
 
     @GetMapping("/styles")
     @Operation(summary = "List styles available for competition entries")

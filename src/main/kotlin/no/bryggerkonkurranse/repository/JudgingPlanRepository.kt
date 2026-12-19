@@ -263,7 +263,7 @@ class JudgingPlanRepository(
                 { row, _ -> row.getString("judge_id")?.let(UUID::fromString) to row.getInt("judge_number") },
                 *(listOf(competitionId.toString()) + requestedJudgeIds.map(UUID::toString) + competitionId.toString()).toTypedArray(),
             )
-        val existing = rows.mapNotNull { (judgeId, number) -> judgeId?.let { it to number } }.toMap()
+        val existing = rows.mapNotNull { [judgeId, number] -> judgeId?.let { it to number } }.toMap()
         val firstNumber = (rows.first { it.first == null }.second) + 1
         val additional = requestedJudgeIds.filterNot(existing::containsKey)
         if (additional.isNotEmpty()) {
@@ -347,7 +347,7 @@ class JudgingPlanRepository(
             activeOnly,
         )
         if (rows.isEmpty()) return null
-        val (site, _) = rows.first()
+        val [site, _] = rows.first()
         return site.copy(judgeIds = rows.mapNotNull { it.second })
     }
 
@@ -396,7 +396,7 @@ class JudgingPlanRepository(
             panelId.toString(),
         )
         if (rows.isEmpty()) return null
-        val (panel, _) = rows.first()
+        val [panel, _] = rows.first()
         return panel.copy(judgeIds = rows.mapNotNull { it.second })
     }
 
@@ -431,7 +431,7 @@ class JudgingPlanRepository(
             panelId.toString(),
         )
         if (rows.isEmpty()) return null
-        val (panel, _) = rows.first()
+        val [panel, _] = rows.first()
         return PanelWithNameConflict(
             panel = panel.copy(judgeIds = rows.mapNotNull { it.second.first }),
             nameTaken = rows.first().second.second,
@@ -526,6 +526,34 @@ class JudgingPlanRepository(
 
     fun roundsWithSiteNames(competitionId: UUID): List<RoundWithSiteName> = roundDetails(competitionId, includePanelMembers = false)
 
+    fun roundInfos(
+        competitionId: UUID,
+        roundIds: Set<UUID>,
+    ): Map<UUID, JudgingRoundInfo> {
+        if (roundIds.isEmpty()) return emptyMap()
+        val placeholders = roundIds.joinToString(", ") { "?" }
+        return jdbc
+            .query(
+                """
+                SELECT r.id, r.name, r.stage, r.closed, s.name AS site_name
+                FROM judging_rounds r
+                JOIN judging_sites s ON s.id = r.site_id
+                WHERE s.competition_id = ? AND r.id IN ($placeholders)
+                """.trimIndent(),
+                { row, _ ->
+                    val id = UUID.fromString(row.getString("id"))
+                    id to JudgingRoundInfo(
+                        id = id,
+                        name = row.getString("name"),
+                        siteName = row.getString("site_name"),
+                        stage = JudgingStage.valueOf(row.getString("stage")),
+                        closed = row.getBoolean("closed"),
+                    )
+                },
+                *(listOf(competitionId.toString()) + roundIds.map(UUID::toString)).toTypedArray(),
+            ).toMap()
+    }
+
     fun round(
         competitionId: UUID,
         roundId: UUID,
@@ -613,14 +641,14 @@ class JudgingPlanRepository(
             .groupBy { it.first.id }
             .values
             .map { roundRows ->
-                val first = roundRows.first()
+                (val first1 = first, val third) = roundRows.first()
                 RoundWithSiteName(
                     round =
-                        first.first.copy(
+                        first1.copy(
                             entryIds = roundRows.mapNotNull { it.second },
-                            panelJudgeIds = panelMembers[first.first.id].orEmpty(),
+                            panelJudgeIds = panelMembers[first1.id].orEmpty(),
                         ),
-                    siteName = first.third,
+                    siteName = third,
                 )
             }.sortedBy { it.round.stage }
     }

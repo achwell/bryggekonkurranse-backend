@@ -322,8 +322,7 @@ class JudgingPlanService(
         val competition = manageableCompetition(competitionId = competitionId, actorId = actorId)
         requireNotArchived(competition)
         val name = body.name.trim()
-        val panel = plan.panelForUpdate(competitionId = competitionId, panelId = panelId, requestedName = name) ?: throw notFound()
-        val current = panel.panel
+        (val current = panel, val nameTaken) = plan.panelForUpdate(competitionId = competitionId, panelId = panelId, requestedName = name) ?: throw notFound()
         val requestedSiteId = body.siteId ?: current.siteId
         val site = requestedSiteId?.let { id -> plan.site(competitionId = competitionId, siteId = id) ?: throw notFound() }
         val judgeIds = distinctIds(body.judgeIds)
@@ -331,7 +330,7 @@ class JudgingPlanService(
         if (judges.any { it.id !in current.judgeIds && !it.judgeActive }) {
             throw invalid(backendText("backendPanelNeedsTwoSiteJudges"))
         }
-        if (panel.nameTaken) {
+        if (nameTaken) {
             throw conflict(backendText("backendPanelNameTaken"))
         }
         return current.copy(siteId = site?.id, name = name, judgeIds = judgeIds.toList()).also(plan::updatePanel)
@@ -401,8 +400,8 @@ class JudgingPlanService(
     ) {
         val competition = manageableCompetition(competitionId = competitionId, actorId = actorId)
         requireNotArchived(competition)
-        val round = plan.roundPolicy(competitionId = competitionId, roundId = roundId) ?: throw notFound()
-        if (round.closed || round.hasScoredAssignments) {
+        (val closed, val hasScoredAssignments) = plan.roundPolicy(competitionId = competitionId, roundId = roundId) ?: throw notFound()
+        if (closed || hasScoredAssignments) {
             throw conflict(backendText("backendOnlyUnscoredRoundsDeletable"))
         }
         plan.deleteRound(roundId)

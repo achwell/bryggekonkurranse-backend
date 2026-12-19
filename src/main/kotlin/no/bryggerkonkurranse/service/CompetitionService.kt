@@ -17,6 +17,7 @@ import no.bryggerkonkurranse.model.CompetitionStyleVersion
 import no.bryggerkonkurranse.model.CompetitionWrite
 import no.bryggerkonkurranse.model.JudgingStage
 import no.bryggerkonkurranse.model.OrganizationRole
+import no.bryggerkonkurranse.model.PagedList
 import no.bryggerkonkurranse.repository.BeerEntryRepository
 import no.bryggerkonkurranse.repository.CompetitionRepository
 import no.bryggerkonkurranse.repository.JudgingAssignmentRepository
@@ -26,6 +27,7 @@ import no.bryggerkonkurranse.repository.StyleGuidelineSettingsRepository
 import no.bryggerkonkurranse.repository.StyleGuidelineVersionRepository
 import no.bryggerkonkurranse.repository.UserRepository
 import org.springframework.dao.DataIntegrityViolationException
+import org.springframework.data.domain.Sort
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
@@ -131,6 +133,54 @@ class CompetitionService(
                     competitionId in competitionIdsWithJudgingDone,
                 )
             }
+    }
+
+    fun listPage(
+        actorId: UUID,
+        organizationId: UUID?,
+        query: ListPageQuery,
+        archived: Boolean?,
+    ): PagedList<CompetitionDetails> {
+        val actor = user(actorId)
+        val memberships = actor.organizations
+        if (organizationId != null && !actor.isMaster() && memberships.none { it.organization.id == organizationId }) {
+            throw ResponseStatusException(HttpStatus.FORBIDDEN)
+        }
+        val organizationIds = memberships.mapNotNull { it.organization.id }.toSet().ifEmpty { setOf(UUID(0, 0)) }
+        val adminOrganizationIds = memberships.filter { it.role == OrganizationRole.ADMIN }.mapNotNull { it.organization.id }.toSet().ifEmpty { setOf(UUID(0, 0)) }
+        val fields = mapOf("name" to "name", "date" to "eventDate")
+        val pageable = query.pageable(fields, "name").let { pageable ->
+            org.springframework.data.domain.PageRequest.of(
+                pageable.pageNumber,
+                pageable.pageSize,
+                pageable.sort.and(Sort.by("id")),
+            )
+        }
+        val page = competitions.findVisiblePageIds(
+            master = actor.isMaster(),
+            organizationIds = organizationIds,
+            adminOrganizationIds = adminOrganizationIds,
+            organizationId = organizationId,
+            actorId = actorId,
+            search = query.search.trim(),
+            archived = archived,
+            pageable = pageable,
+        )
+        val ids = page.content
+        val details = competitions.findDetailsByIds(ids).associateBy { checkNotNull(it.id) }
+        val defaultId = guidelineSettings.defaultGuidelineId()
+        val hasEntries = entries.findCompetitionIdsWithEntries(ids.toSet())
+        val hasJudging = judgingPlan.competitionsWithJudgingDone(ids.toSet())
+        return PagedList(
+            items = ids.mapNotNull(details::get).map { competition ->
+                val id = checkNotNull(competition.id)
+                competition.toDetails(defaultId, id in hasEntries, id in hasJudging)
+            },
+            page = page.number,
+            size = page.size,
+            totalItems = page.totalElements,
+            totalPages = page.totalPages,
+        )
     }
 
     fun get(
