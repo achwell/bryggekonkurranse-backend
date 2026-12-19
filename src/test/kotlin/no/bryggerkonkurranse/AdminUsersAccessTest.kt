@@ -129,6 +129,11 @@ class AdminUsersAccessTest {
                     .response.status,
             )
             val admin = login("admin-test@example.test")
+            val userPage = mvc.perform(get("$users/page").session(admin).param("page", "0").param("size", "1").param("search", "Nordmann")).andReturn().response
+            assertEquals(200, userPage.status)
+            val pagedUsers = mapper.readTree(userPage.contentAsByteArray)
+            assertEquals(1, pagedUsers.required("totalItems").asInt())
+            assertEquals(1, pagedUsers.required("items").size())
             val adminId = jdbc.queryForObject("SELECT id FROM app_users WHERE email = ?", String::class.java, "admin-test@example.test")!!
             val organizationId = UUID.randomUUID().toString()
             jdbc

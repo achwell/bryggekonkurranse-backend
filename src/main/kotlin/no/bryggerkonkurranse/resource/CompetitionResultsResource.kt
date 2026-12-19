@@ -11,6 +11,8 @@ import no.bryggerkonkurranse.configuration.COMPETITIONS_API_PATH
 import no.bryggerkonkurranse.configuration.SessionUser
 import no.bryggerkonkurranse.model.CompetitionResultsPreview
 import no.bryggerkonkurranse.model.PublishedCompetitionResults
+import no.bryggerkonkurranse.model.PagedList
+import no.bryggerkonkurranse.model.RankedBeerResult
 import no.bryggerkonkurranse.service.CompetitionReportService
 import no.bryggerkonkurranse.service.CompetitionResultPublicationService
 import no.bryggerkonkurranse.service.CompetitionResultsPreviewService
@@ -48,11 +50,43 @@ class CompetitionResultsResource(
     fun getCompetitionResults(
         @PathVariable competitionId: UUID,
         authentication: Authentication,
+        @RequestParam(defaultValue = "true") includeResults: Boolean,
     ): ResponseEntity<PublishedCompetitionResults> =
         ResponseEntity
             .ok()
             .cacheControl(CacheControl.noStore())
-            .body(publishedResults.getPublished(competitionId = competitionId, actorId = authentication.userId))
+            .body(publishedResults.getPublished(competitionId = competitionId, actorId = authentication.userId, includeResults = includeResults))
+
+    @GetMapping("/page")
+    @Operation(summary = "Get a database page of published competition results")
+    fun getCompetitionResultsPage(
+        @PathVariable competitionId: UUID,
+        authentication: Authentication,
+        @RequestParam(defaultValue = "0") page: Int,
+        @RequestParam(defaultValue = "25") size: Int,
+        @RequestParam(defaultValue = "") search: String,
+        @RequestParam(defaultValue = "rank") sort: String,
+        @RequestParam(defaultValue = "asc") direction: String,
+    ): ResponseEntity<PagedList<RankedBeerResult>> =
+        ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(
+            publishedResults.getPublishedPage(competitionId, authentication.userId, page, size, search, sort, direction),
+        )
+
+    @GetMapping("/rounds/{roundId}/page")
+    @Operation(summary = "Get a database page of published results for one judging round")
+    fun getPublishedRoundResultsPage(
+        @PathVariable competitionId: UUID,
+        @PathVariable roundId: UUID,
+        authentication: Authentication,
+        @RequestParam(defaultValue = "0") page: Int,
+        @RequestParam(defaultValue = "25") size: Int,
+        @RequestParam(defaultValue = "") search: String,
+        @RequestParam(defaultValue = "rank") sort: String,
+        @RequestParam(defaultValue = "asc") direction: String,
+    ): ResponseEntity<PagedList<RankedBeerResult>> =
+        ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(
+            publishedResults.getPublishedRoundPage(competitionId, roundId, authentication.userId, page, size, search, sort, direction),
+        )
 
     @GetMapping("/{entryId}/judge-sheets.pdf", produces = [MediaType.APPLICATION_PDF_VALUE])
     @Operation(summary = "Download judge sheets for an entry")

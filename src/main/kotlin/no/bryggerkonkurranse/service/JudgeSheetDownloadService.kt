@@ -34,7 +34,7 @@ class JudgeSheetDownloadService(
     ): Set<JudgingCategory> =
         entries
             .findUsedCategoriesByCompetitionAndBrewer(competitionId = competitionId, brewerId = brewerId)
-            .map { JudgingCategory(versionId = it.versionId, number = it.categoryNumber) }
+            .map { (versionId, categoryNumber) -> JudgingCategory(versionId = versionId, number = categoryNumber) }
             .toSet()
 
     fun downloadClosedRoundJudgeSheets(

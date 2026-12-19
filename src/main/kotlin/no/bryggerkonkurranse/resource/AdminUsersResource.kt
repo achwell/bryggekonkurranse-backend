@@ -13,17 +13,20 @@ import no.bryggerkonkurranse.model.JudgeActiveWrite
 import no.bryggerkonkurranse.model.LockedWrite
 import no.bryggerkonkurranse.model.OrganizationRole
 import no.bryggerkonkurranse.model.OrganizationSummary
+import no.bryggerkonkurranse.model.PagedList
 import no.bryggerkonkurranse.model.ProfileFields
 import no.bryggerkonkurranse.model.Registration
 import no.bryggerkonkurranse.model.Role
 import no.bryggerkonkurranse.repository.LocalAccountRepository
 import no.bryggerkonkurranse.repository.OrganizationRepository
 import no.bryggerkonkurranse.repository.UserRepository
+import no.bryggerkonkurranse.model.Role as UserRole
 import no.bryggerkonkurranse.service.AccountRegistrationService
 import org.springframework.http.CacheControl
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.security.core.Authentication
+import org.springframework.data.domain.PageRequest
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.validation.annotation.Validated
 import org.springframework.web.bind.annotation.DeleteMapping
@@ -34,6 +37,7 @@ import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseStatus
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
 import java.util.UUID
@@ -106,37 +110,64 @@ class AdminUsersResource(
     fun listUsers(): ResponseEntity<List<AdminUser>> {
         val entries =
             accounts.findAllByOrderByUserDisplayNameAsc().map { account ->
-                val user = account.user
-                val profile = user.profile?.toModel() ?: ProfileFields()
-                AdminUser(
-                    id = checkNotNull(user.id),
-                    displayName = profile.fullName().ifBlank { user.displayName },
-                    profile = profile,
-                    roles = user.roles.sorted(),
-                    organizations =
-                        user.organizations.groupBy { it.organization.id }.map { [orgId, memberships] ->
-                            OrganizationSummary(
-                                id = checkNotNull(orgId),
-                                name = memberships.first().organization.name,
-                                roles = memberships.mapNotNull { it.role }.distinct(),
-                                organizationNumber = memberships.first().organization.organizationNumber,
-                                logoDataUrl = memberships.first().organization.logoDataUrl,
-                            )
-                        },
-                    judgeQualifications =
-                        if (user.organizations.any {
-                                it.role == OrganizationRole.JUDGE
-                            }
-                        ) {
-                            user.effectiveJudgeQualifications()
-                        } else {
-                            emptyList()
-                        },
-                    judgeActive = user.judgeActive,
-                    locked = user.locked,
-                )
+                account.toAdminUser()
             }
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(entries)
+    }
+
+    @GetMapping("/page")
+    @Transactional(readOnly = true)
+    fun listUsersPage(
+        @RequestParam(defaultValue = "0") page: Int,
+        @RequestParam(defaultValue = "25") size: Int,
+        @RequestParam(defaultValue = "") search: String,
+        @RequestParam(defaultValue = "") roles: String,
+        @RequestParam(defaultValue = "displayName") sort: String,
+        @RequestParam(defaultValue = "asc") direction: String,
+    ): ResponseEntity<PagedList<AdminUser>> {
+        if (roles == "ingen") {
+            return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(
+                PagedList(emptyList(), page.coerceAtLeast(0), size.coerceIn(1, 100), 0, 0),
+            )
+        }
+        val selectedRoles = roles.split(',').mapNotNull { value -> UserRole.entries.firstOrNull { it.name == value } }.toSet()
+        val selectedOrganizationRoles = roles.split(',').mapNotNull { value -> OrganizationRole.entries.firstOrNull { it.name == value } }.toSet()
+        val roleParameter = selectedRoles.ifEmpty { setOf(UserRole.BREWER) }
+        val organizationRoleParameter = selectedOrganizationRoles.ifEmpty { setOf(OrganizationRole.ADMIN) }
+        val result = accounts.findUserIdsPage(
+            search.trim(), selectedRoles.size + selectedOrganizationRoles.size, roleParameter, organizationRoleParameter,
+            sort.takeIf { it in setOf("displayName", "email") } ?: "displayName",
+            direction.equals("desc", ignoreCase = true),
+            PageRequest.of(page.coerceAtLeast(0), size.coerceIn(1, 100)),
+        )
+        val byId = accounts.findAllWithAdminDataByUserIdIn(result.content).associateBy { checkNotNull(it.user.id) }
+        val body = PagedList(
+            items = result.content.mapNotNull(byId::get).map { it.toAdminUser() },
+            page = result.number,
+            size = result.size,
+            totalItems = result.totalElements,
+            totalPages = result.totalPages,
+        )
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body)
+    }
+
+    private fun no.bryggerkonkurranse.entity.LocalAccount.toAdminUser(): AdminUser {
+        val user = this.user
+        val profile = user.profile?.toModel() ?: ProfileFields()
+        return AdminUser(
+            id = checkNotNull(user.id), displayName = profile.fullName().ifBlank { user.displayName }, profile = profile,
+            roles = user.roles.sorted(),
+            organizations = user.organizations.groupBy { it.organization.id }.map { [orgId, memberships] ->
+                OrganizationSummary(
+                    id = checkNotNull(orgId), name = memberships.first().organization.name,
+                    roles = memberships.mapNotNull { it.role }.distinct(),
+                    organizationNumber = memberships.first().organization.organizationNumber,
+                    logoDataUrl = memberships.first().organization.logoDataUrl,
+                )
+            },
+            judgeQualifications = if (user.organizations.any { it.role == OrganizationRole.JUDGE }) user.effectiveJudgeQualifications() else emptyList(),
+            judgeActive = user.judgeActive, locked = user.locked,
+        )
     }
 
     @PostMapping
@@ -155,7 +186,6 @@ class AdminUsersResource(
     fun updateUser(
         @PathVariable id: UUID,
         @Validated(CompleteProfile::class) @RequestBody body: AdminUserUpdate,
-        authentication: Authentication,
     ) {
         val user = users.lockById(id) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
         if (body.roles.any { it != Role.BREWER }) throw ResponseStatusException(HttpStatus.BAD_REQUEST)

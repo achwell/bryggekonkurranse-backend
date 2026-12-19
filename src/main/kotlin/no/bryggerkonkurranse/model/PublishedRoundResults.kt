@@ -7,4 +7,5 @@ data class PublishedRoundResults(
     val results: List<RankedBeerResult>,
     val myResults: List<OwnBeerResult>,
     val categoryReviews: List<OwnBeerResult>,
+    val resultCount: Int = results.size,
 )

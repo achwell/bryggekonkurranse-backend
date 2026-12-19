@@ -69,7 +69,6 @@ internal fun norbryggPdf(
         val header = norbryggStyleHeading.matchEntire(block.first()) ?: return@forEach
         stylesByCategory.getOrPut(category) { mutableListOf() } +=
             parseNorbryggBlock(
-                category = category,
                 code = header.groupValues[2],
                 name = header.groupValues[3],
                 lines = block.drop(1),
@@ -91,7 +90,6 @@ internal fun norbryggPdf(
 }
 
 private fun parseNorbryggBlock(
-    category: Int,
     code: String,
     name: String,
     lines: List<String>,
@@ -204,7 +202,7 @@ private fun parseNorbryggAdditions(lines: List<String>): List<BeerStyleData> {
         val end = updates.getOrNull(i + 1) ?: body.size
         val name = norbryggAddOnNames.getOrNull(i) ?: return@mapIndexedNotNull null
         val fragment = body.subList(index, end)
-        parseNorbryggBlock(13, (i + 1).toString(), name, fragment)
+        parseNorbryggBlock((i + 1).toString(), name, fragment)
     }
 }
 

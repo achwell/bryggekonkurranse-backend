@@ -23,6 +23,7 @@ import no.bryggerkonkurranse.model.JudgingRound
 import no.bryggerkonkurranse.model.JudgingRoundInfo
 import no.bryggerkonkurranse.model.JudgingSite
 import no.bryggerkonkurranse.model.JudgingWorkspace
+import no.bryggerkonkurranse.model.PagedList
 import no.bryggerkonkurranse.model.OrganizationRole
 import no.bryggerkonkurranse.model.OrganizerAssignment
 import no.bryggerkonkurranse.model.StyleEntryFieldType
@@ -33,6 +34,7 @@ import no.bryggerkonkurranse.repository.JudgingAssignmentRepository
 import no.bryggerkonkurranse.repository.JudgingPlanRepository
 import no.bryggerkonkurranse.repository.UserRepository
 import org.springframework.http.HttpStatus
+import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Transactional
@@ -135,9 +137,7 @@ class JudgingService(
         (val id, val siteId, val stage, val name1 = name, val closed, val entryIds, val panelManaged) =
             rounds.firstOrNull { it.id == body.roundId }
                 ?: throw notFound()
-        val site = plan.site(competitionId = competitionId, siteId = siteId) ?: throw notFound()
-        val name = site.name
-        val judgeIds = site.judgeIds
+        (val name, val judgeIds) = plan.site(competitionId = competitionId, siteId = siteId) ?: throw notFound()
         if (closed) throw closed()
         if (panelManaged) throw panelManaged()
         if (body.entryId !in entryIds || body.judgeId !in judgeIds) {
@@ -166,7 +166,7 @@ class JudgingService(
         return assignments
             .saveAndFlush(JudgingAssignment(entry = entry, judge = judge, roundId = id))
             .toOrganizerAssignment(
-                round = JudgingRoundInfo(id = id, name = name1, siteName = name, stage = stage, closed = closed),
+                round = JudgingRoundInfo(id = id, name = name1, siteName = name, stage = stage, closed = false),
                 ineligible = false,
                 judgeNumber = judgeNumbers[body.judgeId],
             )
@@ -222,6 +222,43 @@ class JudgingService(
                 judgeNumber,
             )
         }
+    }
+
+    fun assignedBeersPage(
+        competitionId: UUID,
+        judgeId: UUID,
+        query: ListPageQuery,
+    ): PagedList<JudgeAssignment> {
+        val judge = requireJudge(user = users.findForJudgingAssignmentsById(judgeId), competitionId = competitionId)
+        val page = assignments.findEligibleAssignmentIds(
+            competitionId = competitionId,
+            judgeId = judgeId,
+            search = query.search.trim(),
+            descending = query.direction.equals("desc", ignoreCase = true),
+            pageable = PageRequest.of(query.page.coerceAtLeast(0), query.size.coerceIn(1, 100)),
+        )
+        val assignmentIds = page.content.map(UUID::fromString)
+        if (assignmentIds.isEmpty()) {
+            return PagedList(emptyList(), page.number, page.size, page.totalElements, page.totalPages)
+        }
+        val byId = assignments.findAllWithDetailsByIdIn(assignmentIds).associateBy { checkNotNull(it.id) }
+        val information = plan.roundInfos(competitionId, byId.values.map { it.roundId }.toSet())
+        val judgeNumber = plan.judgeNumber(competitionId = competitionId, judgeId = judgeId)
+        val qualifications = judge.effectiveJudgeQualifications()
+        return PagedList(
+            items = assignmentIds.mapNotNull(byId::get).map { assignment ->
+                assignment.toJudgeAssignment(
+                    information[assignment.roundId],
+                    assignment.entry.judgingProfileStyle(),
+                    qualifications,
+                    judgeNumber,
+                )
+            },
+            page = page.number,
+            size = page.size,
+            totalItems = page.totalElements,
+            totalPages = page.totalPages,
+        )
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)

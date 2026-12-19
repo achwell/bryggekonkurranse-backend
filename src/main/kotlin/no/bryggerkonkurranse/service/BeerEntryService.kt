@@ -17,6 +17,7 @@ import no.bryggerkonkurranse.model.CompetitionStatus
 import no.bryggerkonkurranse.model.EntryFieldOptions
 import no.bryggerkonkurranse.model.EntryFieldValue
 import no.bryggerkonkurranse.model.EntryStyleOption
+import no.bryggerkonkurranse.model.PagedList
 import no.bryggerkonkurranse.model.JudgingRound
 import no.bryggerkonkurranse.model.JudgingStage
 import no.bryggerkonkurranse.model.Role
@@ -30,6 +31,8 @@ import no.bryggerkonkurranse.repository.StyleGuidelineRepository
 import no.bryggerkonkurranse.repository.StyleGuidelineSettingsRepository
 import no.bryggerkonkurranse.repository.UserRepository
 import org.springframework.http.HttpStatus
+import org.springframework.data.domain.PageRequest
+import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Transactional
@@ -71,6 +74,35 @@ class BeerEntryService(
         return entries
             .findAllByCompetitionIdAndBrewerIdOrderByNameAscIdAsc(competitionId, brewerId)
             .map { it.toDetails() }
+    }
+
+    fun listPage(
+        competitionId: UUID,
+        brewerId: UUID,
+        query: ListPageQuery,
+    ): PagedList<BeerEntryDetails> {
+        requireBrewer(users.findById(brewerId).orElse(null))
+        if (!competitions.existsById(competitionId)) throw notFound()
+        val fields = mapOf("name" to "name", "style" to "catalogStyle.name")
+        val requestedPageable = query.pageable(fields, "name")
+        val page = entries.findPageIdsByCompetitionIdAndBrewerId(
+            competitionId = competitionId,
+            brewerId = brewerId,
+            search = query.search.trim(),
+            pageable = PageRequest.of(
+                requestedPageable.pageNumber,
+                requestedPageable.pageSize,
+                requestedPageable.sort.and(Sort.by("id")),
+            ),
+        )
+        val byId = entries.findAllWithDetailsByIdIn(page.content).associateBy { checkNotNull(it.id) }
+        return PagedList(
+            items = page.content.mapNotNull(byId::get).map { it.toDetails() },
+            page = page.number,
+            size = page.size,
+            totalItems = page.totalElements,
+            totalPages = page.totalPages,
+        )
     }
 
     fun listStyles(
