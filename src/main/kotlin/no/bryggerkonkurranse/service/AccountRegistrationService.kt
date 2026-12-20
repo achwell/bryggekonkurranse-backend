@@ -5,6 +5,7 @@ import no.bryggerkonkurranse.entity.LocalAccount
 import no.bryggerkonkurranse.entity.Organization
 import no.bryggerkonkurranse.entity.OrganizationMembership
 import no.bryggerkonkurranse.entity.User
+import no.bryggerkonkurranse.mapper.toEntity
 import no.bryggerkonkurranse.model.JudgeQualification
 import no.bryggerkonkurranse.model.OrganizationRegistration
 import no.bryggerkonkurranse.model.ProfileFields
@@ -13,7 +14,6 @@ import no.bryggerkonkurranse.model.Role
 import no.bryggerkonkurranse.repository.LocalAccountRepository
 import no.bryggerkonkurranse.repository.OrganizationRepository
 import no.bryggerkonkurranse.repository.UserRepository
-import no.bryggerkonkurranse.resource.toEntity
 import org.hibernate.exception.ConstraintViolationException
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.HttpStatus

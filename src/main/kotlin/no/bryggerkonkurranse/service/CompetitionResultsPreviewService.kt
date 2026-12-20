@@ -1,9 +1,10 @@
 package no.bryggerkonkurranse.service
 
+import no.bryggerkonkurranse.repository.JudgingRoundDetailsRepository
+import no.bryggerkonkurranse.repository.JudgingRoundQueryRepository
 import no.bryggerkonkurranse.model.CompetitionResultsPreview
 import no.bryggerkonkurranse.model.RoundResultsPreview
 import no.bryggerkonkurranse.repository.BeerEntryRepository
-import no.bryggerkonkurranse.repository.JudgingPlanRepository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
@@ -11,17 +12,19 @@ import java.util.UUID
 @Service
 @Transactional(readOnly = true)
 class CompetitionResultsPreviewService(
-    private val competitionService: CompetitionService,
+    private val competitionAccess: CompetitionAccessService,
+    private val statusPolicy: CompetitionStatusPolicy,
     private val entries: BeerEntryRepository,
-    private val judgingPlan: JudgingPlanRepository,
+    private val roundQueries: JudgingRoundQueryRepository,
+    private val roundDetailRepository: JudgingRoundDetailsRepository,
     private val ranking: ResultsRankingService,
 ) {
     fun preview(
         competitionId: UUID,
         actorId: UUID,
     ): CompetitionResultsPreview {
-        competitionService.manageableCompetition(id = competitionId, actorId = actorId, lock = false)
-        val rounds = judgingPlan.rounds(competitionId, includePanelMembers = false)
+        competitionAccess.manageableCompetition(id = competitionId, actorId = actorId, lock = false)
+        val rounds = roundDetailRepository.rounds(competitionId, includePanelMembers = false)
         val beers = entries.findAllForResultsByCompetitionId(competitionId)
         val eligibility = JudgingEligibility(entries = beers, rounds = rounds)
         val (ranked, unscored, pending) =

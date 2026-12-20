@@ -1,5 +1,7 @@
 package no.bryggerkonkurranse.service
 
+import no.bryggerkonkurranse.repository.JudgingRoundDetailsRepository
+import no.bryggerkonkurranse.repository.JudgingRoundQueryRepository
 import no.bryggerkonkurranse.entity.CompetitionResultRow
 import no.bryggerkonkurranse.entity.JudgingAssignment
 import no.bryggerkonkurranse.entity.PublishedReview
@@ -8,7 +10,7 @@ import no.bryggerkonkurranse.model.Role
 import no.bryggerkonkurranse.repository.BeerEntryRepository
 import no.bryggerkonkurranse.repository.CompetitionResultRepository
 import no.bryggerkonkurranse.repository.JudgingAssignmentRepository
-import no.bryggerkonkurranse.repository.JudgingPlanRepository
+import no.bryggerkonkurranse.repository.CompetitionJudgeNumberRepository
 import no.bryggerkonkurranse.repository.UserRepository
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
@@ -20,12 +22,15 @@ import java.util.UUID
 @Service
 @Transactional(readOnly = true)
 class JudgeSheetDownloadService(
-    private val competitionService: CompetitionService,
+    private val competitionAccess: CompetitionAccessService,
+    private val statusPolicy: CompetitionStatusPolicy,
     private val entries: BeerEntryRepository,
     private val publications: CompetitionResultRepository,
     private val assignments: JudgingAssignmentRepository,
     private val users: UserRepository,
-    private val judgingPlan: JudgingPlanRepository,
+    private val roundQueries: JudgingRoundQueryRepository,
+    private val roundDetailRepository: JudgingRoundDetailsRepository,
+    private val judgeNumbers: CompetitionJudgeNumberRepository,
     private val judgeSheetPdf: JudgeSheetPdf,
 ) {
     private fun entrantCategories(
@@ -58,7 +63,7 @@ class JudgeSheetDownloadService(
         ) {
             throw notFound
         }
-        val rounds = judgingPlan.rounds(competitionId, includePanelMembers = false)
+        val rounds = roundDetailRepository.rounds(competitionId, includePanelMembers = false)
         val round = rounds.firstOrNull { (val id, val closed) -> id == roundId && closed } ?: throw notFound
         val eligibility = JudgingEligibility(entries = entries.findAllByCompetitionIdOrderByNameAscIdAsc(competitionId), rounds = rounds)
         val eligibleAssignments =
@@ -69,7 +74,7 @@ class JudgeSheetDownloadService(
                         !eligibility.ineligibleForAssignment(entryId = entryId, roundId = roundId, judgeId = checkNotNull(it.judge.id))
                 }
         if (eligibleAssignments.isEmpty()) throw notFound
-        val judgeNumbers = judgingPlan.judgeNumbersFor(competitionId, eligibleAssignments.mapNotNull { it.judge.id }.toSet())
+        val judgeNumbers = judgeNumbers.judgeNumbersFor(competitionId, eligibleAssignments.mapNotNull { it.judge.id }.toSet())
         val reviews = eligibleAssignments.map { it.toPublishedReview(round, judgeNumbers) }
         return judgeSheetPdf.render(
             entry.competition.name,
@@ -126,7 +131,7 @@ class JudgeSheetDownloadService(
         actorId: UUID,
         locale: Locale,
     ): ByteArray {
-        val competition = competitionService.manageableCompetition(id = competitionId, actorId = actorId, lock = false)
+        val competition = competitionAccess.manageableCompetition(id = competitionId, actorId = actorId, lock = false)
         val publication = publications.findWithRowsByCompetitionId(competitionId) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
         val groups =
             publication.rows.filterNot { it.disqualified }.sortedWith(compareBy({ it.placing }, { it.entryId })).mapNotNull { row ->

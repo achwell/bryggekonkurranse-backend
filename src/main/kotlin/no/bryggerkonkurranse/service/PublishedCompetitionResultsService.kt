@@ -1,5 +1,7 @@
 package no.bryggerkonkurranse.service
 
+import no.bryggerkonkurranse.mapper.PublishedResultsMapper
+
 import no.bryggerkonkurranse.model.PublishedCompetitionResults
 import no.bryggerkonkurranse.model.Role
 import no.bryggerkonkurranse.repository.BeerEntryRepository
@@ -15,7 +17,8 @@ import java.util.UUID
 @Service
 @Transactional(readOnly = true)
 class PublishedCompetitionResultsService(
-    private val competitionService: CompetitionService,
+    private val competitionAccess: CompetitionAccessService,
+    private val statusPolicy: CompetitionStatusPolicy,
     private val entries: BeerEntryRepository,
     private val publications: CompetitionResultRepository,
     private val publishedResultsMapper: PublishedResultsMapper,
@@ -32,7 +35,7 @@ class PublishedCompetitionResultsService(
         sort: String,
         direction: String,
     ): PagedList<RankedBeerResult> {
-        competitionService.visibleCompetition(id = competitionId, actorId = actorId)
+        competitionAccess.visibleCompetition(id = competitionId, actorId = actorId)
         val result = resultRows.findRoundResultPage(
             competitionId = competitionId,
             roundId = roundId.toString(),
@@ -74,7 +77,7 @@ class PublishedCompetitionResultsService(
         sort: String,
         direction: String,
     ): PagedList<RankedBeerResult> {
-        competitionService.visibleCompetition(id = competitionId, actorId = actorId)
+        competitionAccess.visibleCompetition(id = competitionId, actorId = actorId)
         if (publications.findByCompetitionId(competitionId) == null) {
             return PagedList(emptyList(), page.coerceAtLeast(0), size.coerceIn(1, 100), 0, 0)
         }
@@ -112,7 +115,7 @@ class PublishedCompetitionResultsService(
         actorId: UUID,
         includeResults: Boolean = true,
     ): PublishedCompetitionResults {
-        val (competition, actor) = competitionService.visibleCompetition(id = competitionId, actorId = actorId)
+        val (competition, actor) = competitionAccess.visibleCompetition(id = competitionId, actorId = actorId)
         val publication = publications.findWithRowsByCompetitionId(competitionId)
         val isBrewer = actor.isMaster() || Role.BREWER in actor.roles
         val brewerId = actorId.takeIf { isBrewer }

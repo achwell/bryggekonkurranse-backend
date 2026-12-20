@@ -1,5 +1,6 @@
 package no.bryggerkonkurranse.resource
 
+import no.bryggerkonkurranse.mapper.toModel
 import io.swagger.v3.oas.annotations.Operation
 import no.bryggerkonkurranse.configuration.ADMIN_USERS_API_PATH
 import no.bryggerkonkurranse.configuration.AUTH_VERSION

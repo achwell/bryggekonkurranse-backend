@@ -16,12 +16,15 @@ import no.bryggerkonkurranse.model.SampleColor
 import no.bryggerkonkurranse.model.SampleContainer
 import no.bryggerkonkurranse.model.SampleFill
 import no.bryggerkonkurranse.repository.BeerEntryRepository
-import no.bryggerkonkurranse.repository.CompetitionResultRepository
+import no.bryggerkonkurranse.repository.CompetitionJudgeNumberRepository
 import no.bryggerkonkurranse.repository.JudgingAssignmentRepository
-import no.bryggerkonkurranse.repository.JudgingPlanRepository
-import no.bryggerkonkurranse.repository.UserRepository
-import no.bryggerkonkurranse.service.CompetitionService
-import no.bryggerkonkurranse.service.JudgingPlanService
+import no.bryggerkonkurranse.repository.JudgingPanelRepository
+import no.bryggerkonkurranse.repository.JudgingRoundCommandRepository
+import no.bryggerkonkurranse.repository.JudgingRoundQueryRepository
+import no.bryggerkonkurranse.repository.JudgingRoundDetailsRepository
+import no.bryggerkonkurranse.service.CompetitionAccessService
+import no.bryggerkonkurranse.service.CompetitionStatusPolicy
+import no.bryggerkonkurranse.service.JudgingRoundService
 import org.apache.pdfbox.Loader
 import org.apache.pdfbox.text.PDFTextStripper
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -609,18 +612,24 @@ class CompetitionOrganizerAccessTest {
             assertEquals(400, write(owner, "", """{"name":"Competition","preliminaryAdvances":0}"""))
             assertEquals(409, write(owner, "", """{"name":"Competition","judgingStages":["PRELIMINARY"]}"""))
 
-            val plan =
-                object : JudgingPlanRepository(jdbc) {
+            val panelRepository =
+                object : JudgingPanelRepository(jdbc) {
                     override fun syncSites(competitionId: UUID) = Unit
                 }
+            val roundCommands = context.getBean(JudgingRoundCommandRepository::class.java)
+            val roundQueries = context.getBean(JudgingRoundQueryRepository::class.java)
+            val roundDetails = context.getBean(JudgingRoundDetailsRepository::class.java)
             val service =
-                JudgingPlanService(
-                    context.getBean(CompetitionService::class.java),
-                    plan,
+                JudgingRoundService(
+                    context.getBean(CompetitionAccessService::class.java),
+                    context.getBean(CompetitionStatusPolicy::class.java),
+                    roundCommands,
+                    roundQueries,
+                    roundDetails,
+                    panelRepository,
+                    context.getBean(no.bryggerkonkurranse.service.JudgingRoundValidator::class.java),
                     context.getBean(BeerEntryRepository::class.java),
                     context.getBean(JudgingAssignmentRepository::class.java),
-                    context.getBean(UserRepository::class.java),
-                    context.getBean(CompetitionResultRepository::class.java),
                 )
             val transaction = TransactionTemplate(context.getBean(PlatformTransactionManager::class.java))
             val competitionUuid = UUID.fromString(competitionId)
@@ -774,7 +783,7 @@ class CompetitionOrganizerAccessTest {
                         .response
                 assertEquals(201, panelResponse.status)
                 val panelId = UUID.fromString(mapper.readTree(panelResponse.contentAsByteArray).required("id").asString())
-                assertEquals("Panel A", plan.panels(comp).single().name)
+                assertEquals("Panel A", panelRepository.panels(comp).single().name)
                 stages.forEachIndexed { index, stage ->
                     val chosen = if (index == 0) ids else ids.take(1)
                     if (index == 0 && stage != JudgingStage.PRELIMINARY) {
@@ -817,18 +826,18 @@ class CompetitionOrganizerAccessTest {
                     assertEquals(404, updatePanel(owner, UUID.randomUUID()))
                     assertEquals(204, updatePanel(owner, panelId))
                     assertEquals(204, updatePanel(owner, panelId))
-                    (val panelJudgeIds1 = panelJudgeIds, val panelId1 = panelId) = plan.rounds(comp).single { it.id == created.id }
+                    (val panelJudgeIds1 = panelJudgeIds, val panelId1 = panelId) = roundDetails.rounds(comp).single { it.id == created.id }
                     assertEquals(panelId, panelId1)
                     assertEquals(panelJudgeIds, panelJudgeIds1)
                     jdbc.update("DELETE FROM judging_panel_members WHERE panel_id = ? AND judge_id = ?", panelId.toString(), otherId)
-                    assertEquals(panelJudgeIds.drop(1), plan.panels(comp).single().judgeIds)
-                    assertEquals(panelJudgeIds, plan.rounds(comp).single { it.id == created.id }.panelJudgeIds)
+                    assertEquals(panelJudgeIds.drop(1), panelRepository.panels(comp).single().judgeIds)
+                    assertEquals(panelJudgeIds, roundDetails.rounds(comp).single { it.id == created.id }.panelJudgeIds)
                     jdbc.update(
                         "INSERT INTO judging_panel_members (panel_id, judge_id, member_position) VALUES (?, ?, 1)",
                         panelId.toString(),
                         otherId,
                     )
-                    assertEquals(mapOf(panelJudgeIds.first() to 1, panelJudgeIds.last() to 2), plan.judgeNumbers(comp))
+                    assertEquals(mapOf(panelJudgeIds.first() to 1, panelJudgeIds.last() to 2), context.getBean(CompetitionJudgeNumberRepository::class.java).judgeNumbers(comp))
                     assertEquals(
                         chosen.size * panelJudgeIds.size,
                         jdbc.queryForObject(
@@ -850,8 +859,8 @@ class CompetitionOrganizerAccessTest {
                     )
                     transaction.executeWithoutResult { service.closeRound(comp, ownerUuid, created.id) }
                 }
-                assertEquals(stages, plan.rounds(comp).map { it.stage })
-                assertEquals(true, plan.rounds(comp).all { it.closed })
+                assertEquals(stages, roundDetails.rounds(comp).map { it.stage })
+                assertEquals(true, roundDetails.rounds(comp).all { it.closed })
 
                 val panelDetailsPath = "$panelPath/$panelId"
                 val updatedPanelResponse =
@@ -865,7 +874,7 @@ class CompetitionOrganizerAccessTest {
                         ).andReturn()
                         .response
                 assertEquals(200, updatedPanelResponse.status)
-                assertEquals("Panel A updated", plan.panels(comp).single().name)
+                assertEquals("Panel A updated", panelRepository.panels(comp).single().name)
                 assertEquals(
                     204,
                     mvc
@@ -874,7 +883,7 @@ class CompetitionOrganizerAccessTest {
                         ).andReturn()
                         .response.status,
                 )
-                assertEquals(emptyList<Any>(), plan.panels(comp))
+                assertEquals(emptyList<Any>(), panelRepository.panels(comp))
             }
 
             val automaticSiteCompetition = UUID.randomUUID()
@@ -901,7 +910,7 @@ class CompetitionOrganizerAccessTest {
                     .response
             assertEquals(201, automaticPanelResponse.status)
             val automaticPanel = mapper.readTree(automaticPanelResponse.contentAsByteArray)
-            (val id, val judgeIds) = plan.sites(automaticSiteCompetition).single()
+            (val id, val judgeIds) = panelRepository.sites(automaticSiteCompetition).single()
             assertEquals(id.toString(), automaticPanel.required("siteId").asString())
             assertEquals(panelJudgeIds.toSet(), judgeIds.toSet())
 

@@ -1,4 +1,4 @@
-package no.bryggerkonkurranse.service
+package no.bryggerkonkurranse.mapper
 
 import no.bryggerkonkurranse.entity.BeerStyle
 import no.bryggerkonkurranse.entity.StyleCategory
@@ -17,15 +17,15 @@ import no.bryggerkonkurranse.model.StyleVersionSummary
 import no.bryggerkonkurranse.model.StyleVitalsData
 import java.util.UUID
 
-internal fun StyleGuideline.toSummary(defaultId: UUID?) =
+fun StyleGuideline.toSummary(defaultId: UUID?) =
     StyleGuidelineSummary(id = checkNotNull(id), name = name, beverageType = beverageType, isDefault = id == defaultId)
 
-internal fun StyleGuidelineVersion.toSummary(
+fun StyleGuidelineVersion.toSummary(
     defaultId: UUID?,
     originals: Set<UUID>,
 ) = StyleVersionSummary(id = checkNotNull(id), label = label, isDefault = id == defaultId, hasOriginalSource = id in originals)
 
-internal fun StyleGuidelineVersion.toDetails() =
+fun StyleGuidelineVersion.toDetails() =
     StyleVersionDetails(id = checkNotNull(id), label = label, categories = categories.sortedBy { it.number }.map { it.toData() })
 
 private fun StyleCategory.toData() =
@@ -43,13 +43,13 @@ private fun BeerStyle.toData() =
         entryFields = entryFields.map { it.toModel() },
     )
 
-internal fun StyleCategoryData.toEntity(version: StyleGuidelineVersion): StyleCategory {
+fun StyleCategoryData.toEntity(version: StyleGuidelineVersion): StyleCategory {
     val category = StyleCategory(version = version, number = number, name = name.trim())
     category.styles.addAll(styles.map { it.toEntity(category) })
     return category
 }
 
-internal fun BeerStyleData.toEntity(category: StyleCategory) =
+fun BeerStyleData.toEntity(category: StyleCategory) =
     BeerStyle(
         category = category,
         code = code,
@@ -94,9 +94,9 @@ private fun StyleVitals.toData() =
 private fun StyleProfileData.toEntity() =
     StyleProfile(aroma = aroma, look = look, flavor = flavor, mouthfeel = mouthfeel, examples = examples)
 
-internal fun StyleProfile.toData() =
+fun StyleProfile.toData() =
     StyleProfileData(aroma = aroma, look = look, flavor = flavor, mouthfeel = mouthfeel, examples = examples)
 
-internal fun StyleFieldDefinition.toModel() = StyleEntryField(id = id, label = label, type = type, required = required)
+fun StyleFieldDefinition.toModel() = StyleEntryField(id = id, label = label, type = type, required = required)
 
 private fun StyleEntryField.toEntity() = StyleFieldDefinition(id = id, label = label.trim(), type = type, required = required)

@@ -1,5 +1,9 @@
 package no.bryggerkonkurranse.service
 
+import no.bryggerkonkurranse.repository.JudgingRoundDetailsRepository
+import no.bryggerkonkurranse.repository.JudgingRoundQueryRepository
+import no.bryggerkonkurranse.mapper.toModel
+
 import no.bryggerkonkurranse.configuration.backendText
 import no.bryggerkonkurranse.entity.BeerEntry
 import no.bryggerkonkurranse.entity.BeerStyle
@@ -26,7 +30,7 @@ import no.bryggerkonkurranse.repository.BeerEntryRepository
 import no.bryggerkonkurranse.repository.CompetitionRepository
 import no.bryggerkonkurranse.repository.EntryStyleRepository
 import no.bryggerkonkurranse.repository.JudgingAssignmentRepository
-import no.bryggerkonkurranse.repository.JudgingPlanRepository
+import no.bryggerkonkurranse.repository.JudgingPanelRepository
 import no.bryggerkonkurranse.repository.StyleGuidelineRepository
 import no.bryggerkonkurranse.repository.StyleGuidelineSettingsRepository
 import no.bryggerkonkurranse.repository.UserRepository
@@ -61,7 +65,9 @@ class BeerEntryService(
     private val guidelines: StyleGuidelineRepository,
     private val guidelineSettings: StyleGuidelineSettingsRepository,
     private val styles: EntryStyleRepository,
-    private val judgingPlan: JudgingPlanRepository,
+    private val roundQueries: JudgingRoundQueryRepository,
+    private val roundDetailRepository: JudgingRoundDetailsRepository,
+    private val judgingPanels: JudgingPanelRepository,
     private val assignments: JudgingAssignmentRepository,
     private val clock: Clock,
 ) {
@@ -144,7 +150,7 @@ class BeerEntryService(
         val competition = lockCompetition(competitionId)
         requireEntryRegistration(competition)
         requireOpenRegistration(competition.registrationDeadline)
-        val rounds = judgingPlan.rounds(competitionId, includePanelMembers = false)
+        val rounds = roundDetailRepository.rounds(competitionId, includePanelMembers = false)
         if (rounds.any { it.stage != competition.stages().first() } ||
             (rounds.isNotEmpty() && competition.stages().first() != JudgingStage.PRELIMINARY)
         ) {
@@ -162,7 +168,7 @@ class BeerEntryService(
             )
         entry.measurements = body.measurements(type = entry.beverageType, required = true)
         entry.fieldValues.addAll(recordFields(style = style, submitted = body.fieldValues))
-        return entries.saveAndFlush(entry).toDetails().also { judgingPlan.syncSites(competitionId) }
+        return entries.saveAndFlush(entry).toDetails().also { judgingPanels.syncSites(competitionId) }
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -178,12 +184,12 @@ class BeerEntryService(
         val entry = ownEntry(competitionId = competitionId, brewerId = brewerId, entryId = entryId)
         requireOpenRegistration(competition.registrationDeadline)
         if (entry.catalogStyle.id != body.styleId) {
-            if (judgingPlan.entryIsScheduled(entryId)) {
+            if (roundQueries.entryIsScheduled(entryId)) {
                 throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendStyleLockedAfterScheduled"))
             }
             val rounds =
                 if (competition.stages().first() != JudgingStage.PRELIMINARY) {
-                    judgingPlan.rounds(competitionId, includePanelMembers = false)
+                    roundDetailRepository.rounds(competitionId, includePanelMembers = false)
                 } else {
                     null
                 }
@@ -196,7 +202,7 @@ class BeerEntryService(
                     competitionId = competitionId,
                     brewerId = brewerId,
                     category = style.category(),
-                    rounds = rounds ?: judgingPlan.rounds(competitionId, includePanelMembers = false),
+                    rounds = rounds ?: roundDetailRepository.rounds(competitionId, includePanelMembers = false),
                 )
             }
             val recorded = recordFields(style = style, submitted = body.fieldValues)
@@ -208,7 +214,7 @@ class BeerEntryService(
             entry.changeStyle(style)
             entry.measurements = body.measurements(type = entry.beverageType, required = true)
             entries.flush()
-            judgingPlan.syncSites(competitionId)
+            judgingPanels.syncSites(competitionId)
         } else {
             entry.measurements = body.measurements(type = entry.beverageType, required = false) ?: entry.measurements
             if (body.fieldValues.isNotEmpty() || entry.fieldValues.isEmpty()) {
@@ -236,7 +242,7 @@ class BeerEntryService(
         requireOpenRegistration(competition.registrationDeadline)
         entries.delete(entry)
         entries.flush()
-        judgingPlan.syncSites(competitionId)
+        judgingPanels.syncSites(competitionId)
     }
 
     private fun recordFields(
@@ -382,7 +388,7 @@ class BeerEntryService(
     private fun notFound() = ResponseStatusException(HttpStatus.NOT_FOUND)
 }
 
-internal fun RegisteredBeerStyle.toModel() =
+fun RegisteredBeerStyle.toModel() =
     BeerEntryStyle(
         styleId = styleId,
         versionId = versionId,
@@ -394,7 +400,7 @@ internal fun RegisteredBeerStyle.toModel() =
         name = name,
     )
 
-internal fun BeerEntry.submittedFields(): List<EntryFieldValue> {
+fun BeerEntry.submittedFields(): List<EntryFieldValue> {
     val values = fieldValues.associateBy { it.fieldId }
     return catalogStyle.entryFields.mapNotNull { field ->
         (val value, val base = baseStyle) = values[field.id] ?: return@mapNotNull null
@@ -415,7 +421,7 @@ internal fun BeerEntry.submittedFields(): List<EntryFieldValue> {
     }
 }
 
-internal fun styleCode(
+fun styleCode(
     categoryNumber: Int,
     code: String,
 ): String = if (code.matches(bjcpProductCode)) code else "$categoryNumber$code"

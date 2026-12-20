@@ -1,12 +1,14 @@
 package no.bryggerkonkurranse.service
 
+import no.bryggerkonkurranse.repository.JudgingRoundDetailsRepository
+import no.bryggerkonkurranse.repository.JudgingRoundQueryRepository
 import no.bryggerkonkurranse.configuration.backendText
 import no.bryggerkonkurranse.entity.CompetitionResultPublication
 import no.bryggerkonkurranse.entity.CompetitionResultRow
 import no.bryggerkonkurranse.model.CompetitionStatus
 import no.bryggerkonkurranse.repository.BeerEntryRepository
 import no.bryggerkonkurranse.repository.CompetitionResultRepository
-import no.bryggerkonkurranse.repository.JudgingPlanRepository
+import no.bryggerkonkurranse.repository.CompetitionJudgeNumberRepository
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
@@ -17,10 +19,13 @@ import java.util.UUID
 
 @Service
 class CompetitionResultPublicationService(
-    private val competitionService: CompetitionService,
+    private val competitionAccess: CompetitionAccessService,
+    private val statusPolicy: CompetitionStatusPolicy,
     private val entries: BeerEntryRepository,
     private val publications: CompetitionResultRepository,
-    private val judgingPlan: JudgingPlanRepository,
+    private val roundQueries: JudgingRoundQueryRepository,
+    private val roundDetailRepository: JudgingRoundDetailsRepository,
+    private val judgeNumbers: CompetitionJudgeNumberRepository,
     private val ranking: ResultsRankingService,
 ) {
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -28,16 +33,16 @@ class CompetitionResultPublicationService(
         competitionId: UUID,
         actorId: UUID,
     ) {
-        val competition = competitionService.manageableCompetition(id = competitionId, actorId = actorId)
-        competitionService.requireCompetitionStatus(competition, CompetitionStatus.JUDGING)
-        val rounds = judgingPlan.rounds(competitionId, includePanelMembers = false)
+        val competition = competitionAccess.manageableCompetition(id = competitionId, actorId = actorId)
+        statusPolicy.requireCompetitionStatus(competition, CompetitionStatus.JUDGING)
+        val rounds = roundDetailRepository.rounds(competitionId, includePanelMembers = false)
         val beers = entries.findAllForResultsByCompetitionId(competitionId)
         val (ranked, unscored) =
             ranking.rank(
                 judgingRounds = rounds,
                 allBeers = beers,
                 eligibility = JudgingEligibility(entries = beers, rounds = rounds),
-                judgeNumbers = judgingPlan.judgeNumbers(competitionId),
+                judgeNumbers = judgeNumbers.judgeNumbers(competitionId),
             )
         if (ranked.isEmpty()) {
             throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendCompletedReviewRequired"))

@@ -6,7 +6,7 @@ import no.bryggerkonkurranse.model.JudgingRound
 import no.bryggerkonkurranse.model.JudgingStage
 import java.util.UUID
 
-internal data class JudgingCategory(
+data class JudgingCategory(
     val versionId: UUID,
     val number: Int,
 )
