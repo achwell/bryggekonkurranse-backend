@@ -77,5 +77,6 @@ class StyleGuidelineVersionServiceTest {
             settings = settings,
             sources = mockk<StyleVersionSourceRepository>(relaxed = true),
             json = ObjectMapper(),
+            validator = StyleGuidelineVersionValidator(),
         )
 }

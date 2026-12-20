@@ -6,11 +6,9 @@ import no.bryggerkonkurranse.mapper.toSummary
 import no.bryggerkonkurranse.configuration.backendText
 import no.bryggerkonkurranse.entity.StyleGuideline
 import no.bryggerkonkurranse.entity.StyleGuidelineVersion
-import no.bryggerkonkurranse.model.StyleCategoryData
 import no.bryggerkonkurranse.model.StyleVersionDetails
 import no.bryggerkonkurranse.model.StyleVersionSummary
 import no.bryggerkonkurranse.model.StyleVersionWrite
-import no.bryggerkonkurranse.model.StyleVitalsData
 import no.bryggerkonkurranse.repository.StyleGuidelineRepository
 import no.bryggerkonkurranse.repository.StyleGuidelineSettingsRepository
 import no.bryggerkonkurranse.repository.StyleGuidelineVersionRepository
@@ -34,6 +32,7 @@ class StyleGuidelineVersionService(
     private val settings: StyleGuidelineSettingsRepository,
     private val sources: StyleVersionSourceRepository,
     private val json: ObjectMapper,
+    private val validator: StyleGuidelineVersionValidator,
 ) {
     fun summaries(guidelineId: UUID): List<StyleVersionSummary> {
         val defaultVersionId = settings.defaultVersionId(guidelineId)
@@ -76,7 +75,7 @@ class StyleGuidelineVersionService(
         if (sources.hasOriginal(versionId)) {
             throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendStyleSourceAlreadyExists"))
         }
-        validateCategories(source)
+        validator.validate(source)
         if (!hasMatchingStyle(current = version.categories, source = source, positionalCodes = positionalCodes)) {
             throw ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, backendText("backendStyleSourceDoesNotMatch"))
         }
@@ -119,7 +118,7 @@ class StyleGuidelineVersionService(
         guideline: StyleGuideline,
         body: StyleVersionWrite,
     ): StyleVersionDetails {
-        val categories = validateCategories(body)
+        val categories = validator.validate(body)
         val guidelineId = checkNotNull(guideline.id)
         val label = body.label.trim()
         if (versions.existsByGuidelineIdAndLabel(guidelineId, label)) throw duplicateVersion()
@@ -137,7 +136,7 @@ class StyleGuidelineVersionService(
         body: StyleVersionWrite,
         ifMatch: String?,
     ): StyleVersionDetails {
-        val categories = validateCategories(body)
+        val categories = validator.validate(body)
         lockGuideline(guidelineId)
         val version = findVersion(guidelineId = guidelineId, versionId = versionId)
         if (ifMatch != null) {
@@ -207,34 +206,8 @@ class StyleGuidelineVersionService(
         versionId: UUID,
     ): StyleGuidelineVersion = versions.findByGuidelineIdAndId(guidelineId, versionId) ?: throw notFound()
 
-    private fun validateCategories(body: StyleVersionWrite): List<StyleCategoryData> {
-        val categories = body.categories
-        if (categories.distinctBy { it.number }.size != categories.size) {
-            throw invalid(backendText("backendCategoryNumbersUnique"))
-        }
-        categories.forEach { (val number, val styles) ->
-            if (styles.distinctBy { it.code }.size != styles.size) {
-                throw invalid(backendText("backendStyleCodesUnique"))
-            }
-            styles.forEach { (val code, val vitals, val entryFields) ->
-                if (entryFields.distinctBy { it.id }.size != entryFields.size) {
-                    throw invalid(backendText("backendEntryFieldIdsUnique"))
-                }
-                if (vitals?.hasReversedRange() == true) {
-                    throw invalid(backendText("backendStyleRangeInvalid", "style" to "$number$code"))
-                }
-            }
-        }
-        return categories
-    }
-
-    private fun StyleVitalsData.hasReversedRange(): Boolean =
-        listOf(ogMin to ogMax, fgMin to fgMax, abvMin to abvMax, ibuMin to ibuMax, ebcMin to ebcMax)
-            .any { [min, max] -> min != null && max != null && min > max }
-
     private fun duplicateVersion() = ResponseStatusException(HttpStatus.CONFLICT, backendText("backendVersionExists"))
 
     private fun notFound() = ResponseStatusException(HttpStatus.NOT_FOUND)
 
-    private fun invalid(message: String) = ResponseStatusException(HttpStatus.BAD_REQUEST, message)
 }

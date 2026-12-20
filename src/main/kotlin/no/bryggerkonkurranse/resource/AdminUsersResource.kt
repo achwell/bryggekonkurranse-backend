@@ -12,7 +12,6 @@ import no.bryggerkonkurranse.model.CompleteProfile
 import no.bryggerkonkurranse.model.JudgeActiveWrite
 import no.bryggerkonkurranse.model.LockedWrite
 import no.bryggerkonkurranse.model.OrganizationRole
-import no.bryggerkonkurranse.model.OrganizationMembershipWrite
 import no.bryggerkonkurranse.model.OrganizationSummary
 import no.bryggerkonkurranse.model.PagedList
 import no.bryggerkonkurranse.model.ProfileFields
@@ -22,7 +21,6 @@ import no.bryggerkonkurranse.repository.LocalAccountRepository
 import no.bryggerkonkurranse.repository.UserRepository
 import no.bryggerkonkurranse.model.Role as UserRole
 import no.bryggerkonkurranse.service.AccountRegistrationService
-import no.bryggerkonkurranse.service.OrganizationMembershipAdminService
 import org.springframework.http.CacheControl
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -49,24 +47,7 @@ class AdminUsersResource(
     private val accounts: LocalAccountRepository,
     private val users: UserRepository,
     private val registrations: AccountRegistrationService,
-    private val organizationMemberships: OrganizationMembershipAdminService,
 ) {
-    @GetMapping("/organizations/{organizationId}/memberships")
-    @Transactional(readOnly = true)
-    fun memberships(
-        @PathVariable organizationId: UUID,
-        authentication: Authentication,
-    ): List<OrganizationMembershipWrite> =
-        organizationMemberships.memberships(organizationId, (authentication.principal as SessionUser).userId)
-
-    @PutMapping("/organizations/{organizationId}/memberships")
-    @Transactional
-    fun setMembership(
-        @PathVariable organizationId: UUID,
-        @RequestBody body: OrganizationMembershipWrite,
-        authentication: Authentication,
-    ) = organizationMemberships.setMembership(organizationId, body, (authentication.principal as SessionUser).userId)
-
     @GetMapping
     @Operation(summary = "List users for administration")
     @Transactional(readOnly = true)
