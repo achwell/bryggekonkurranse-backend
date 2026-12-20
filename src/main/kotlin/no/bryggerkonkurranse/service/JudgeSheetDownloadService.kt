@@ -1,7 +1,6 @@
 package no.bryggerkonkurranse.service
 
 import no.bryggerkonkurranse.repository.JudgingRoundDetailsRepository
-import no.bryggerkonkurranse.repository.JudgingRoundQueryRepository
 import no.bryggerkonkurranse.entity.CompetitionResultRow
 import no.bryggerkonkurranse.entity.JudgingAssignment
 import no.bryggerkonkurranse.entity.PublishedReview
@@ -28,7 +27,6 @@ class JudgeSheetDownloadService(
     private val publications: CompetitionResultRepository,
     private val assignments: JudgingAssignmentRepository,
     private val users: UserRepository,
-    private val roundQueries: JudgingRoundQueryRepository,
     private val roundDetailRepository: JudgingRoundDetailsRepository,
     private val judgeNumbers: CompetitionJudgeNumberRepository,
     private val judgeSheetPdf: JudgeSheetPdf,

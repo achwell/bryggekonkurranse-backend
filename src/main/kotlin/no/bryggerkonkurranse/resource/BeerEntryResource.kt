@@ -12,7 +12,10 @@ import no.bryggerkonkurranse.model.EntryFieldOptions
 import no.bryggerkonkurranse.model.EntryStyleOption
 import no.bryggerkonkurranse.model.PagedList
 import no.bryggerkonkurranse.service.ListPageQuery
-import no.bryggerkonkurranse.service.BeerEntryService
+import no.bryggerkonkurranse.service.BeerEntryCreationService
+import no.bryggerkonkurranse.service.BeerEntryDeletionService
+import no.bryggerkonkurranse.service.BeerEntryUpdateService
+import no.bryggerkonkurranse.service.BeerEntryQueryService
 import org.springframework.http.CacheControl
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -33,7 +36,10 @@ import java.util.UUID
 @Tag(name = "Beer entries")
 @RequestMapping("$COMPETITIONS_API_PATH/{competitionId}/entries", version = AUTH_VERSION)
 class BeerEntryResource(
-    private val entries: BeerEntryService,
+    private val entryCreation: BeerEntryCreationService,
+    private val entryDeletion: BeerEntryDeletionService,
+    private val entryUpdates: BeerEntryUpdateService,
+    private val queries: BeerEntryQueryService,
 ) {
     @GetMapping
     @Operation(summary = "List beer entries in a competition")
@@ -44,7 +50,7 @@ class BeerEntryResource(
         ResponseEntity
             .ok()
             .cacheControl(CacheControl.noStore())
-            .body(entries.list(competitionId = competitionId, brewerId = authentication.userId))
+            .body(queries.list(competitionId = competitionId, brewerId = authentication.userId))
 
     @GetMapping("/page")
     @Operation(summary = "List a page of beer entries in a competition")
@@ -58,7 +64,7 @@ class BeerEntryResource(
         @RequestParam(defaultValue = "") search: String,
     ): ResponseEntity<PagedList<BeerEntryDetails>> =
         ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(
-            entries.listPage(
+            queries.listPage(
                 competitionId = competitionId,
                 brewerId = authentication.userId,
                 query = ListPageQuery(page, size, sort, direction, search),
@@ -70,7 +76,7 @@ class BeerEntryResource(
     fun listEntryStyles(
         @PathVariable competitionId: UUID,
         authentication: Authentication,
-    ): List<EntryStyleOption> = entries.listStyles(competitionId = competitionId, brewerId = authentication.userId)
+    ): List<EntryStyleOption> = queries.listStyles(competitionId = competitionId, brewerId = authentication.userId)
 
     @GetMapping("/styles/{styleId}/fields")
     @Operation(summary = "Get custom entry fields for a style")
@@ -80,7 +86,7 @@ class BeerEntryResource(
         @RequestParam(required = false) entryId: UUID?,
         authentication: Authentication,
     ): EntryFieldOptions =
-        entries.fieldOptions(
+        queries.fieldOptions(
             competitionId = competitionId,
             brewerId = authentication.userId,
             styleId = styleId,
@@ -94,7 +100,7 @@ class BeerEntryResource(
         @PathVariable competitionId: UUID,
         authentication: Authentication,
         @Valid @RequestBody body: BeerEntryWrite,
-    ): BeerEntryDetails = entries.create(competitionId = competitionId, brewerId = authentication.userId, body = body)
+    ): BeerEntryDetails = entryCreation.create(competitionId = competitionId, brewerId = authentication.userId, body = body)
 
     @PutMapping("/{entryId}")
     @Operation(summary = "Update a beer entry")
@@ -103,7 +109,7 @@ class BeerEntryResource(
         @PathVariable entryId: UUID,
         authentication: Authentication,
         @Valid @RequestBody body: BeerEntryWrite,
-    ): BeerEntryDetails = entries.update(competitionId = competitionId, brewerId = authentication.userId, entryId = entryId, body = body)
+    ): BeerEntryDetails = entryUpdates.update(competitionId = competitionId, brewerId = authentication.userId, entryId = entryId, body = body)
 
     @DeleteMapping("/{entryId}")
     @Operation(summary = "Delete a beer entry")
@@ -112,7 +118,7 @@ class BeerEntryResource(
         @PathVariable competitionId: UUID,
         @PathVariable entryId: UUID,
         authentication: Authentication,
-    ) = entries.delete(competitionId = competitionId, brewerId = authentication.userId, entryId = entryId)
+    ) = entryDeletion.delete(competitionId = competitionId, brewerId = authentication.userId, entryId = entryId)
 
     private val Authentication.userId: UUID
         get() = (principal as SessionUser).userId

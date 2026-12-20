@@ -131,7 +131,7 @@ class CompetitionListingService(
         archived: Boolean?,
     ): PagedList<CompetitionDetails> {
         val actor = user(actorId)
-        val memberships = actor.organizations
+        val memberships = actor.organizations.toSet()
         if (organizationId != null && !actor.isMaster() && memberships.none { it.organization.id == organizationId }) {
             throw ResponseStatusException(HttpStatus.FORBIDDEN)
         }
@@ -155,7 +155,7 @@ class CompetitionListingService(
             archived = archived,
             pageable = pageable,
         )
-        val ids = page.content
+        val ids = page.content.toList()
         val details = competitions.findDetailsByIds(ids).associateBy { checkNotNull(it.id) }
         val defaultId = guidelineSettings.defaultGuidelineId()
         val hasEntries = entries.findCompetitionIdsWithEntries(ids.toSet())

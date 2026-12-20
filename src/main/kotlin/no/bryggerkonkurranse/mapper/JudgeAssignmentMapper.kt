@@ -11,10 +11,7 @@ import no.bryggerkonkurranse.model.JudgeQualification
 import no.bryggerkonkurranse.model.JudgeReview
 import no.bryggerkonkurranse.model.JudgingRoundInfo
 import no.bryggerkonkurranse.model.StyleEntryFieldType
-import no.bryggerkonkurranse.service.formatJudgeNumber
-import no.bryggerkonkurranse.service.submittedFields
-import no.bryggerkonkurranse.service.styleCode
-import no.bryggerkonkurranse.service.toModel
+import no.bryggerkonkurranse.util.formatJudgeNumber
 import org.springframework.stereotype.Component
 
 @Component

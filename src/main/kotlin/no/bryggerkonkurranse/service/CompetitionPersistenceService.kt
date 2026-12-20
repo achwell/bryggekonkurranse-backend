@@ -6,7 +6,7 @@ import no.bryggerkonkurranse.mapper.toDetails
 import no.bryggerkonkurranse.model.CompetitionDetails
 import no.bryggerkonkurranse.repository.BeerEntryRepository
 import no.bryggerkonkurranse.repository.CompetitionRepository
-import no.bryggerkonkurranse.repository.JudgingPanelRepository
+import no.bryggerkonkurranse.repository.JudgingSiteRepository
 import no.bryggerkonkurranse.repository.JudgingProgressRepository
 import no.bryggerkonkurranse.repository.StyleGuidelineSettingsRepository
 import org.springframework.dao.DataIntegrityViolationException
@@ -19,7 +19,7 @@ class CompetitionPersistenceService(
     private val competitions: CompetitionRepository,
     private val entries: BeerEntryRepository,
     private val judgingProgress: JudgingProgressRepository,
-    private val judgingPanels: JudgingPanelRepository,
+    private val judgingSites: JudgingSiteRepository,
     private val guidelineSettings: StyleGuidelineSettingsRepository,
 ) {
     fun save(competition: Competition): CompetitionDetails {
@@ -34,7 +34,7 @@ class CompetitionPersistenceService(
 
     fun persist(competition: Competition, syncSites: Boolean = false): Competition =
         try {
-            competitions.saveAndFlush(competition).also { if (syncSites) judgingPanels.syncSites(checkNotNull(it.id)) }
+            competitions.saveAndFlush(competition).also { if (syncSites) judgingSites.syncSites(checkNotNull(it.id)) }
         } catch (exception: DataIntegrityViolationException) {
             throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendSelectedVersionsChanged"), exception)
         }

@@ -1,13 +1,12 @@
 package no.bryggerkonkurranse.service
 
 import no.bryggerkonkurranse.repository.JudgingRoundDetailsRepository
-import no.bryggerkonkurranse.repository.JudgingRoundQueryRepository
 import no.bryggerkonkurranse.configuration.backendText
 import no.bryggerkonkurranse.model.CompetitionDetails
 import no.bryggerkonkurranse.model.CompetitionWrite
 import no.bryggerkonkurranse.model.JudgingStage
 import no.bryggerkonkurranse.repository.BeerEntryRepository
-import no.bryggerkonkurranse.repository.JudgingPanelRepository
+import no.bryggerkonkurranse.repository.JudgingSiteRepository
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
@@ -19,9 +18,8 @@ import java.util.UUID
 class CompetitionUpdateService(
     private val competitionAccess: CompetitionAccessService,
     private val entries: BeerEntryRepository,
-    private val roundQueries: JudgingRoundQueryRepository,
     private val roundDetailRepository: JudgingRoundDetailsRepository,
-    private val judgingPanels: JudgingPanelRepository,
+    private val judgingSites: JudgingSiteRepository,
     private val styleSelection: CompetitionStyleSelectionService,
     private val statusPolicy: CompetitionStatusPolicy,
     private val editPolicy: CompetitionEditPolicy,
@@ -84,7 +82,7 @@ class CompetitionUpdateService(
         val removedVersions = competition.styleVersions.mapNotNull { it.id }.filterNot { it in selectedIds }
         if (removedVersions.isNotEmpty()) {
             val sitesWithRounds = rounds.map { it.siteId }.toSet()
-            if (judgingPanels.hasSiteForVersionsAndIds(competitionId = id, versionIds = removedVersions.toSet(), siteIds = sitesWithRounds)) {
+            if (judgingSites.hasSiteForVersionsAndIds(competitionId = id, versionIds = removedVersions.toSet(), siteIds = sitesWithRounds)) {
                 throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendVersionUsedByCompetition"))
             }
         }

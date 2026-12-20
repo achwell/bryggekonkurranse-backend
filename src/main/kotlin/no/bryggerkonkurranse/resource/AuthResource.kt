@@ -106,7 +106,7 @@ class AuthResource(
             organizationSummaries.removeIf { it.id == DEMO_ORGANIZATION_ID }
         }
         if (user.isMaster()) {
-            val known = organizationSummaries.mapTo(mutableSetOf()) { it.id }
+            val known = organizationSummaries.map { it.id }.toSet()
             val unknownOrganizations =
                 organizations.findAll().filter { it.id !in known && !(hasNonDemoMembership && it.id == DEMO_ORGANIZATION_ID) }
             unknownOrganizations.forEach { organization ->

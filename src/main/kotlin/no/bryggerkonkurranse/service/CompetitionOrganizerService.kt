@@ -51,7 +51,7 @@ class CompetitionOrganizerService(
         if (ids.size != body.organizerIds.size || competition.organizer?.id in ids) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, backendText("backendInvalidOrganizers"))
         }
-        val selected = users.findAllById(ids)
+        val selected = users.findAllById(ids).toList()
         val existing = competition.coOrganizers.map { it.id }.toSet()
         if (selected.size != ids.size || selected.any { user ->
                 user.organizations.none { membership -> membership.organization.id == competition.organization?.id && membership.role == OrganizationRole.ORGANIZER } && user.id !in existing

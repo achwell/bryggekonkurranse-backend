@@ -8,9 +8,7 @@ import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Size
 import tools.jackson.databind.PropertyNamingStrategies.SnakeCaseStrategy
 import tools.jackson.databind.annotation.JsonNaming
-import java.util.Locale
-
-internal fun normalizeEmail(email: String): String = email.trim().lowercase(Locale.ROOT)
+import no.bryggerkonkurranse.util.normalizeEmail
 
 @JsonNaming(SnakeCaseStrategy::class)
 @Schema(description = "Personopplysninger. Obligatoriske felt må fylles inn ved registrering og oppdatering.")

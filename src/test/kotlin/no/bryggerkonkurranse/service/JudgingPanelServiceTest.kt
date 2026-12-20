@@ -16,10 +16,11 @@ import no.bryggerkonkurranse.model.OrganizationRole
 import no.bryggerkonkurranse.repository.BeerEntryRepository
 import no.bryggerkonkurranse.repository.CompetitionJudgeNumberRepository
 import no.bryggerkonkurranse.repository.JudgingAssignmentRepository
+import no.bryggerkonkurranse.repository.JudgingPanelCommandRepository
 import no.bryggerkonkurranse.repository.JudgingPanelRepository
 import no.bryggerkonkurranse.repository.JudgingRoundCommandRepository
-import no.bryggerkonkurranse.repository.JudgingRoundQueryRepository
 import no.bryggerkonkurranse.repository.JudgingRoundDetailsRepository
+import no.bryggerkonkurranse.repository.JudgingSiteRepository
 import no.bryggerkonkurranse.repository.UserRepository
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -36,21 +37,24 @@ class JudgingPanelServiceTest {
         val judgeIds = listOf(UUID.randomUUID(), UUID.randomUUID())
         val panelSlot = slot<JudgingPanel>()
         val plan = mockk<JudgingRoundCommandRepository>(relaxed = true)
-        val panelRepository =
-            mockk<JudgingPanelRepository>(relaxed = true) {
+        val siteRepository =
+            mockk<JudgingSiteRepository>(relaxed = true) {
                 every { sites(competitionId) } returns emptyList()
                 every { ensureSiteForPanel(competitionId) } returns site
-                every { panels(competitionId) } returns emptyList()
+            }
+        val panelRepository = mockk<JudgingPanelRepository>(relaxed = true)
+        val panelCommands =
+            mockk<JudgingPanelCommandRepository>(relaxed = true) {
                 every { insertPanel(competitionId, capture(panelSlot)) } just runs
             }
-        val service = service(plan, panelRepository, judgeIds)
+        val service = service(plan, panelRepository, judgeIds, siteRepository, panelCommands)
 
         val created = service.createPanel(competitionId, actorId, JudgingPanelWrite("Panel", judgeIds))
 
         assertEquals(site.id, created.siteId)
         assertEquals(site.id, panelSlot.captured.siteId)
-        verify { panelRepository.updateSite(site.id, site.name, judgeIds.toSet()) }
-        verify { panelRepository.insertPanel(competitionId, any()) }
+        verify { siteRepository.updateSite(site.id, site.name, judgeIds.toSet()) }
+        verify { panelCommands.insertPanel(competitionId, any()) }
     }
 
     @Test
@@ -62,14 +66,19 @@ class JudgingPanelServiceTest {
         val judgeIds = listOf(UUID.randomUUID(), UUID.randomUUID())
         val updatedPanel = slot<JudgingPanel>()
         val plan = mockk<JudgingRoundCommandRepository>(relaxed = true)
+        val siteRepository = mockk<JudgingSiteRepository>(relaxed = true) {
+            every { site(competitionId, siteId) } returns JudgingSite(siteId, UUID.randomUUID(), 1, "Category", emptyList())
+        }
         val panelRepository =
             mockk<JudgingPanelRepository>(relaxed = true) {
                 every { panelForUpdate(competitionId, panel.id, "New name") } returns
                     JudgingPanelRepository.PanelWithNameConflict(panel, nameTaken = false)
-                every { site(competitionId, siteId) } returns JudgingSite(siteId, UUID.randomUUID(), 1, "Category", emptyList())
+            }
+        val panelCommands =
+            mockk<JudgingPanelCommandRepository>(relaxed = true) {
                 every { updatePanel(capture(updatedPanel)) } just runs
             }
-        val service = service(plan, panelRepository, judgeIds)
+        val service = service(plan, panelRepository, judgeIds, siteRepository, panelCommands)
 
         val updated =
             service.updatePanel(
@@ -91,15 +100,15 @@ class JudgingPanelServiceTest {
         val actorId = UUID.randomUUID()
         (val id, val judgeIds) = JudgingPanel(UUID.randomUUID(), UUID.randomUUID(), "Panel", listOf(UUID.randomUUID(), UUID.randomUUID()))
         val plan = mockk<JudgingRoundCommandRepository>(relaxed = true)
-        val panelRepository =
-            mockk<JudgingPanelRepository>(relaxed = true) {
+        val panelCommands =
+            mockk<JudgingPanelCommandRepository>(relaxed = true) {
                 every { deletePanel(competitionId, id) } returns 1
             }
-        val service = service(plan, panelRepository, judgeIds)
+        val service = service(plan, mockk(relaxed = true), judgeIds, panelCommands = panelCommands)
 
         service.deletePanel(competitionId, actorId, id)
 
-        verify { panelRepository.deletePanel(competitionId, id) }
+        verify { panelCommands.deletePanel(competitionId, id) }
     }
 
     @Test
@@ -128,9 +137,10 @@ class JudgingPanelServiceTest {
                 competitionAccess,
                 statusPolicy,
                 plan,
-                mockk<JudgingRoundQueryRepository>(relaxed = true),
                 mockk<JudgingRoundDetailsRepository>(relaxed = true),
+                mockk<JudgingSiteRepository>(relaxed = true),
                 mockk<JudgingPanelRepository>(relaxed = true),
+                mockk<JudgingPanelCommandRepository>(relaxed = true),
                 mockk<CompetitionJudgeNumberRepository>(relaxed = true),
                 mockk<BeerEntryRepository>(relaxed = true),
                 mockk<JudgingAssignmentRepository>(relaxed = true),
@@ -158,11 +168,13 @@ class JudgingPanelServiceTest {
                 }
             }
         val plan = mockk<JudgingRoundCommandRepository>(relaxed = true)
+        val siteRepository = mockk<JudgingSiteRepository>(relaxed = true) {
+            every { site(competitionId, siteId) } returns JudgingSite(siteId, UUID.randomUUID(), 1, "Category", emptyList())
+        }
         val panelRepository =
             mockk<JudgingPanelRepository>(relaxed = true) {
                 every { panelForUpdate(competitionId, panel.id, "Panel") } returns
                     JudgingPanelRepository.PanelWithNameConflict(panel, nameTaken = false)
-                every { site(competitionId, siteId) } returns JudgingSite(siteId, UUID.randomUUID(), 1, "Category", emptyList())
             }
         val users =
             mockk<UserRepository> {
@@ -184,9 +196,10 @@ class JudgingPanelServiceTest {
                 competitionAccess,
                 statusPolicy,
                 plan,
-                mockk<JudgingRoundQueryRepository>(relaxed = true),
                 mockk<JudgingRoundDetailsRepository>(relaxed = true),
+                siteRepository,
                 panelRepository,
+                mockk<JudgingPanelCommandRepository>(relaxed = true),
                 mockk<CompetitionJudgeNumberRepository>(relaxed = true),
                 mockk<BeerEntryRepository>(relaxed = true),
                 mockk<JudgingAssignmentRepository>(relaxed = true),
@@ -207,6 +220,8 @@ class JudgingPanelServiceTest {
         plan: JudgingRoundCommandRepository,
         panelRepository: JudgingPanelRepository,
         judgeIds: List<UUID>,
+        siteRepository: JudgingSiteRepository = mockk(relaxed = true),
+        panelCommands: JudgingPanelCommandRepository = mockk(relaxed = true),
     ): JudgingPanelService {
         val users =
             mockk<UserRepository> {
@@ -226,9 +241,10 @@ class JudgingPanelServiceTest {
             competitionAccess,
             statusPolicy,
             plan,
-            mockk<JudgingRoundQueryRepository>(relaxed = true),
             mockk<JudgingRoundDetailsRepository>(relaxed = true),
+            siteRepository,
             panelRepository,
+            panelCommands,
             mockk<CompetitionJudgeNumberRepository>(relaxed = true),
             mockk<BeerEntryRepository>(relaxed = true),
             mockk<JudgingAssignmentRepository>(relaxed = true),

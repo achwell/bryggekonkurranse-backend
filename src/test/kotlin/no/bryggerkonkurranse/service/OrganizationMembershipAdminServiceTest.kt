@@ -1,0 +1,89 @@
+package no.bryggerkonkurranse.service
+
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
+import no.bryggerkonkurranse.entity.Organization
+import no.bryggerkonkurranse.entity.OrganizationMembership
+import no.bryggerkonkurranse.entity.User
+import no.bryggerkonkurranse.model.OrganizationMembershipWrite
+import no.bryggerkonkurranse.model.OrganizationRole
+import no.bryggerkonkurranse.repository.OrganizationRepository
+import no.bryggerkonkurranse.repository.UserRepository
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Test
+import org.springframework.http.HttpStatus
+import org.springframework.web.server.ResponseStatusException
+import java.util.Optional
+import java.util.UUID
+
+class OrganizationMembershipAdminServiceTest {
+    @Test
+    fun `replaces organization roles for a member`() {
+        val organizationId = UUID.randomUUID()
+        val actorId = UUID.randomUUID()
+        val userId = UUID.randomUUID()
+        val organization = organization(organizationId)
+        val actor = mockk<User> {
+            every { isMaster() } returns true
+        }
+        val oldOrganization = organization(organizationId)
+        val user = mockk<User>(relaxed = true)
+        val memberships = mutableSetOf(OrganizationMembership(oldOrganization, user, OrganizationRole.JUDGE))
+        every { user.organizations } returns memberships
+        val users = mockk<UserRepository> {
+            every { findById(actorId) } returns Optional.of(actor)
+            every { lockById(userId) } returns user
+        }
+        val organizations = mockk<OrganizationRepository> {
+            every { findById(organizationId) } returns Optional.of(organization)
+        }
+        val service = OrganizationMembershipAdminService(users, organizations)
+
+        service.setMembership(
+            organizationId,
+            OrganizationMembershipWrite(userId, setOf(OrganizationRole.ADMIN)),
+            actorId,
+        )
+
+        assertEquals(setOf(OrganizationRole.ADMIN), memberships.mapNotNull { it.role }.toSet())
+        assertEquals(1, memberships.size)
+        assertEquals(organizationId, memberships.single().organization.id)
+    }
+
+    @Test
+    fun `denies membership changes by a non administrator`() {
+        val organizationId = UUID.randomUUID()
+        val actorId = UUID.randomUUID()
+        val actor = mockk<User> {
+            every { isMaster() } returns false
+            every { organizations } returns mutableSetOf()
+        }
+        val users = mockk<UserRepository> {
+            every { findById(actorId) } returns Optional.of(actor)
+        }
+        val organizations = mockk<OrganizationRepository> {
+            every { findById(organizationId) } returns Optional.of(organization(organizationId))
+        }
+        val service = OrganizationMembershipAdminService(users, organizations)
+
+        val failure =
+            assertThrows(ResponseStatusException::class.java) {
+                service.setMembership(
+                    organizationId,
+                    OrganizationMembershipWrite(UUID.randomUUID(), setOf(OrganizationRole.JUDGE)),
+                    actorId,
+                )
+            }
+
+        assertEquals(HttpStatus.FORBIDDEN, failure.statusCode)
+        verify(exactly = 0) { users.lockById(any()) }
+    }
+
+    private fun organization(id: UUID) =
+        mockk<Organization> {
+            every { this@mockk.id } returns id
+            every { locked } returns false
+        }
+}

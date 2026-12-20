@@ -11,7 +11,6 @@ import no.bryggerkonkurranse.model.PublishedRoundResults
 import no.bryggerkonkurranse.model.RankedBeerResult
 import no.bryggerkonkurranse.service.JudgingCategory
 import no.bryggerkonkurranse.service.judgeLabel
-import no.bryggerkonkurranse.service.toModel
 import org.springframework.stereotype.Component
 
 @Component

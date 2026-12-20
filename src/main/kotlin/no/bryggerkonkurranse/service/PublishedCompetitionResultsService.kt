@@ -1,5 +1,6 @@
 package no.bryggerkonkurranse.service
 
+import no.bryggerkonkurranse.mapper.toModel
 import no.bryggerkonkurranse.mapper.PublishedResultsMapper
 
 import no.bryggerkonkurranse.model.PublishedCompetitionResults

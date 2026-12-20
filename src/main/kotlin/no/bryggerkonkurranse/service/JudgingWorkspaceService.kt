@@ -1,7 +1,7 @@
 package no.bryggerkonkurranse.service
 
+import no.bryggerkonkurranse.mapper.toModel
 import no.bryggerkonkurranse.repository.JudgingRoundDetailsRepository
-import no.bryggerkonkurranse.repository.JudgingRoundQueryRepository
 import no.bryggerkonkurranse.entity.JudgingAssignment
 import no.bryggerkonkurranse.entity.User
 import no.bryggerkonkurranse.model.JudgeReview
@@ -17,6 +17,7 @@ import no.bryggerkonkurranse.repository.BeerEntryRepository
 import no.bryggerkonkurranse.repository.CompetitionJudgeNumberRepository
 import no.bryggerkonkurranse.repository.JudgingAssignmentRepository
 import no.bryggerkonkurranse.repository.JudgingPanelRepository
+import no.bryggerkonkurranse.repository.JudgingSiteRepository
 import no.bryggerkonkurranse.repository.UserRepository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -30,9 +31,9 @@ class JudgingWorkspaceService(
     private val entries: BeerEntryRepository,
     private val assignments: JudgingAssignmentRepository,
     private val users: UserRepository,
-    private val roundQueries: JudgingRoundQueryRepository,
     private val roundDetailRepository: JudgingRoundDetailsRepository,
     private val panelRepository: JudgingPanelRepository,
+    private val siteRepository: JudgingSiteRepository,
     private val judgeNumbers: CompetitionJudgeNumberRepository,
 ) {
     fun workspace(
@@ -40,7 +41,7 @@ class JudgingWorkspaceService(
         actorId: UUID,
     ): JudgingWorkspace {
         val competition = competitionAccess.manageableCompetition(id = competitionId, actorId = actorId, lock = false)
-        val sites = panelRepository.sites(competitionId)
+        val sites = siteRepository.sites(competitionId)
         val rounds = roundDetailRepository.rounds(competitionId)
         val information = roundInfo(sites = sites, rounds = rounds)
         val entriesInCompetition = entries.findAllByCompetitionIdOrderByNameAscIdAsc(competitionId)

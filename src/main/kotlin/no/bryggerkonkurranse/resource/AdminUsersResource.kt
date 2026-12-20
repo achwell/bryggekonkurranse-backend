@@ -6,23 +6,23 @@ import no.bryggerkonkurranse.configuration.ADMIN_USERS_API_PATH
 import no.bryggerkonkurranse.configuration.AUTH_VERSION
 import no.bryggerkonkurranse.configuration.SessionUser
 import no.bryggerkonkurranse.configuration.backendText
-import no.bryggerkonkurranse.entity.OrganizationMembership
 import no.bryggerkonkurranse.model.AdminUser
 import no.bryggerkonkurranse.model.AdminUserUpdate
 import no.bryggerkonkurranse.model.CompleteProfile
 import no.bryggerkonkurranse.model.JudgeActiveWrite
 import no.bryggerkonkurranse.model.LockedWrite
 import no.bryggerkonkurranse.model.OrganizationRole
+import no.bryggerkonkurranse.model.OrganizationMembershipWrite
 import no.bryggerkonkurranse.model.OrganizationSummary
 import no.bryggerkonkurranse.model.PagedList
 import no.bryggerkonkurranse.model.ProfileFields
 import no.bryggerkonkurranse.model.Registration
 import no.bryggerkonkurranse.model.Role
 import no.bryggerkonkurranse.repository.LocalAccountRepository
-import no.bryggerkonkurranse.repository.OrganizationRepository
 import no.bryggerkonkurranse.repository.UserRepository
 import no.bryggerkonkurranse.model.Role as UserRole
 import no.bryggerkonkurranse.service.AccountRegistrationService
+import no.bryggerkonkurranse.service.OrganizationMembershipAdminService
 import org.springframework.http.CacheControl
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -49,61 +49,23 @@ class AdminUsersResource(
     private val accounts: LocalAccountRepository,
     private val users: UserRepository,
     private val registrations: AccountRegistrationService,
-    private val organizations: OrganizationRepository,
+    private val organizationMemberships: OrganizationMembershipAdminService,
 ) {
-    data class MembershipWrite(
-        val userId: UUID,
-        val roles: Set<OrganizationRole>,
-        val member: Boolean = true,
-    )
-
     @GetMapping("/organizations/{organizationId}/memberships")
     @Transactional(readOnly = true)
     fun memberships(
         @PathVariable organizationId: UUID,
         authentication: Authentication,
-    ): List<MembershipWrite> {
-        requireOrganizationAdmin(orgId = organizationId, userId = (authentication.principal as SessionUser).userId)
-        return users.findAll().flatMap { user ->
-            user.organizations
-                .filter { it.organization.id == organizationId }
-                .groupBy { it.user.id }
-                .map { [userId, memberships] -> MembershipWrite(checkNotNull(userId), memberships.mapNotNull { it.role }.toSet(), true) }
-        }
-    }
+    ): List<OrganizationMembershipWrite> =
+        organizationMemberships.memberships(organizationId, (authentication.principal as SessionUser).userId)
 
     @PutMapping("/organizations/{organizationId}/memberships")
     @Transactional
     fun setMembership(
         @PathVariable organizationId: UUID,
-        @RequestBody body: MembershipWrite,
+        @RequestBody body: OrganizationMembershipWrite,
         authentication: Authentication,
-    ) {
-        requireOrganizationAdmin(orgId = organizationId, userId = (authentication.principal as SessionUser).userId)
-        val org = organizations.findById(organizationId).orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND) }
-        val user = users.lockById(body.userId) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
-        user.organizations.removeIf { it.organization.id == organizationId }
-        if (body.member) {
-            if (body.roles.isEmpty()) {
-                user.organizations.add(OrganizationMembership(organization = org, user = user, role = null))
-            } else {
-                body.roles.forEach { role -> user.organizations.add(OrganizationMembership(organization = org, user = user, role = role)) }
-            }
-        }
-    }
-
-    private fun requireOrganizationAdmin(
-        orgId: UUID,
-        userId: UUID,
-    ) {
-        val actor = users.findById(userId).orElseThrow { ResponseStatusException(HttpStatus.UNAUTHORIZED) }
-        val organization = organizations.findById(orgId).orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND) }
-        if (!actor.isMaster() &&
-            (organization.locked || actor.organizations.none { it.organization.id == orgId && it.role == OrganizationRole.ADMIN })
-        ) {
-            throw ResponseStatusException(HttpStatus.FORBIDDEN)
-        }
-    }
+    ) = organizationMemberships.setMembership(organizationId, body, (authentication.principal as SessionUser).userId)
 
     @GetMapping
     @Operation(summary = "List users for administration")

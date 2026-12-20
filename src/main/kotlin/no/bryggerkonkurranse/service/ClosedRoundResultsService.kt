@@ -1,7 +1,6 @@
 package no.bryggerkonkurranse.service
 
 import no.bryggerkonkurranse.repository.JudgingRoundDetailsRepository
-import no.bryggerkonkurranse.repository.JudgingRoundQueryRepository
 import no.bryggerkonkurranse.configuration.backendText
 import no.bryggerkonkurranse.model.ClosedRoundResults
 import no.bryggerkonkurranse.model.JudgingStage
@@ -16,7 +15,6 @@ import java.util.UUID
 @Transactional(readOnly = true)
 class ClosedRoundResultsService(
     private val entries: BeerEntryRepository,
-    private val roundQueries: JudgingRoundQueryRepository,
     private val roundDetailRepository: JudgingRoundDetailsRepository,
     private val judgeNumbers: CompetitionJudgeNumberRepository,
     private val ranking: ResultsRankingService,

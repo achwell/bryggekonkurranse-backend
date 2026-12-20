@@ -34,7 +34,7 @@ class JudgingPlanCopyRepository(
                     )
                 },
                 sourceCompetitionId.toString(),
-            )
+            ).toList()
         return sourceSites.associate { (val id, val versionId, val categoryNumber, val name) ->
             val targetId = UUID.randomUUID()
             jdbc.update(
@@ -75,7 +75,7 @@ class JudgingPlanCopyRepository(
                     )
                 },
                 sourceCompetitionId.toString(),
-            )
+            ).toList()
         return sourcePanels.associate { (val id, val siteId, val name) ->
             val targetId = UUID.randomUUID()
             val targetSiteId = siteId?.let(siteIds::get)

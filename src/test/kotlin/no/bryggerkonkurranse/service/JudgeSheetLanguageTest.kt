@@ -24,7 +24,7 @@ import java.util.UUID
 
 class JudgeSheetLanguageTest {
     private val messages = Messages()
-    private val renderer = JudgeSheetPdf(EnglishJudgeSheetPdf(messages), messages)
+    private val renderer = JudgeSheetPdf(NorwegianJudgeSheetPdf(messages), EnglishJudgeSheetPdf(messages))
     private val criterion = JudgeCriterion(4.0, "Detailed description", "Deduction reason")
     private val assessment =
         JudgeSheet(

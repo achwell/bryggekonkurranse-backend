@@ -79,7 +79,7 @@ class JudgingRoundDetailsRepository(
                         Triple(round, row.getString("round_entry_id")?.let(UUID::fromString), row.getString("round_site_name"))
                     },
                     *parameters,
-                )
+                ).toList()
         return rounds
             .groupBy { it.first.id }
             .values
