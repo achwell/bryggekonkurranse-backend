@@ -1,7 +1,6 @@
 package no.bryggerkonkurranse.service
 
 import no.bryggerkonkurranse.repository.JudgingRoundDetailsRepository
-import no.bryggerkonkurranse.repository.JudgingRoundQueryRepository
 import no.bryggerkonkurranse.configuration.backendText
 import no.bryggerkonkurranse.entity.Competition
 import no.bryggerkonkurranse.entity.JudgingAssignment
@@ -15,7 +14,9 @@ import no.bryggerkonkurranse.repository.BeerEntryRepository
 import no.bryggerkonkurranse.repository.CompetitionJudgeNumberRepository
 import no.bryggerkonkurranse.repository.JudgingAssignmentRepository
 import no.bryggerkonkurranse.repository.JudgingPanelRepository
+import no.bryggerkonkurranse.repository.JudgingPanelCommandRepository
 import no.bryggerkonkurranse.repository.JudgingRoundCommandRepository
+import no.bryggerkonkurranse.repository.JudgingSiteRepository
 import no.bryggerkonkurranse.repository.UserRepository
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
@@ -30,9 +31,10 @@ class JudgingPanelService(
     private val competitionAccess: CompetitionAccessService,
     private val statusPolicy: CompetitionStatusPolicy,
     private val roundCommands: JudgingRoundCommandRepository,
-    private val roundQueries: JudgingRoundQueryRepository,
     private val roundDetailRepository: JudgingRoundDetailsRepository,
+    private val siteRepository: JudgingSiteRepository,
     private val panelRepository: JudgingPanelRepository,
+    private val panelCommands: JudgingPanelCommandRepository,
     private val judgeNumbers: CompetitionJudgeNumberRepository,
     private val entries: BeerEntryRepository,
     private val assignments: JudgingAssignmentRepository,
@@ -46,18 +48,18 @@ class JudgingPanelService(
     ): JudgingSite {
         val competition = manageableCompetition(competitionId = competitionId, actorId = actorId)
         requireNotArchived(competition)
-        val site = panelRepository.site(competitionId = competitionId, siteId = siteId, activeOnly = true) ?: throw notFound()
+        val site = siteRepository.site(competitionId = competitionId, siteId = siteId, activeOnly = true) ?: throw notFound()
         val judgeIds = distinctIds(body.judgeIds)
         val judges = requireJudges(ids = judgeIds, organizationId = competition.organization?.id, requireActive = false)
 
-        val activeJudges = roundQueries.judgesAssignedToOpenRounds(competitionId = competitionId, siteId = siteId)
+        val activeJudges = assignments.findJudgeIdsAssignedToOpenRounds(competitionId = competitionId, siteId = siteId).map(UUID::fromString).toSet()
         if (!judgeIds.containsAll(activeJudges)) {
             throw conflict(backendText("backendJudgeHasOpenAssignment"))
         }
         if (judges.any { it.id !in site.judgeIds && !it.judgeActive }) {
             throw invalid(backendText("backendSelectJudgesRole"))
         }
-        panelRepository.updateSite(siteId = siteId, name = body.name.trim(), judges = judgeIds)
+        siteRepository.updateSite(siteId = siteId, name = body.name.trim(), judges = judgeIds)
         return site.copy(name = body.name.trim(), judgeIds = judgeIds.toList())
     }
 
@@ -71,19 +73,19 @@ class JudgingPanelService(
         val judgeIds = distinctIds(body.judgeIds)
         val name = body.name.trim()
         requireJudges(ids = judgeIds, organizationId = competition.organization?.id, minimum = 2)
-        val existingSites = if (body.siteId == null) panelRepository.sites(competitionId) else emptyList()
+        val existingSites = if (body.siteId == null) siteRepository.sites(competitionId) else emptyList()
         (val siteId = id, val name1 = name) = if (body.siteId != null) {
-            panelRepository.site(competitionId = competitionId, siteId = body.siteId) ?: throw notFound()
+            siteRepository.site(competitionId = competitionId, siteId = body.siteId) ?: throw notFound()
         } else {
-            existingSites.firstOrNull() ?: panelRepository.ensureSiteForPanel(competitionId)
+            existingSites.firstOrNull() ?: siteRepository.ensureSiteForPanel(competitionId)
             ?: throw invalid(backendText("backendSelectSiteCategory"))
         }
-        if (body.siteId == null && existingSites.isEmpty()) panelRepository.updateSite(siteId = siteId, name = name1, judges = judgeIds.toSet())
+        if (body.siteId == null && existingSites.isEmpty()) siteRepository.updateSite(siteId = siteId, name = name1, judges = judgeIds.toSet())
         if (panelRepository.panelNameTaken(competitionId = competitionId, name = name)) {
             throw conflict(backendText("backendPanelNameTaken"))
         }
         return JudgingPanel(id = UUID.randomUUID(), siteId = siteId, name = name, judgeIds = judgeIds.toList())
-            .also { panelRepository.insertPanel(competitionId = competitionId, panel = it) }
+            .also { panelCommands.insertPanel(competitionId = competitionId, panel = it) }
     }
 
     fun updatePanel(
@@ -97,7 +99,7 @@ class JudgingPanelService(
         val name = body.name.trim()
         (val current = panel, val nameTaken) = panelRepository.panelForUpdate(competitionId = competitionId, panelId = panelId, requestedName = name) ?: throw notFound()
         val requestedSiteId = body.siteId ?: current.siteId
-        val site = requestedSiteId?.let { id -> panelRepository.site(competitionId = competitionId, siteId = id) ?: throw notFound() }
+        val site = requestedSiteId?.let { id -> siteRepository.site(competitionId = competitionId, siteId = id) ?: throw notFound() }
         val judgeIds = distinctIds(body.judgeIds)
         val judges = requireJudges(ids = judgeIds, organizationId = competition.organization?.id, minimum = 2, requireActive = false)
         if (judges.any { it.id !in current.judgeIds && !it.judgeActive }) {
@@ -106,7 +108,7 @@ class JudgingPanelService(
         if (nameTaken) {
             throw conflict(backendText("backendPanelNameTaken"))
         }
-        return current.copy(siteId = site?.id, name = name, judgeIds = judgeIds.toList()).also(panelRepository::updatePanel)
+        return current.copy(siteId = site?.id, name = name, judgeIds = judgeIds.toList()).also(panelCommands::updatePanel)
     }
 
     fun deletePanel(
@@ -116,7 +118,7 @@ class JudgingPanelService(
     ) {
         val competition = manageableCompetition(competitionId = competitionId, actorId = actorId)
         requireNotArchived(competition)
-        if (panelRepository.deletePanel(competitionId = competitionId, panelId = panelId) == 0) throw notFound()
+        if (panelCommands.deletePanel(competitionId = competitionId, panelId = panelId) == 0) throw notFound()
     }
 
     fun assignPanel(
@@ -136,7 +138,7 @@ class JudgingPanelService(
         val panel = panelRepository.panel(competitionId = competitionId, panelId = panelId) ?: throw notFound()
         if (panel.siteId != null && panel.siteId != siteId) throw invalid(backendText("backendPanelNeedsTwoSiteJudges"))
         val judgeIds = panel.judgeIds.toSet()
-        val site = panelRepository.site(competitionId = competitionId, siteId = siteId) ?: throw notFound()
+        val site = siteRepository.site(competitionId = competitionId, siteId = siteId) ?: throw notFound()
         val judges = requireJudges(ids = judgeIds, organizationId = competition.organization?.id, minimum = 2, errorKey = "backendPanelNeedsTwoSiteJudges")
         if (!site.judgeIds.containsAll(judgeIds)) throw invalid(backendText("backendPanelNeedsTwoSiteJudges"))
 

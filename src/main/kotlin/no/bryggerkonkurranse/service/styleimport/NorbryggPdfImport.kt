@@ -57,10 +57,6 @@ internal fun norbryggPdf(
             activeStyle != null -> {
                 activeStyle!!.add(line)
             }
-
-            else -> {
-                Unit
-            }
         }
     }
     finishStyle()

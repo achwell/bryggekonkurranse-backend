@@ -11,6 +11,9 @@ import org.springframework.data.repository.query.Param
 import java.util.UUID
 
 interface BeerEntryRepository : JpaRepository<BeerEntry, UUID> {
+    @Query(value = "SELECT EXISTS(SELECT 1 FROM judging_round_entries WHERE entry_id = :entryId)", nativeQuery = true)
+    fun entryIsScheduled(@Param("entryId") entryId: UUID): Boolean
+
     @Query(
         """
         select e.id from BeerEntry e

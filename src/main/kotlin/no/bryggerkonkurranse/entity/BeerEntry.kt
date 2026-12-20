@@ -86,5 +86,5 @@ class BeerEntry(
     }
 
     @OneToMany(mappedBy = "entry")
-    var judgingAssignments: MutableSet<JudgingAssignment> = mutableSetOf()
+    var judgingAssignments: Set<JudgingAssignment> = emptySet()
 }

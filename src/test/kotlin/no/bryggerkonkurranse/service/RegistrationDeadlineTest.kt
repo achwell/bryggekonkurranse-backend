@@ -1,5 +1,7 @@
 package no.bryggerkonkurranse.service
 
+import no.bryggerkonkurranse.util.requireOpenRegistration
+
 import org.junit.jupiter.api.Assertions.assertDoesNotThrow
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows

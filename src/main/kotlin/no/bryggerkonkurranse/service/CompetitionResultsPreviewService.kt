@@ -1,7 +1,6 @@
 package no.bryggerkonkurranse.service
 
 import no.bryggerkonkurranse.repository.JudgingRoundDetailsRepository
-import no.bryggerkonkurranse.repository.JudgingRoundQueryRepository
 import no.bryggerkonkurranse.model.CompetitionResultsPreview
 import no.bryggerkonkurranse.model.RoundResultsPreview
 import no.bryggerkonkurranse.repository.BeerEntryRepository
@@ -15,7 +14,6 @@ class CompetitionResultsPreviewService(
     private val competitionAccess: CompetitionAccessService,
     private val statusPolicy: CompetitionStatusPolicy,
     private val entries: BeerEntryRepository,
-    private val roundQueries: JudgingRoundQueryRepository,
     private val roundDetailRepository: JudgingRoundDetailsRepository,
     private val ranking: ResultsRankingService,
 ) {

@@ -3,9 +3,9 @@ package no.bryggerkonkurranse.configuration
 import jakarta.servlet.DispatcherType
 import jakarta.servlet.http.HttpServletResponse
 import no.bryggerkonkurranse.model.OrganizationRole
-import no.bryggerkonkurranse.model.normalizeEmail
 import no.bryggerkonkurranse.repository.LocalAccountRepository
-import no.bryggerkonkurranse.service.credentialDigest
+import no.bryggerkonkurranse.util.credentialDigest
+import no.bryggerkonkurranse.util.normalizeEmail
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.http.HttpMethod

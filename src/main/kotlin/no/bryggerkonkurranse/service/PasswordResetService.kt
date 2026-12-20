@@ -3,22 +3,19 @@ package no.bryggerkonkurranse.service
 import no.bryggerkonkurranse.configuration.Messages
 import no.bryggerkonkurranse.configuration.backendText
 import no.bryggerkonkurranse.model.PasswordResetConfirmation
-import no.bryggerkonkurranse.model.normalizeEmail
 import no.bryggerkonkurranse.repository.LocalAccountRepository
 import no.bryggerkonkurranse.repository.UserRepository
+import no.bryggerkonkurranse.util.credentialDigest
+import no.bryggerkonkurranse.util.normalizeEmail
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.ApplicationEventPublisher
-import org.springframework.context.annotation.Bean
-import org.springframework.context.annotation.Configuration
 import org.springframework.http.HttpStatus
 import org.springframework.mail.MailException
 import org.springframework.mail.SimpleMailMessage
 import org.springframework.mail.javamail.JavaMailSender
 import org.springframework.scheduling.annotation.Async
-import org.springframework.scheduling.annotation.EnableAsync
-import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Component
 import org.springframework.stereotype.Service
@@ -27,34 +24,14 @@ import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.event.TransactionalEventListener
 import org.springframework.web.server.ResponseStatusException
 import java.net.URI
-import java.security.MessageDigest
 import java.security.SecureRandom
 import java.time.Duration
 import java.time.Instant
 import java.util.Base64
-import java.util.HexFormat
 import java.util.Locale
-import java.util.concurrent.ThreadPoolExecutor
-
-internal fun credentialDigest(value: String): String =
-    HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8)))
 
 private val resetLifetime = Duration.ofMinutes(30)
 private val requestCooldown = Duration.ofMinutes(2)
-
-@Configuration
-@EnableAsync
-class PasswordResetExecutorConfiguration {
-    @Bean
-    fun passwordResetExecutor() =
-        ThreadPoolTaskExecutor().apply {
-            corePoolSize = 2
-            maxPoolSize = 2
-            queueCapacity = 100
-            setThreadNamePrefix("password-reset-")
-            setRejectedExecutionHandler(ThreadPoolExecutor.DiscardPolicy())
-        }
-}
 
 @Service
 class PasswordResetService(
@@ -115,7 +92,7 @@ internal class PasswordResetEmail(
 class PasswordResetMailer(
     private val smtp: ObjectProvider<JavaMailSender>,
     private val messages: Messages,
-    @Value($$"${app.password-reset.from:}") private val from: String,
+    @Value($$"${app.password-reset.from:}") private val fromAddress: String,
     @Value($$"${app.public-url:}") publicUrl: String,
 ) {
     private val logger = LoggerFactory.getLogger(javaClass)
@@ -127,7 +104,7 @@ class PasswordResetMailer(
         }
 
     fun requireConfigured() {
-        if (appUrl == null || from.isBlank() || smtp.ifAvailable == null) {
+        if (appUrl == null || fromAddress.isBlank() || smtp.ifAvailable == null) {
             throw ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE)
         }
     }
@@ -138,7 +115,7 @@ class PasswordResetMailer(
         val url = appUrl ?: return
         val message =
             SimpleMailMessage().apply {
-                from = from
+                from = fromAddress
                 setTo(event.address)
                 subject = messages.text(event.locale, "backendPasswordResetEmailSubject")
                 text =

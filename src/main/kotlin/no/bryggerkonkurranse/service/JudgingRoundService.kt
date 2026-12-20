@@ -1,7 +1,6 @@
 package no.bryggerkonkurranse.service
 
 import no.bryggerkonkurranse.repository.JudgingRoundDetailsRepository
-import no.bryggerkonkurranse.repository.JudgingRoundQueryRepository
 import no.bryggerkonkurranse.configuration.backendText
 import no.bryggerkonkurranse.entity.Competition
 import no.bryggerkonkurranse.model.CompetitionStatus
@@ -9,8 +8,9 @@ import no.bryggerkonkurranse.model.JudgingRound
 import no.bryggerkonkurranse.model.JudgingRoundWrite
 import no.bryggerkonkurranse.repository.BeerEntryRepository
 import no.bryggerkonkurranse.repository.JudgingAssignmentRepository
-import no.bryggerkonkurranse.repository.JudgingPanelRepository
 import no.bryggerkonkurranse.repository.JudgingRoundCommandRepository
+import no.bryggerkonkurranse.repository.JudgingRoundInfoRepository
+import no.bryggerkonkurranse.repository.JudgingSiteRepository
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
@@ -24,9 +24,9 @@ class JudgingRoundService(
     private val competitionAccess: CompetitionAccessService,
     private val statusPolicy: CompetitionStatusPolicy,
     private val roundCommands: JudgingRoundCommandRepository,
-    private val roundQueries: JudgingRoundQueryRepository,
+    private val roundInfoRepository: JudgingRoundInfoRepository,
     private val roundDetailRepository: JudgingRoundDetailsRepository,
-    private val panelRepository: JudgingPanelRepository,
+    private val siteRepository: JudgingSiteRepository,
     private val roundValidator: JudgingRoundValidator,
     private val entries: BeerEntryRepository,
     private val assignments: JudgingAssignmentRepository,
@@ -38,9 +38,9 @@ class JudgingRoundService(
     ): JudgingRound {
         val competition = manageableCompetition(competitionId = competitionId, actorId = actorId)
         requireNotArchived(competition)
-        panelRepository.syncSites(competitionId)
+        siteRepository.syncSites(competitionId)
         (val id, val versionId1 = versionId, val categoryNumber) =
-            panelRepository.site(competitionId = competitionId, siteId = body.siteId, activeOnly = true) ?: throw notFound()
+            siteRepository.site(competitionId = competitionId, siteId = body.siteId, activeOnly = true) ?: throw notFound()
         val chosen = distinctIds(body.entryIds)
         val allEntries = entries.findAllByCompetitionIdOrderByNameAscIdAsc(competitionId)
         val competitionEntries =
@@ -78,12 +78,12 @@ class JudgingRoundService(
     ) {
         val competition = manageableCompetition(competitionId = competitionId, actorId = actorId)
         requireNotArchived(competition)
-        (val closed, val hasScoredAssignments) = roundQueries.roundPolicy(competitionId = competitionId, roundId = roundId) ?: throw notFound()
+        (val closed, val hasScoredAssignments) = roundInfoRepository.roundPolicy(competitionId = competitionId, roundId = roundId) ?: throw notFound()
         if (closed || hasScoredAssignments) {
             throw conflict(backendText("backendOnlyUnscoredRoundsDeletable"))
         }
         roundCommands.deleteRound(roundId)
-        panelRepository.syncSites(competitionId)
+        siteRepository.syncSites(competitionId)
     }
 
     fun closeRound(

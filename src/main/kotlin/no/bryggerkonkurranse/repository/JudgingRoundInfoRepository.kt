@@ -10,6 +10,35 @@ import java.util.UUID
 class JudgingRoundInfoRepository(
     private val jdbc: JdbcTemplate,
 ) {
+    data class RoundPolicy(
+        val closed: Boolean,
+        val panelManaged: Boolean,
+        val hasScoredAssignments: Boolean,
+    )
+
+    fun roundPolicy(competitionId: UUID, roundId: UUID): RoundPolicy? =
+        jdbc
+            .query(
+                """
+                SELECT r.closed, r.panel_managed,
+                    EXISTS (
+                        SELECT 1 FROM judging_assignments a
+                        WHERE a.round_id = r.id AND a.score IS NOT NULL
+                    ) AS has_scored_assignments
+                FROM judging_rounds r
+                WHERE r.competition_id = ? AND r.id = ?
+                """.trimIndent(),
+                { row, _ ->
+                    RoundPolicy(
+                        closed = row.getBoolean("closed"),
+                        panelManaged = row.getBoolean("panel_managed"),
+                        hasScoredAssignments = row.getBoolean("has_scored_assignments"),
+                    )
+                },
+                competitionId.toString(),
+                roundId.toString(),
+            ).firstOrNull()
+
     fun roundInfos(
         competitionId: UUID,
         roundIds: Set<UUID>,

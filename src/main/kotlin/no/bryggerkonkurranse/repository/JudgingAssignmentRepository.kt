@@ -12,6 +12,20 @@ import java.util.UUID
 interface JudgingAssignmentRepository : JpaRepository<JudgingAssignment, UUID> {
     @Query(
         value = """
+            SELECT DISTINCT a.judge_id
+            FROM judging_rounds r
+            JOIN judging_assignments a ON a.round_id = r.id
+            WHERE r.competition_id = :competitionId AND r.site_id = :siteId AND r.closed = FALSE
+        """,
+        nativeQuery = true,
+    )
+    fun findJudgeIdsAssignedToOpenRounds(
+        @Param("competitionId") competitionId: UUID,
+        @Param("siteId") siteId: UUID,
+    ): Set<String>
+
+    @Query(
+        value = """
             select a.id
             from judging_assignments a
             join beer_entries e on e.id = a.entry_id

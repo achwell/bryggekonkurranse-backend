@@ -20,15 +20,18 @@ import no.bryggerkonkurranse.repository.CompetitionJudgeNumberRepository
 import no.bryggerkonkurranse.repository.JudgingAssignmentRepository
 import no.bryggerkonkurranse.repository.JudgingPanelRepository
 import no.bryggerkonkurranse.repository.JudgingRoundCommandRepository
-import no.bryggerkonkurranse.repository.JudgingRoundQueryRepository
+import no.bryggerkonkurranse.repository.JudgingRoundInfoRepository
 import no.bryggerkonkurranse.repository.JudgingRoundDetailsRepository
+import no.bryggerkonkurranse.repository.JudgingSiteRepository
 import no.bryggerkonkurranse.service.CompetitionAccessService
 import no.bryggerkonkurranse.service.CompetitionStatusPolicy
 import no.bryggerkonkurranse.service.JudgingRoundService
 import org.apache.pdfbox.Loader
 import org.apache.pdfbox.text.PDFTextStripper
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.mock.web.MockHttpSession
@@ -278,6 +281,18 @@ class CompetitionOrganizerAccessTest {
                     roundId,
                     entryId,
                 )
+            val entryRepository = context.getBean(BeerEntryRepository::class.java)
+            assertTrue(entryRepository.entryIsScheduled(UUID.fromString(entryId)))
+            assertFalse(entryRepository.entryIsScheduled(UUID.randomUUID()))
+
+            val roundInfoRepository = context.getBean(JudgingRoundInfoRepository::class.java)
+            val initialRoundPolicy = roundInfoRepository.roundPolicy(UUID.fromString(competitionId), UUID.fromString(roundId))
+            assertEquals(false, initialRoundPolicy?.closed)
+            assertEquals(false, initialRoundPolicy?.panelManaged)
+            assertEquals(false, initialRoundPolicy?.hasScoredAssignments)
+
+            val assignmentRepository = context.getBean(JudgingAssignmentRepository::class.java)
+            assertTrue(assignmentRepository.findJudgeIdsAssignedToOpenRounds(UUID.fromString(competitionId), UUID.fromString(siteId)).isEmpty())
             val base = "/api/v1/competitions/$competitionId"
 
             fun getStatus(
@@ -612,21 +627,21 @@ class CompetitionOrganizerAccessTest {
             assertEquals(400, write(owner, "", """{"name":"Competition","preliminaryAdvances":0}"""))
             assertEquals(409, write(owner, "", """{"name":"Competition","judgingStages":["PRELIMINARY"]}"""))
 
-            val panelRepository =
-                object : JudgingPanelRepository(jdbc) {
+            val judgingSiteRepository =
+                object : JudgingSiteRepository(jdbc) {
                     override fun syncSites(competitionId: UUID) = Unit
                 }
+            val panelRepository = context.getBean(JudgingPanelRepository::class.java)
             val roundCommands = context.getBean(JudgingRoundCommandRepository::class.java)
-            val roundQueries = context.getBean(JudgingRoundQueryRepository::class.java)
             val roundDetails = context.getBean(JudgingRoundDetailsRepository::class.java)
             val service =
                 JudgingRoundService(
                     context.getBean(CompetitionAccessService::class.java),
                     context.getBean(CompetitionStatusPolicy::class.java),
                     roundCommands,
-                    roundQueries,
+                    roundInfoRepository,
                     roundDetails,
-                    panelRepository,
+                    judgingSiteRepository,
                     context.getBean(no.bryggerkonkurranse.service.JudgingRoundValidator::class.java),
                     context.getBean(BeerEntryRepository::class.java),
                     context.getBean(JudgingAssignmentRepository::class.java),
@@ -669,6 +684,11 @@ class CompetitionOrganizerAccessTest {
                 roundId,
                 42,
             )
+            assertEquals(
+                setOf(otherId),
+                assignmentRepository.findJudgeIdsAssignedToOpenRounds(UUID.fromString(competitionId), UUID.fromString(siteId)),
+            )
+            assertEquals(true, roundInfoRepository.roundPolicy(UUID.fromString(competitionId), UUID.fromString(roundId))?.hasScoredAssignments)
             jdbc.update("UPDATE judging_rounds SET closed = TRUE WHERE id = ?", roundId)
             transaction.executeWithoutResult {
                 val failure =
@@ -910,7 +930,7 @@ class CompetitionOrganizerAccessTest {
                     .response
             assertEquals(201, automaticPanelResponse.status)
             val automaticPanel = mapper.readTree(automaticPanelResponse.contentAsByteArray)
-            (val id, val judgeIds) = panelRepository.sites(automaticSiteCompetition).single()
+            (val id, val judgeIds) = judgingSiteRepository.sites(automaticSiteCompetition).single()
             assertEquals(id.toString(), automaticPanel.required("siteId").asString())
             assertEquals(panelJudgeIds.toSet(), judgeIds.toSet())
 

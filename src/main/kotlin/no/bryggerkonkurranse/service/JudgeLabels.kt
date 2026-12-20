@@ -1,8 +1,7 @@
 package no.bryggerkonkurranse.service
 
 import no.bryggerkonkurranse.entity.PublishedReview
-
-fun formatJudgeNumber(number: Int): String = number.toString().padStart(3, '0')
+import no.bryggerkonkurranse.util.formatJudgeNumber
 
 fun PublishedReview.judgeLabel(
     showJudgeNames: Boolean,

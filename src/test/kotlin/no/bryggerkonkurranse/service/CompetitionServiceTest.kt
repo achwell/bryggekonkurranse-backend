@@ -32,7 +32,7 @@ class CompetitionServiceTest {
             every { this@mockk.organization } returns organization
             every { coOrganizers } returns mutableSetOf()
         }
-        val access = accessService(actorId, actor, competition)
+        val access = accessService(actor, competition)
         assertSame(competition, access.manageableCompetition(UUID.randomUUID(), actorId))
     }
 
@@ -44,12 +44,12 @@ class CompetitionServiceTest {
             every { organization } returns Organization("Test", "123456789")
             every { coOrganizers } returns mutableSetOf(mockk<User> { every { id } returns actorId })
         }
-        assertSame(competition, accessService(actorId, actor, competition).manageableCompetition(UUID.randomUUID(), actorId))
+        assertSame(competition, accessService(actor, competition).manageableCompetition(UUID.randomUUID(), actorId))
 
         val outsiderId = UUID.randomUUID()
         val outsider = User("Outsider")
         val error = assertThrows(ResponseStatusException::class.java) {
-            accessService(outsiderId, outsider, competition).manageableCompetition(UUID.randomUUID(), outsiderId)
+            accessService(outsider, competition).manageableCompetition(UUID.randomUUID(), outsiderId)
         }
         assertEquals(HttpStatus.FORBIDDEN, error.statusCode)
     }
@@ -67,7 +67,7 @@ class CompetitionServiceTest {
         assertEquals(false, policy.canTransition(competition, CompetitionStatus.REGISTRATION))
     }
 
-    private fun accessService(actorId: UUID, actor: User, competition: Competition): CompetitionAccessService {
+    private fun accessService(actor: User, competition: Competition): CompetitionAccessService {
         val users = mockk<UserRepository> {
             every { lockWithRolesAndOrganizationsById(any()) } returns actor
             every { findWithRolesAndOrganizationsById(any()) } returns actor

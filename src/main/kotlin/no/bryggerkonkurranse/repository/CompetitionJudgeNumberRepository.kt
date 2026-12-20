@@ -46,8 +46,12 @@ class CompetitionJudgeNumberRepository(
             WHERE competition_id = ?
             """.trimIndent(),
             { row, _ -> row.getString("judge_id")?.let(UUID::fromString) to row.getInt("judge_number") },
-            *(listOf(competitionId.toString()) + requestedJudgeIds.map(UUID::toString) + competitionId.toString()).toTypedArray(),
-        )
+            *buildList {
+                add(competitionId.toString())
+                addAll(requestedJudgeIds.map(UUID::toString))
+                add(competitionId.toString())
+            }.toTypedArray(),
+        ).toList()
         val existing = rows.mapNotNull { [judgeId, number] -> judgeId?.let { it to number } }.toMap()
         val firstNumber = rows.first { it.first == null }.second + 1
         val additional = requestedJudgeIds.filterNot(existing::containsKey)
