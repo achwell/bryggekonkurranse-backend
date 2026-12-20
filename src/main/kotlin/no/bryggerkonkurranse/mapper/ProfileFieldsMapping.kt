@@ -1,7 +1,7 @@
-package no.bryggerkonkurranse.resource
+package no.bryggerkonkurranse.mapper
 
-import no.bryggerkonkurranse.model.ProfileFields
 import no.bryggerkonkurranse.entity.ProfileFields as StoredProfileFields
+import no.bryggerkonkurranse.model.ProfileFields
 
 internal fun StoredProfileFields.toModel() =
     ProfileFields(

@@ -198,7 +198,7 @@ class StyleGuidelineResource(
         edition: String?,
         defaultBjcpEdition: String? = null,
     ): InspectedImport {
-        if (file.size > 12L * 1024 * 1024) throw ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE)
+        if (file.size > 12L * 1024 * 1024) throw ResponseStatusException(HttpStatus.CONTENT_TOO_LARGE)
         val sourceEdition = edition?.trim()?.ifEmpty { null }
         if (sourceEdition != null && !Regex("[0-9]{4}").matches(sourceEdition)) throw unrecognizedGuidelines()
         val beverageType = guidelines.getGuideline(guidelineId).beverageType

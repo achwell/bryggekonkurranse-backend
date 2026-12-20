@@ -1,4 +1,4 @@
-package no.bryggerkonkurranse.service
+package no.bryggerkonkurranse.mapper
 
 import no.bryggerkonkurranse.entity.CompetitionResultPublication
 import no.bryggerkonkurranse.entity.CompetitionResultRow
@@ -9,11 +9,14 @@ import no.bryggerkonkurranse.model.PublishedCompetitionResults
 import no.bryggerkonkurranse.model.PublishedJudgeReview
 import no.bryggerkonkurranse.model.PublishedRoundResults
 import no.bryggerkonkurranse.model.RankedBeerResult
+import no.bryggerkonkurranse.service.JudgingCategory
+import no.bryggerkonkurranse.service.judgeLabel
+import no.bryggerkonkurranse.service.toModel
 import org.springframework.stereotype.Component
 
 @Component
 class PublishedResultsMapper {
-    internal fun toModel(
+    fun toModel(
         publication: CompetitionResultPublication,
         brewerId: java.util.UUID?,
         sharedCategories: Set<JudgingCategory>,

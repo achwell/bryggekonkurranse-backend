@@ -19,7 +19,7 @@ private const val AVATAR_SIZE = 512
 internal fun normalizeProfilePicture(file: MultipartFile): ByteArray {
     if (file.isEmpty) throw invalidImage()
     if (file.size > MAX_FILE_BYTES) {
-        throw ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, backendText("backendImageTooLarge"))
+        throw ResponseStatusException(HttpStatus.CONTENT_TOO_LARGE, backendText("backendImageTooLarge"))
     }
 
     val picture =

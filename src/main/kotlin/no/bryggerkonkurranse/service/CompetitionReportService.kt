@@ -1,5 +1,7 @@
 package no.bryggerkonkurranse.service
 
+import no.bryggerkonkurranse.mapper.PublishedResultsMapper
+
 import no.bryggerkonkurranse.configuration.backendText
 import no.bryggerkonkurranse.repository.CompetitionResultRepository
 import org.springframework.http.HttpStatus
@@ -12,7 +14,8 @@ import java.util.UUID
 @Service
 @Transactional(readOnly = true)
 class CompetitionReportService(
-    private val competitionService: CompetitionService,
+    private val competitionAccess: CompetitionAccessService,
+    private val statusPolicy: CompetitionStatusPolicy,
     private val publications: CompetitionResultRepository,
     private val publishedResultsMapper: PublishedResultsMapper,
     private val reportPdf: CompetitionReportPdf,
@@ -22,7 +25,7 @@ class CompetitionReportService(
         competitionId: UUID,
         actorId: UUID,
     ): CompetitionReportData {
-        val competition = competitionService.manageableCompetition(id = competitionId, actorId = actorId, lock = false)
+        val competition = competitionAccess.manageableCompetition(id = competitionId, actorId = actorId, lock = false)
         val publication = publications.findWithRowsByCompetitionId(competitionId) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
         val rows = publication.rows.filterNot { it.disqualified }.sortedWith(compareBy({ it.placing }, { it.entryId }))
         val results = publishedResultsMapper.toModel(publication = publication, brewerId = null, sharedCategories = emptySet())

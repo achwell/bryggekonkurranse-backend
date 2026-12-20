@@ -11,7 +11,11 @@ import no.bryggerkonkurranse.model.CompetitionOrganizers
 import no.bryggerkonkurranse.model.CompetitionOrganizersWrite
 import no.bryggerkonkurranse.model.CompetitionWrite
 import no.bryggerkonkurranse.model.PagedList
-import no.bryggerkonkurranse.service.CompetitionService
+import no.bryggerkonkurranse.service.CompetitionListingService
+import no.bryggerkonkurranse.service.CompetitionOrganizerService
+import no.bryggerkonkurranse.service.CompetitionDeletionService
+import no.bryggerkonkurranse.service.CompetitionCreationService
+import no.bryggerkonkurranse.service.CompetitionUpdateService
 import no.bryggerkonkurranse.service.ListPageQuery
 import org.springframework.http.CacheControl
 import org.springframework.http.HttpStatus
@@ -32,7 +36,11 @@ import java.util.UUID
 @RestController
 @RequestMapping(COMPETITIONS_API_PATH, version = AUTH_VERSION)
 class CompetitionResource(
-    private val competitions: CompetitionService,
+    private val competitionOrganizers: CompetitionOrganizerService,
+    private val competitionDeletion: CompetitionDeletionService,
+    private val competitionCreation: CompetitionCreationService,
+    private val competitionUpdate: CompetitionUpdateService,
+    private val competitionListings: CompetitionListingService,
 ) {
     @GetMapping
     @Operation(summary = "List competitions available to the current user")
@@ -43,7 +51,7 @@ class CompetitionResource(
         ResponseEntity
             .ok()
             .cacheControl(CacheControl.noStore())
-            .body(competitions.list(actorId = authentication.userId, organizationId = organizationId))
+            .body(competitionListings.list(actorId = authentication.userId, organizationId = organizationId))
 
     @GetMapping("/page")
     @Operation(summary = "List a page of competitions available to the current user")
@@ -58,7 +66,7 @@ class CompetitionResource(
         @RequestParam(defaultValue = "") search: String,
     ): ResponseEntity<PagedList<CompetitionDetails>> =
         ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(
-            competitions.listPage(
+            competitionListings.listPage(
                 actorId = authentication.userId,
                 organizationId = organizationId,
                 query = ListPageQuery(page, size, sort, direction, search),
@@ -75,12 +83,12 @@ class CompetitionResource(
         ResponseEntity
             .ok()
             .cacheControl(CacheControl.noStore())
-            .body(competitions.archiveAccess(actorId = authentication.userId, organizationId = organizationId))
+            .body(competitionListings.archiveAccess(actorId = authentication.userId, organizationId = organizationId))
 
     @GetMapping("/my-judge-assignments")
     @Operation(summary = "List competition ids with a judge assignment for the current user")
     fun listMyJudgeAssignments(authentication: Authentication): ResponseEntity<Set<UUID>> =
-        ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(competitions.judgeAssignmentCompetitionIds(authentication.userId))
+        ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(competitionListings.judgeAssignmentCompetitionIds(authentication.userId))
 
     @GetMapping("/{id}")
     @Operation(summary = "Get a competition")
@@ -88,7 +96,7 @@ class CompetitionResource(
         @PathVariable id: UUID,
         authentication: Authentication,
     ): ResponseEntity<CompetitionDetails> =
-        ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(competitions.get(id = id, actorId = authentication.userId))
+        ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(competitionListings.get(id = id, actorId = authentication.userId))
 
     @PostMapping
     @Operation(summary = "Create a competition")
@@ -96,7 +104,7 @@ class CompetitionResource(
     fun createCompetition(
         authentication: Authentication,
         @Valid @RequestBody body: CompetitionWrite,
-    ): CompetitionDetails = competitions.create(actorId = authentication.userId, body = body)
+    ): CompetitionDetails = competitionCreation.create(actorId = authentication.userId, body = body)
 
     @PutMapping("/{id}")
     @Operation(summary = "Update a competition")
@@ -104,7 +112,7 @@ class CompetitionResource(
         authentication: Authentication,
         @PathVariable id: UUID,
         @Valid @RequestBody body: CompetitionWrite,
-    ): CompetitionDetails = competitions.update(id = id, actorId = authentication.userId, body = body)
+    ): CompetitionDetails = competitionUpdate.update(id = id, actorId = authentication.userId, body = body)
 
     @DeleteMapping("/{id}")
     @Operation(summary = "Delete a competition")
@@ -112,7 +120,7 @@ class CompetitionResource(
     fun deleteCompetition(
         authentication: Authentication,
         @PathVariable id: UUID,
-    ) = competitions.delete(id = id, actorId = authentication.userId)
+    ) = competitionDeletion.delete(id = id, actorId = authentication.userId)
 
     @GetMapping("/{id}/organizers")
     @Operation(summary = "List organizers for a competition")
@@ -120,7 +128,7 @@ class CompetitionResource(
         authentication: Authentication,
         @PathVariable id: UUID,
     ): ResponseEntity<CompetitionOrganizers> =
-        ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(competitions.organizers(id = id, actorId = authentication.userId))
+        ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(competitionOrganizers.organizers(id = id, actorId = authentication.userId))
 
     @PutMapping("/{id}/organizers")
     @Operation(summary = "Replace the co-organizers for a competition")
@@ -129,7 +137,7 @@ class CompetitionResource(
         authentication: Authentication,
         @PathVariable id: UUID,
         @Valid @RequestBody body: CompetitionOrganizersWrite,
-    ) = competitions.updateOrganizers(id = id, actorId = authentication.userId, body = body)
+    ) = competitionOrganizers.updateOrganizers(id = id, actorId = authentication.userId, body = body)
 
     private val Authentication.userId: UUID
         get() = (principal as SessionUser).userId

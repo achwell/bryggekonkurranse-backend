@@ -10,8 +10,9 @@ import no.bryggerkonkurranse.model.CompetitionWrite
 import no.bryggerkonkurranse.model.JudgingPanel
 import no.bryggerkonkurranse.model.JudgingRound
 import no.bryggerkonkurranse.model.JudgingStage
-import no.bryggerkonkurranse.repository.JudgingPlanRepository
-import no.bryggerkonkurranse.service.CompetitionService
+import no.bryggerkonkurranse.repository.JudgingRoundCommandRepository
+import no.bryggerkonkurranse.service.CompetitionCreationService
+import no.bryggerkonkurranse.service.CompetitionUpdateService
 import no.bryggerkonkurranse.service.DemoDataResetJob
 import org.apache.pdfbox.Loader
 import org.apache.pdfbox.text.PDFTextStripper
@@ -117,7 +118,7 @@ class BryggetestEndToEndIT {
         withMariaDb { jdbcUrl, password ->
             startApplication(jdbcUrl, password, "test").use { context ->
                 val jdbc = context.getBean(JdbcTemplate::class.java)
-                val plans = context.getBean(JudgingPlanRepository::class.java)
+                val plans = context.getBean(JudgingRoundCommandRepository::class.java)
                 val versionId =
                     UUID.fromString(
                         jdbc.queryForObject("SELECT id FROM style_guideline_versions ORDER BY id LIMIT 1", String::class.java)!!,
@@ -248,7 +249,7 @@ class BryggetestEndToEndIT {
                     masterUserId,
                 )
                 val env = mapOf("MYSQL_PWD" to password, "E2E_MASTER_EMAIL" to masterEmail, "E2E_MASTER_PASSWORD" to masterPassword)
-                verifyCategorySelections(jdbc, context.getBean(CompetitionService::class.java), competitionId)
+                verifyCategorySelections(jdbc, context.getBean(CompetitionCreationService::class.java), context.getBean(CompetitionUpdateService::class.java), competitionId)
                 val rounds =
                     jdbc
                         .queryForList(
@@ -558,7 +559,8 @@ class BryggetestEndToEndIT {
 
     private fun verifyCategorySelections(
         jdbc: JdbcTemplate,
-        competitions: CompetitionService,
+        creator: CompetitionCreationService,
+        updater: CompetitionUpdateService,
         fixtureId: String,
     ) {
         val version =
@@ -581,11 +583,11 @@ class BryggetestEndToEndIT {
                 styleVersionIds = listOf(UUID.fromString(version)),
                 styleCategorySelections = listOf(CompetitionCategorySelection(UUID.fromString(version), listOf(1))),
             )
-        (val id, val styleVersions) = competitions.create(owner, restricted)
+        (val id, val styleVersions) = creator.create(owner, restricted)
         try {
             assertEquals(listOf(1), styleVersions.single().categoryNumbers)
             assertTrue(
-                competitions
+                updater
                     .update(
                         id,
                         owner,
@@ -605,7 +607,7 @@ class BryggetestEndToEndIT {
             }
             assertEquals(
                 listOf(1),
-                competitions
+                updater
                     .update(id, owner, restricted)
                     .styleVersions
                     .single()
