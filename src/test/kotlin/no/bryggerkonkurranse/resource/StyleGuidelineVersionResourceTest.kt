@@ -6,8 +6,6 @@ import io.mockk.verify
 import no.bryggerkonkurranse.configuration.STYLE_GUIDELINES_API_PATH
 import no.bryggerkonkurranse.model.StyleVersionDetails
 import no.bryggerkonkurranse.model.StyleVersionWrite
-import no.bryggerkonkurranse.service.StyleGuidelineImportService
-import no.bryggerkonkurranse.service.StyleGuidelineService
 import no.bryggerkonkurranse.service.StyleGuidelineVersionService
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -26,11 +24,7 @@ class StyleGuidelineVersionResourceTest {
         }
         val resource =
             StyleGuidelineVersionResource(
-                guidelines = mockk<StyleGuidelineService>(),
                 versions = versions,
-                imports = mockk<StyleGuidelineImportService>(),
-                validator = mockk(),
-                json = mockk(),
             )
 
         assertEquals(saved, resource.createStyleGuidelineVersion(guidelineId, body))
@@ -49,11 +43,7 @@ class StyleGuidelineVersionResourceTest {
         }
         val resource =
             StyleGuidelineVersionResource(
-                guidelines = mockk<StyleGuidelineService>(),
                 versions = versions,
-                imports = mockk<StyleGuidelineImportService>(),
-                validator = mockk(),
-                json = mockk(),
             )
 
         val response: ResponseEntity<StyleVersionDetails> = resource.getStyleGuidelineVersion(guidelineId, versionId)
