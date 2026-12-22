@@ -10,8 +10,9 @@ import no.bryggerkonkurranse.model.BeverageType
 import no.bryggerkonkurranse.model.StyleVersionDetails
 import no.bryggerkonkurranse.model.StyleVersionWrite
 import no.bryggerkonkurranse.service.StyleGuidelineImportService
+import no.bryggerkonkurranse.service.StyleGuidelineImportInspector
 import no.bryggerkonkurranse.service.StyleGuidelineService
-import no.bryggerkonkurranse.service.StyleGuidelineVersionService
+import no.bryggerkonkurranse.service.StyleGuidelineVersionQueryService
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertSame
@@ -19,7 +20,6 @@ import org.junit.jupiter.api.Test
 import org.springframework.http.HttpStatus
 import org.springframework.mock.web.MockMultipartFile
 import org.springframework.web.bind.annotation.PostMapping
-import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.server.ResponseStatusException
 import tools.jackson.databind.ObjectMapper
@@ -73,19 +73,17 @@ class StyleGuidelineImportResourceTest {
         assertEquals("$STYLE_GUIDELINES_API_PATH/{guidelineId}/versions", base)
         assertEquals("/import", methods.getValue("importStyleGuidelineVersion").getAnnotation(PostMapping::class.java).value.single())
         assertEquals("/import-preview", methods.getValue("previewStyleGuidelineImport").getAnnotation(PostMapping::class.java).value.single())
-        assertEquals("/{versionId}/source", methods.getValue("uploadStyleGuidelineVersionSource").getAnnotation(PutMapping::class.java).value.single())
     }
 
     private fun resource(
         guidelines: StyleGuidelineService = mockk(),
-        versions: StyleGuidelineVersionService = mockk(),
+        versions: StyleGuidelineVersionQueryService = mockk(),
         imports: StyleGuidelineImportService = mockk(),
     ) =
         StyleGuidelineImportResource(
-            guidelines = guidelines,
             versions = versions,
             imports = imports,
-            validator = Validation.buildDefaultValidatorFactory().validator,
+            inspector = StyleGuidelineImportInspector(guidelines, Validation.buildDefaultValidatorFactory().validator),
             json = ObjectMapper(),
         )
 

@@ -5,7 +5,7 @@ import io.mockk.mockk
 import io.mockk.verify
 import no.bryggerkonkurranse.configuration.COMPETITIONS_API_PATH
 import no.bryggerkonkurranse.configuration.SessionUser
-import no.bryggerkonkurranse.service.CompetitionReportService
+import no.bryggerkonkurranse.service.CompetitionJudgeSheetDownloadService
 import no.bryggerkonkurranse.service.JudgeSheetDownloadService
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -18,32 +18,39 @@ import java.util.UUID
 
 class CompetitionDownloadsResourceTest {
     @Test
-    fun `competition report csv is delegated and returned as an attachment`() {
+    fun `entry judge sheet still delegates to the entrant download service`() {
         val competitionId = UUID.randomUUID()
+        val entryId = UUID.randomUUID()
         val actorId = UUID.randomUUID()
-        val csv = byteArrayOf(1, 2, 3)
-        val reports = mockk<CompetitionReportService> {
-            every { downloadCsv(competitionId, actorId) } returns csv
+        val pdf = byteArrayOf(1, 2, 3)
+        val judgeSheets = mockk<JudgeSheetDownloadService> {
+            every { downloadJudgeSheets(competitionId, entryId, actorId, Locale.ENGLISH, null) } returns pdf
         }
-        val resource = CompetitionDownloadsResource(reports, mockk())
+        val resource = CompetitionDownloadsResource(judgeSheets, mockk())
 
-        val response = resource.downloadCompetitionReportCsv(competitionId, authentication(actorId))
+        val response =
+            resource.downloadJudgeSheets(
+                competitionId = competitionId,
+                entryId = entryId,
+                authentication = authentication(actorId),
+                lang = "en",
+                locale = Locale.FRENCH,
+                roundId = null,
+            )
 
-        assertArrayEquals(csv, response.body)
-        assertEquals(MediaType.parseMediaType("text/csv;charset=UTF-8"), response.headers.contentType)
-        assertEquals("attachment; filename=konkurranserapport-$competitionId.csv", response.headers.getFirst("Content-Disposition"))
-        verify { reports.downloadCsv(competitionId, actorId) }
+        assertArrayEquals(pdf, response.body)
+        verify { judgeSheets.downloadJudgeSheets(competitionId, entryId, actorId, Locale.ENGLISH, null) }
     }
 
     @Test
-    fun `competition judge sheet honors requested language and preserves the download route`() {
+    fun `competition judge sheet honors requested language and is delegated to organizer download service`() {
         val competitionId = UUID.randomUUID()
         val actorId = UUID.randomUUID()
-        val pdf = byteArrayOf(4, 5, 6)
-        val judgeSheets = mockk<JudgeSheetDownloadService> {
+        val pdf = byteArrayOf(8, 9, 10)
+        val competitionJudgeSheets = mockk<CompetitionJudgeSheetDownloadService> {
             every { downloadCompetitionJudgeSheets(competitionId, actorId, Locale.ENGLISH) } returns pdf
         }
-        val resource = CompetitionDownloadsResource(mockk(), judgeSheets)
+        val resource = CompetitionDownloadsResource(mockk(), competitionJudgeSheets)
 
         val response =
             resource.downloadCompetitionJudgeSheets(
@@ -57,7 +64,7 @@ class CompetitionDownloadsResourceTest {
         assertEquals(MediaType.APPLICATION_PDF, response.headers.contentType)
         assertEquals("attachment; filename=\"dommerskjema-konkurranse-$competitionId.pdf\"", response.headers.getFirst("Content-Disposition"))
         assertEquals("$COMPETITIONS_API_PATH/{competitionId}/results", route())
-        verify { judgeSheets.downloadCompetitionJudgeSheets(competitionId, actorId, Locale.ENGLISH) }
+        verify { competitionJudgeSheets.downloadCompetitionJudgeSheets(competitionId, actorId, Locale.ENGLISH) }
     }
 
     private fun authentication(userId: UUID): Authentication {

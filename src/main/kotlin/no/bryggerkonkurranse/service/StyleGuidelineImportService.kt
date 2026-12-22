@@ -19,6 +19,7 @@ import java.util.UUID
 @Transactional(readOnly = true)
 class StyleGuidelineImportService(
     private val versions: StyleGuidelineVersionService,
+    private val versionQueries: StyleGuidelineVersionQueryService,
     private val sources: StyleVersionSourceRepository,
 ) {
     @Transactional
@@ -47,8 +48,8 @@ class StyleGuidelineImportService(
         positionalCodes: Boolean,
         choices: Map<String, StyleImportChoice> = emptyMap(),
     ): StyleGuidelineImportReview {
-        val previous = versions.summaries(guidelineId).firstOrNull()
-        val stored = previous?.let { versions.getVersion(guidelineId = guidelineId, versionId = it.id) }
+        val previous = versionQueries.summaries(guidelineId).firstOrNull()
+        val stored = previous?.let { versionQueries.getVersion(guidelineId = guidelineId, versionId = it.id) }
         val source = previous?.let { sources.find(it.id) }
         return StyleGuidelineImportReview(
             previous = previous,
@@ -61,7 +62,7 @@ class StyleGuidelineImportService(
                     choices = choices,
                     importSource = source?.imported,
                 ),
-            revision = versions.digest(listOf(stored, source, body, positionalCodes)),
+            revision = versionQueries.digest(listOf(stored, source, body, positionalCodes)),
             previousSourceAvailable = source != null,
         )
     }

@@ -38,6 +38,30 @@ class CompetitionStatusPolicyTest {
         verify(exactly = 0) { progress.hasJudgingBeenDone(any()) }
     }
 
+    @Test
+    fun `does not start judging before flights are ready`() {
+        val competitionId = UUID.randomUUID()
+        val competition = competition(competitionId, CompetitionStatus.REGISTRATION)
+        val progress = mockk<JudgingProgressRepository> {
+            every { readyForJudging(competitionId) } returns false
+        }
+        val policy = CompetitionStatusPolicy(mockk(), progress)
+
+        assertFalse(policy.canTransition(competition, CompetitionStatus.JUDGING))
+    }
+
+    @Test
+    fun `starts judging when flights exist and every entry is placed`() {
+        val competitionId = UUID.randomUUID()
+        val competition = competition(competitionId, CompetitionStatus.REGISTRATION)
+        val progress = mockk<JudgingProgressRepository> {
+            every { readyForJudging(competitionId) } returns true
+        }
+        val policy = CompetitionStatusPolicy(mockk(), progress)
+
+        assertTrue(policy.canTransition(competition, CompetitionStatus.JUDGING))
+    }
+
     private fun competition(id: UUID, status: CompetitionStatus) =
         mockk<Competition> {
             every { this@mockk.id } returns id

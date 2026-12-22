@@ -8,13 +8,11 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.tags.Tag
 import no.bryggerkonkurranse.configuration.AUTH_VERSION
 import no.bryggerkonkurranse.configuration.COMPETITIONS_API_PATH
-import no.bryggerkonkurranse.configuration.SessionUser
-import no.bryggerkonkurranse.service.CompetitionReportService
+import no.bryggerkonkurranse.service.CompetitionJudgeSheetDownloadService
 import no.bryggerkonkurranse.service.JudgeSheetDownloadService
-import org.springframework.http.CacheControl
-import org.springframework.http.ContentDisposition
-import org.springframework.http.HttpHeaders
-import org.springframework.http.HttpStatus
+import no.bryggerkonkurranse.util.pdfAttachment
+import no.bryggerkonkurranse.util.pdfLocale
+import no.bryggerkonkurranse.util.userId
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.security.core.Authentication
@@ -30,8 +28,8 @@ import java.util.UUID
 @Tag(name = "Competition downloads")
 @RequestMapping("$COMPETITIONS_API_PATH/{competitionId}/results", version = AUTH_VERSION)
 class CompetitionDownloadsResource(
-    private val reports: CompetitionReportService,
     private val judgeSheets: JudgeSheetDownloadService,
+    private val competitionJudgeSheets: CompetitionJudgeSheetDownloadService,
 ) {
     @GetMapping("/{entryId}/judge-sheets.pdf", produces = [MediaType.APPLICATION_PDF_VALUE])
     @Operation(summary = "Download judge sheets for an entry")
@@ -60,33 +58,6 @@ class CompetitionDownloadsResource(
             "dommerskjema-$entryId.pdf",
         )
 
-    @GetMapping("/rounds/{roundId}/{entryId}/judge-sheets.pdf", produces = [MediaType.APPLICATION_PDF_VALUE])
-    @Operation(summary = "Download judge sheets for an entry in a round")
-    @ApiResponse(
-        responseCode = "200",
-        description = "Own judge sheets from a closed round",
-        content = [Content(mediaType = MediaType.APPLICATION_PDF_VALUE, schema = Schema(type = "string", format = "binary"))],
-    )
-    fun downloadClosedRoundJudgeSheets(
-        @PathVariable competitionId: UUID,
-        @PathVariable roundId: UUID,
-        @PathVariable entryId: UUID,
-        authentication: Authentication,
-        @Parameter(description = "PDF language; defaults to Accept-Language", schema = Schema(allowableValues = ["nb", "en"]))
-        @RequestParam(name = "lang", required = false) lang: String?,
-        locale: Locale,
-    ): ResponseEntity<ByteArray> =
-        pdfAttachment(
-            judgeSheets.downloadClosedRoundJudgeSheets(
-                competitionId = competitionId,
-                roundId = roundId,
-                entryId = entryId,
-                actorId = authentication.userId,
-                locale = pdfLocale(lang = lang, locale = locale),
-            ),
-            "dommerskjema-$entryId.pdf",
-        )
-
     @GetMapping("/judge-sheets.pdf", produces = [MediaType.APPLICATION_PDF_VALUE])
     @Operation(summary = "Download judge sheets for the competition")
     @ApiResponse(
@@ -102,7 +73,7 @@ class CompetitionDownloadsResource(
         locale: Locale,
     ): ResponseEntity<ByteArray> =
         pdfAttachment(
-            judgeSheets.downloadCompetitionJudgeSheets(
+            competitionJudgeSheets.downloadCompetitionJudgeSheets(
                 competitionId = competitionId,
                 actorId = authentication.userId,
                 locale = pdfLocale(lang = lang, locale = locale),
@@ -110,72 +81,4 @@ class CompetitionDownloadsResource(
             "dommerskjema-konkurranse-$competitionId.pdf",
         )
 
-    @GetMapping("/report.pdf", produces = [MediaType.APPLICATION_PDF_VALUE])
-    fun downloadCompetitionReport(
-        @PathVariable competitionId: UUID,
-        authentication: Authentication,
-        locale: Locale,
-    ): ResponseEntity<ByteArray> =
-        pdfAttachment(
-            reports.downloadPdf(competitionId = competitionId, actorId = authentication.userId, locale = locale),
-            "konkurranserapport-$competitionId.pdf",
-        )
-
-    @GetMapping("/report.csv", produces = ["text/csv"])
-    fun downloadCompetitionReportCsv(
-        @PathVariable competitionId: UUID,
-        authentication: Authentication,
-    ): ResponseEntity<ByteArray> =
-        ResponseEntity
-            .ok()
-            .cacheControl(
-                CacheControl.noStore(),
-            ).header(
-                HttpHeaders.CONTENT_DISPOSITION,
-                "attachment; filename=konkurranserapport-$competitionId.csv",
-            ).contentType(MediaType.parseMediaType("text/csv;charset=UTF-8"))
-            .body(reports.downloadCsv(competitionId = competitionId, actorId = authentication.userId))
-
-    private fun pdfLocale(
-        lang: String?,
-        locale: Locale,
-    ): Locale =
-        when (lang) {
-            null -> {
-                locale
-            }
-
-            "nb" -> {
-                Locale.forLanguageTag("nb")
-            }
-
-            "en" -> {
-                Locale.ENGLISH
-            }
-
-            else -> {
-                throw org.springframework.web.server
-                    .ResponseStatusException(HttpStatus.BAD_REQUEST)
-            }
-        }
-
-    private fun pdfAttachment(
-        pdf: ByteArray,
-        filename: String,
-    ): ResponseEntity<ByteArray> =
-        ResponseEntity
-            .ok()
-            .contentType(MediaType.APPLICATION_PDF)
-            .cacheControl(CacheControl.noStore())
-            .header(
-                HttpHeaders.CONTENT_DISPOSITION,
-                ContentDisposition
-                    .attachment()
-                    .filename(filename)
-                    .build()
-                    .toString(),
-            ).body(pdf)
-
-    private val Authentication.userId: UUID
-        get() = (principal as SessionUser).userId
 }

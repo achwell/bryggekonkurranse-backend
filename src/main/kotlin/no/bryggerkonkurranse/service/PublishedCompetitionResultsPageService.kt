@@ -1,0 +1,51 @@
+package no.bryggerkonkurranse.service
+
+import no.bryggerkonkurranse.mapper.toRankedResult
+import no.bryggerkonkurranse.model.PagedList
+import no.bryggerkonkurranse.model.RankedBeerResult
+import no.bryggerkonkurranse.repository.CompetitionResultRepository
+import no.bryggerkonkurranse.repository.CompetitionResultRowRepository
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+import java.util.UUID
+
+@Service
+@Transactional(readOnly = true)
+class PublishedCompetitionResultsPageService(
+    private val competitionAccess: CompetitionAccessService,
+    private val publications: CompetitionResultRepository,
+    private val resultRows: CompetitionResultRowRepository,
+) {
+    fun getPublishedPage(
+        competitionId: UUID,
+        actorId: UUID,
+        page: Int,
+        size: Int,
+        search: String,
+        sort: String,
+        direction: String,
+    ): PagedList<RankedBeerResult> {
+        competitionAccess.visibleCompetition(id = competitionId, actorId = actorId)
+        if (publications.findByCompetitionId(competitionId) == null) {
+            return PagedList(emptyList(), page.coerceAtLeast(0), size.coerceIn(1, 100), 0, 0)
+        }
+        val query = PublishedResultPageQuery.create(page, size, search, sort, direction)
+        val result = resultRows.findResultIdsPage(
+            competitionId = competitionId,
+            search = query.search,
+            sort = query.sort,
+            descending = query.descending,
+            pageable = query.pageable,
+        )
+        if (result.isEmpty) return PagedList(emptyList(), result.number, result.size, result.totalElements, result.totalPages)
+        val rows = resultRows.findAllById(result.content).associateBy { checkNotNull(it.id) }
+        return PagedList(
+            items = result.content.mapNotNull(rows::get).map { it.toRankedResult() },
+            page = result.number,
+            size = result.size,
+            totalItems = result.totalElements,
+            totalPages = result.totalPages,
+        )
+    }
+
+}

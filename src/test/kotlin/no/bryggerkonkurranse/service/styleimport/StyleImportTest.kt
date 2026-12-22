@@ -10,7 +10,7 @@ import org.xml.sax.SAXException
 class StyleImportTest {
     @Test
     fun `keeps Norbrygg vital columns separate and treats NaN as missing`() {
-        val vitals = parseNorbryggVitals("1080– 1018–1032 8,0–NaN 50–100 25–60")
+        val vitals = NorbryggVitalsParser.parse("1080– 1018–1032 8,0–NaN 50–100 25–60")
         assertEquals(1080.0, vitals?.ogMin)
         assertEquals(null, vitals?.ogMax)
         assertEquals(1018.0, vitals?.fgMin)

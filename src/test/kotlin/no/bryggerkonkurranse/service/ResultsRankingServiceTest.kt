@@ -12,21 +12,21 @@ class ResultsRankingServiceTest {
     fun `compares averages without rounding and prioritizes later stages`() {
         val beer = io.mockk.mockk<BeerEntry>(relaxed = true)
         val lowerAverage =
-            ResultsRankingService.ScoredBeer(
+            ScoredBeer(
                 beer,
                 JudgingStage.CATEGORY_FINAL,
                 listOf(PublishedReview(39, null), PublishedReview(40, null)),
                 listOf(PublishedReview(39, null), PublishedReview(40, null)),
             )
         val higherAverage =
-            ResultsRankingService.ScoredBeer(
+            ScoredBeer(
                 beer,
                 JudgingStage.CATEGORY_FINAL,
                 listOf(PublishedReview(40, null), PublishedReview(40, null)),
                 listOf(PublishedReview(40, null), PublishedReview(40, null)),
             )
         val overallFinal =
-            ResultsRankingService.ScoredBeer(
+            ScoredBeer(
                 beer,
                 JudgingStage.OVERALL_FINAL,
                 listOf(PublishedReview(30, null)),
@@ -45,10 +45,10 @@ class ResultsRankingServiceTest {
         val firstBeer = io.mockk.mockk<BeerEntry> { io.mockk.every { id } returns firstId }
         val secondBeer = io.mockk.mockk<BeerEntry> { io.mockk.every { id } returns secondId }
         val score = listOf(PublishedReview(40, null))
-        val first = ResultsRankingService.ScoredBeer(firstBeer, JudgingStage.CATEGORY_FINAL, score, score)
-        val second = ResultsRankingService.ScoredBeer(secondBeer, JudgingStage.CATEGORY_FINAL, score, score)
+        val first = ScoredBeer(firstBeer, JudgingStage.CATEGORY_FINAL, score, score)
+        val second = ScoredBeer(secondBeer, JudgingStage.CATEGORY_FINAL, score, score)
 
-        val ranked = ResultsRankingService().rankedBeers(listOf(first, second))
+        val ranked = BeerRankingPositionService().rank(listOf(first, second))
 
         assertEquals(listOf(1, 1), ranked.map { it.position })
         assertEquals(setOf(firstId, secondId), ranked.map { it.scored.entry.id }.toSet())

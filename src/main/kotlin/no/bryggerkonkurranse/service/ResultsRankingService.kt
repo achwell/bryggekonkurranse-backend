@@ -1,17 +1,16 @@
 package no.bryggerkonkurranse.service
 
-import no.bryggerkonkurranse.mapper.toModel
 import no.bryggerkonkurranse.entity.BeerEntry
 import no.bryggerkonkurranse.entity.JudgingAssignment
 import no.bryggerkonkurranse.entity.PublishedReview
 import no.bryggerkonkurranse.model.JudgingRound
-import no.bryggerkonkurranse.model.JudgingStage
-import no.bryggerkonkurranse.model.RankedBeerResult
 import org.springframework.stereotype.Service
 import java.util.UUID
 
 @Service
-class ResultsRankingService {
+class ResultsRankingService(
+    private val positions: BeerRankingPositionService,
+) {
     internal fun rank(
         judgingRounds: List<JudgingRound>,
         allBeers: List<BeerEntry>,
@@ -48,7 +47,7 @@ class ResultsRankingService {
                 ScoredBeer(entry = beer, stage = stage, reviews = reviews, rankingReviews = rankingReviews)
             }
         return Ranking(
-            rankedBeers(beers = scoredBeers),
+            positions.rank(beers = scoredBeers),
             beers.size - scoredBeers.size,
             beers.sumOf { beer -> assignmentsByEntry[checkNotNull(beer.id)].orEmpty().count { it.score == null } },
         )
@@ -95,79 +94,4 @@ class ResultsRankingService {
         judgeNumbers[judge.id],
     )
 
-    internal fun rankedBeers(beers: List<ScoredBeer>): List<RankedBeer> {
-        val sorted =
-            beers.sortedWith { a, b ->
-                b.compareRank(a).takeIf { it != 0 }
-                    ?: checkNotNull(a.entry.id).compareTo(checkNotNull(b.entry.id))
-            }
-        var position = 0
-        return sorted.mapIndexed { index, scored ->
-            if (index == 0 ||
-                scored.compareRank(sorted[index - 1]) != 0
-            ) {
-                position = index + 1
-            }
-            RankedBeer(position = position, scored = scored)
-        }
-    }
-
-    data class Ranking(
-        val ranked: List<RankedBeer>,
-        val unscored: Int,
-        val pending: Int,
-    )
-
-    data class RankedBeer(
-        val position: Int,
-        val scored: ScoredBeer,
-    ) {
-        fun toModel() =
-            RankedBeerResult(
-                checkNotNull(scored.entry.id),
-                position,
-                scored.entry.name,
-                scored.entry.style.toModel(),
-                scored.displayAverage(),
-                scored.rankingReviews.size,
-                scored.stage,
-                scored.entry.brewer.breweryDisplayName(),
-            )
-    }
-
-    data class ScoredBeer(
-        val entry: BeerEntry,
-        val stage: JudgingStage?,
-        val reviews: List<PublishedReview>,
-        val rankingReviews: List<PublishedReview>,
-    ) {
-        private val score = ReviewScore(rankingReviews)
-
-        fun compareRank(other: ScoredBeer): Int {
-            val order = (stage?.ordinal ?: -1).compareTo(other.stage?.ordinal ?: -1)
-            return if (order !=
-                0
-            ) {
-                order
-            } else {
-                score.compareTo(other.score)
-            }
-        }
-
-        fun displayAverage() = score.displayAverage()
-    }
-
-    private class ReviewScore(
-        reviews: List<PublishedReview>,
-    ) : Comparable<ReviewScore> {
-        val count = reviews.size
-        private val total = reviews.sumOf { it.score.toLong() }
-
-        override fun compareTo(other: ReviewScore) = (total * other.count).compareTo(other.total * count)
-
-        fun displayAverage(): Double {
-            val hundredths = (total * 100 + count / 2) / count
-            return hundredths / 100.0
-        }
-    }
 }

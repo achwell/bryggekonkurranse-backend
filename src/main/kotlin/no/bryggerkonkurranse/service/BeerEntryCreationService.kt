@@ -6,7 +6,7 @@ import no.bryggerkonkurranse.model.BeerEntryDetails
 import no.bryggerkonkurranse.model.BeerEntryWrite
 import no.bryggerkonkurranse.repository.BeerEntryRepository
 import no.bryggerkonkurranse.repository.JudgingRoundDetailsRepository
-import no.bryggerkonkurranse.repository.JudgingSiteRepository
+import no.bryggerkonkurranse.repository.JudgingSiteCommandRepository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Transactional
@@ -23,7 +23,7 @@ class BeerEntryCreationService(
     private val judgeEligibility: BeerEntryJudgeEligibilityService,
     private val registrationPolicy: BeerEntryRegistrationPolicy,
     private val rounds: JudgingRoundDetailsRepository,
-    private val judgingSites: JudgingSiteRepository,
+    private val judgingSites: JudgingSiteCommandRepository,
 ) {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun create(

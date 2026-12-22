@@ -5,7 +5,7 @@ import io.mockk.mockk
 import io.mockk.verify
 import no.bryggerkonkurranse.entity.BeerEntry
 import no.bryggerkonkurranse.repository.BeerEntryRepository
-import no.bryggerkonkurranse.repository.JudgingSiteRepository
+import no.bryggerkonkurranse.repository.JudgingSiteCommandRepository
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
@@ -23,7 +23,7 @@ class BeerEntryDeletionServiceTest {
         val entries = mockk<BeerEntryRepository>(relaxed = true) {
             every { findByIdAndCompetitionIdAndBrewerId(entryId, competitionId, brewerId) } returns entry
         }
-        val sites = mockk<JudgingSiteRepository>(relaxed = true)
+        val sites = mockk<JudgingSiteCommandRepository>(relaxed = true)
         val service =
             BeerEntryDeletionService(
                 entries = entries,
@@ -49,7 +49,7 @@ class BeerEntryDeletionServiceTest {
         val access = mockk<BeerEntryCommandAccessService> {
             every { requireWritableContext(competitionId, brewerId) } throws ResponseStatusException(HttpStatus.CONFLICT)
         }
-        val service = BeerEntryDeletionService(entries, access, mockk(relaxed = true))
+        val service = BeerEntryDeletionService(entries, access, mockk<JudgingSiteCommandRepository>(relaxed = true))
 
         val failure =
             assertThrows(ResponseStatusException::class.java) {

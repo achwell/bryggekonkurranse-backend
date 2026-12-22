@@ -522,6 +522,7 @@
     "sparkling": "Musserende",
     "stagesLockedAfterRoundCreated": "Faser og antall som går videre kan ikke endres etter at en Flight er opprettet.",
     "startJudging": "Start dømming",
+    "judgingRequiresCompleteFlights": "Opprett minst én flight og plasser alle bidrag i en flight før dømming starter.",
     "startRegistration": "Start påmelding",
     "still": "Stille",
     "styleSpecificFields": "Stilspesifikke felt",

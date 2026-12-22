@@ -6,7 +6,7 @@ import no.bryggerkonkurranse.model.CompetitionStyleVersion
 import no.bryggerkonkurranse.model.JudgingStage
 import java.util.UUID
 
-internal fun Competition.toDetails(defaultId: UUID?, hasEntries: Boolean, hasJudgingBeenDone: Boolean) = CompetitionDetails(
+internal fun Competition.toDetails(defaultId: UUID?, hasEntries: Boolean, hasJudgingBeenDone: Boolean, readyForJudging: Boolean) = CompetitionDetails(
     organizationId = organization?.id,
     openToAllBrewers = openToAllBrewers,
     id = checkNotNull(id),
@@ -35,4 +35,5 @@ internal fun Competition.toDetails(defaultId: UUID?, hasEntries: Boolean, hasJud
     status = status,
     hasEntries = hasEntries,
     hasJudgingBeenDone = hasJudgingBeenDone,
+    readyForJudging = readyForJudging,
 )

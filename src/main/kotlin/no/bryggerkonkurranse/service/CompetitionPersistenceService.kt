@@ -6,7 +6,7 @@ import no.bryggerkonkurranse.mapper.toDetails
 import no.bryggerkonkurranse.model.CompetitionDetails
 import no.bryggerkonkurranse.repository.BeerEntryRepository
 import no.bryggerkonkurranse.repository.CompetitionRepository
-import no.bryggerkonkurranse.repository.JudgingSiteRepository
+import no.bryggerkonkurranse.repository.JudgingSiteCommandRepository
 import no.bryggerkonkurranse.repository.JudgingProgressRepository
 import no.bryggerkonkurranse.repository.StyleGuidelineSettingsRepository
 import org.springframework.dao.DataIntegrityViolationException
@@ -19,7 +19,7 @@ class CompetitionPersistenceService(
     private val competitions: CompetitionRepository,
     private val entries: BeerEntryRepository,
     private val judgingProgress: JudgingProgressRepository,
-    private val judgingSites: JudgingSiteRepository,
+    private val judgingSites: JudgingSiteCommandRepository,
     private val guidelineSettings: StyleGuidelineSettingsRepository,
 ) {
     fun save(competition: Competition): CompetitionDetails {
@@ -29,6 +29,7 @@ class CompetitionPersistenceService(
             guidelineSettings.defaultGuidelineId(),
             entries.existsByCompetitionId(id),
             judgingProgress.hasJudgingBeenDone(id),
+            judgingProgress.readyForJudging(id),
         )
     }
 

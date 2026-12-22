@@ -56,6 +56,20 @@ class JudgeSheetLanguageTest {
     private val id = UUID.fromString("12345678-1234-1234-1234-123456789abc")
 
     @Test
+    fun `English section builder maps assessment and review fields`() {
+        val review = PublishedReview(16, "Overall feedback", "Final", CompletedJudgeSheet(assessment, LocalDate.of(2026, 11, 25)))
+
+        val sections = EnglishJudgeSheetSections(messages).build("Competition", id, style, review, "Judge 2", Locale.ENGLISH)
+
+        assertTrue(sections.contains("Competition" to "Competition"))
+        assertTrue(sections.contains("Sample 123456781234" to ""))
+        assertTrue(sections.any { it.second == "Final" })
+        assertTrue(sections.any { it.second == "Judge 2" })
+        assertTrue(sections.any { it.second == "Overall feedback" })
+        assertTrue(sections.any { it.second == "4 / 15" })
+    }
+
+    @Test
     fun `English sheet contains all assessment fields and preserves long feedback`() {
         val feedback = (1..700).joinToString(" ") { "word$it" }
         val review = PublishedReview(16, feedback, "Final", CompletedJudgeSheet(assessment, LocalDate.of(2026, 11, 25)))

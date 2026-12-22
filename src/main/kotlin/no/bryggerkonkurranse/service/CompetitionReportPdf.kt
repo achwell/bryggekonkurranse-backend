@@ -2,13 +2,12 @@ package no.bryggerkonkurranse.service
 
 import no.bryggerkonkurranse.configuration.Messages
 import no.bryggerkonkurranse.model.PublishedCompetitionResults
+import no.bryggerkonkurranse.util.PdfFontLoader
 import org.apache.pdfbox.pdmodel.PDDocument
 import org.apache.pdfbox.pdmodel.PDPage
 import org.apache.pdfbox.pdmodel.PDPageContentStream
 import org.apache.pdfbox.pdmodel.common.PDRectangle
 import org.apache.pdfbox.pdmodel.font.PDFont
-import org.apache.pdfbox.pdmodel.font.PDType0Font
-import org.springframework.core.io.ClassPathResource
 import org.springframework.stereotype.Component
 import java.io.ByteArrayOutputStream
 import java.util.Locale
@@ -24,7 +23,7 @@ class CompetitionReportPdf {
         locale: Locale,
     ): ByteArray =
         PDDocument().use { doc ->
-            val regular = loadFont(doc, "LiberationSans-Regular.ttf")
+            val regular = PdfFontLoader.loadLiberationSansRegular(doc)
             doc.documentInformation.title = messages.text(locale, "backendReportTitle", mapOf("competition" to name))
             var page = PDPage(PDRectangle.A4)
             doc.addPage(page)
@@ -91,9 +90,4 @@ class CompetitionReportPdf {
                 output.toByteArray()
             }
         }
-
-    private fun loadFont(
-        doc: PDDocument,
-        file: String,
-    ): PDFont = ClassPathResource("org/apache/pdfbox/resources/ttf/$file").inputStream.use { PDType0Font.load(doc, it) }
 }

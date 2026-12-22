@@ -14,7 +14,7 @@ internal class NorwegianJudgeSheetContinuationRenderer(
     private val text: (String, Array<out Pair<String, String>>) -> String,
 ) {
     private var stream: PDPageContentStream? = null
-    private lateinit var page: ContinuationPage
+    private lateinit var page: PdfPageCanvas
     private var y = 0f
 
     fun render(sections: List<Pair<String, List<String>>>) {
@@ -56,39 +56,13 @@ internal class NorwegianJudgeSheetContinuationRenderer(
         stream?.close()
         val content = PDPageContentStream(document, PDPage(PDRectangle.A4).also(document::addPage))
         stream = content
-        page = ContinuationPage(content, font)
+        page = PdfPageCanvas(content, font)
         page.text(text("backendPdfContinuation", emptyArray()), leftMargin, titleY, titleSize)
         page.text(text("backendPdfSample", arrayOf("code" to code)), leftMargin, sampleY, sampleSize)
         page.lines(round, roundWidth, roundSize).forEachIndexed { index, line ->
             page.text(line, leftMargin, roundY - roundLineGap * index, roundSize)
         }
         y = contentStartY
-    }
-
-    private class ContinuationPage(
-        private val stream: PDPageContentStream,
-        private val font: PDType0Font,
-    ) {
-        private val wrapper = PdfTextWrap(font)
-
-        fun text(
-            value: String,
-            x: Float,
-            y: Float,
-            size: Float,
-        ) {
-            stream.beginText()
-            stream.setFont(font, size)
-            stream.newLineAtOffset(x, y)
-            stream.showText(value)
-            stream.endText()
-        }
-
-        fun lines(
-            value: String,
-            width: Float,
-            size: Float,
-        ): List<String> = wrapper.lines(value, width, size)
     }
 
     private companion object {

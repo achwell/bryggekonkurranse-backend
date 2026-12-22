@@ -22,11 +22,13 @@ class StyleGuidelineImportServiceTest {
         val body = StyleVersionWrite(label = "2026", categories = emptyList())
         val saved = mockk<StyleVersionDetails>()
         val versions = mockk<StyleGuidelineVersionService> {
-            every { summaries(guidelineId) } returns emptyList()
-            every { digest(any()) } returns "revision"
             every { saveImportedVersion(guidelineId, body, body) } returns saved
         }
-        val service = StyleGuidelineImportService(versions, mockk<StyleVersionSourceRepository>())
+        val queries = mockk<StyleGuidelineVersionQueryService> {
+            every { summaries(guidelineId) } returns emptyList()
+            every { digest(any()) } returns "revision"
+        }
+        val service = StyleGuidelineImportService(versions, queries, mockk<StyleVersionSourceRepository>())
 
         assertEquals(saved, service.importVersion(guidelineId, body, positionalCodes = false, resolution = null))
 
@@ -38,10 +40,12 @@ class StyleGuidelineImportServiceTest {
         val guidelineId = UUID.randomUUID()
         val body = StyleVersionWrite(label = "2026", categories = emptyList())
         val versions = mockk<StyleGuidelineVersionService> {
+        }
+        val queries = mockk<StyleGuidelineVersionQueryService> {
             every { summaries(guidelineId) } returns emptyList()
             every { digest(any()) } returns "revision"
         }
-        val service = StyleGuidelineImportService(versions, mockk<StyleVersionSourceRepository>())
+        val service = StyleGuidelineImportService(versions, queries, mockk<StyleVersionSourceRepository>())
 
         val failure =
             assertThrows(ResponseStatusException::class.java) {

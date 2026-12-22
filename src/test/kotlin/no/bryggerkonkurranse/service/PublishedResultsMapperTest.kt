@@ -6,6 +6,7 @@ import no.bryggerkonkurranse.entity.CompetitionResultRow
 import no.bryggerkonkurranse.entity.PublishedReview
 import no.bryggerkonkurranse.entity.RegisteredBeerStyle
 import no.bryggerkonkurranse.mapper.PublishedResultsMapper
+import no.bryggerkonkurranse.mapper.PublishedRoundResultsMapper
 import no.bryggerkonkurranse.model.JudgingStage
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -34,7 +35,7 @@ class PublishedResultsMapperTest {
         publication.rows.addAll(listOf(own, shared, hidden, privateCategory))
 
         (val results, val ownEntryIds, val hasJudgeSheets, val publishedRounds) =
-            PublishedResultsMapper()
+            PublishedResultsMapper(PublishedRoundResultsMapper())
                 .toModel(publication, brewer, setOf(JudgingCategory(sharedVersion, 4)))
 
         assertEquals(listOf("Shared", "Own", "Private category"), results.map { it.name })
