@@ -128,10 +128,10 @@ class MergeStyleImportTest {
         val incoming = StyleVersionWrite("2027", listOf(category(duplicate).copy(styles = listOf(duplicate, duplicate))))
         val saved = original.copy(notes = "Local text")
 
-        val merged = mergeStyleImport(incoming, listOf(category(saved)), version(original), false)
+        (val version, val conflicts) = mergeStyleImport(incoming, listOf(category(saved)), version(original), false)
 
-        assertEquals(listOf(duplicate, duplicate), merged.version.categories.single().styles)
-        assertTrue(merged.conflicts.isEmpty())
+        assertEquals(listOf(duplicate, duplicate), version.categories.single().styles)
+        assertTrue(conflicts.isEmpty())
     }
 
     private fun merge(

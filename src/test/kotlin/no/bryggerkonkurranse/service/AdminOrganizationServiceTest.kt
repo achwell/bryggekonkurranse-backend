@@ -27,13 +27,13 @@ class AdminOrganizationServiceTest {
         }
         val service = AdminOrganizationService(repository)
 
-        val result = service.create(OrganizationWrite(" Example ", "123456789", "logo"))
+        (val id1 = id, val name) = service.create(OrganizationWrite(" Example ", "123456789", "logo"))
 
         assertEquals("Example", input.captured.name)
         assertEquals("123456789", input.captured.organizationNumber)
         assertEquals("logo", input.captured.logoDataUrl)
-        assertEquals(id, result.id)
-        assertEquals("Example", result.name)
+        assertEquals(id, id1)
+        assertEquals("Example", name)
     }
 
     @Test

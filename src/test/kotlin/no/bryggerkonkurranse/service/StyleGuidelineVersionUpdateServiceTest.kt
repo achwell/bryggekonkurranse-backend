@@ -31,7 +31,7 @@ class StyleGuidelineVersionUpdateServiceTest {
         val versionId = UUID.randomUUID()
         val version = version(versionId)
         val storedSource = slot<StyleVersionWrite>()
-        val (guidelines, versions, _) = repositories(guidelineId, versionId, version)
+        val [guidelines, versions, _] = repositories(guidelineId, versionId, version)
         val sourcesWithCapture = mockk<StyleVersionSourceRepository>(relaxed = true) {
             every { find(versionId) } returns null
             every { save(versionId, capture(storedSource), false) } returns Unit
@@ -54,7 +54,7 @@ class StyleGuidelineVersionUpdateServiceTest {
         val guidelineId = UUID.randomUUID()
         val versionId = UUID.randomUUID()
         val version = version(versionId)
-        val (guidelines, versions, sources) = repositories(guidelineId, versionId, version)
+        val [guidelines, versions, sources] = repositories(guidelineId, versionId, version)
         mockkStatic("no.bryggerkonkurranse.configuration.BackendTextKt")
         try {
             every { no.bryggerkonkurranse.configuration.backendText("backendVersionChanged") } returns "Version changed"

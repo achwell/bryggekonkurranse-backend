@@ -42,10 +42,10 @@ class JudgeAssignmentQueryServiceTest {
                 mapper = mockk<JudgeAssignmentMapper>(relaxed = true),
             )
 
-        val result = service.assignedBeersPage(competitionId, judgeId, ListPageQuery(0, 25, "name", "asc", ""))
+        (val items, val totalItems) = service.assignedBeersPage(competitionId, judgeId, ListPageQuery(0, 25, "name", "asc", ""))
 
-        assertEquals(emptyList<no.bryggerkonkurranse.model.JudgeAssignment>(), result.items)
-        assertEquals(0, result.totalItems)
+        assertEquals(emptyList<no.bryggerkonkurranse.model.JudgeAssignment>(), items)
+        assertEquals(0, totalItems)
         verify(exactly = 0) { assignments.findAllWithDetailsByIdIn(any()) }
         verify { eligibility.findEligibleAssignmentIds(competitionId, judgeId, "", false, any()) }
     }

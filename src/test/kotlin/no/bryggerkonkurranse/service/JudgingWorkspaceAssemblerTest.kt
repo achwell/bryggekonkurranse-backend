@@ -20,11 +20,11 @@ class JudgingWorkspaceAssemblerTest {
         val unusedSite = site("Unused site")
         val round = JudgingRound(UUID.randomUUID(), usedSite.id, JudgingStage.PRELIMINARY, "Round", true, emptyList())
 
-        val workspace = assemble(sites = listOf(usedSite, unusedSite), rounds = listOf(round))
+        (val sites, val rounds, val historicalSites) = assemble(sites = listOf(usedSite, unusedSite), rounds = listOf(round))
 
-        assertTrue(workspace.sites.isEmpty())
-        assertEquals(listOf(usedSite), workspace.historicalSites)
-        assertEquals(listOf(round), workspace.rounds)
+        assertTrue(sites.isEmpty())
+        assertEquals(listOf(usedSite), historicalSites)
+        assertEquals(listOf(round), rounds)
     }
 
     @Test
@@ -35,10 +35,10 @@ class JudgingWorkspaceAssemblerTest {
             judgingStarted = true
         }
 
-        val workspace = assemble(competition = competition, judges = listOf(activeJudge, inactiveJudge))
+        (val judges, val disqualificationAllowed) = assemble(competition = competition, judges = listOf(activeJudge, inactiveJudge))
 
-        assertEquals(listOf(checkNotNull(activeJudge.id)), workspace.judges.map { it.id })
-        assertFalse(workspace.disqualificationAllowed)
+        assertEquals(listOf(checkNotNull(activeJudge.id)), judges.map { it.id })
+        assertFalse(disqualificationAllowed)
     }
 
     private fun assemble(

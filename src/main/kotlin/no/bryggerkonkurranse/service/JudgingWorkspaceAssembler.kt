@@ -63,7 +63,7 @@ internal object JudgingWorkspaceAssembler {
                 round.copy(ineligibleJudgeIds = judgingJudges.map { it.id }.filter { it in ineligible })
             }
         val activeCategories = entries.map { it.catalogStyle.category() }.toSet()
-        val (activeSites, inactiveSites) =
+        val [activeSites, inactiveSites] =
             sites.partition { (val versionId, val categoryNumber) ->
                 JudgingCategory(versionId = versionId, number = categoryNumber) in activeCategories
             }

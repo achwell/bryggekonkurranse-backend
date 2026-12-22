@@ -29,7 +29,7 @@
         <kotlin.version>2.5.0</kotlin.version>
         <mockk.version>1.14.13</mockk.version>
         <mariadb.version>4.0.0</mariadb.version>
-        <tomcat.version>11.0.29</tomcat.version>
+        <tomcat.version>11.0.30</tomcat.version>
         <hibernate.version>7.4.17.Final</hibernate.version>
         <objenesis.version>3.6</objenesis.version>
         <h2.version>2.6.260</h2.version>

@@ -80,7 +80,7 @@ class NorwegianJudgeSheetPageRendererTest {
                         )
                     }
                 assertTrue(overflow.isNotEmpty())
-                assertTrue(overflow.any { (_, lines) -> lines.any { "word100" in it } })
+                assertTrue(overflow.any { [_, lines] -> lines.any { "word100" in it } })
                 ByteArrayOutputStream().use { output ->
                     document.save(output)
                     output.toByteArray()

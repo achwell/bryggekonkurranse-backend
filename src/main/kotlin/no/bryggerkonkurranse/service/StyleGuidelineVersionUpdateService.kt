@@ -43,10 +43,10 @@ class StyleGuidelineVersionUpdateService(
         if (versions.existsByGuidelineIdAndLabelAndIdNot(guidelineId, label, versionId)) throw duplicateVersion()
 
         if (sources.find(versionId) == null) {
-            val existing = version.toDetails()
+            (val label1 = label, val categories1 = categories) = version.toDetails()
             sources.save(
                 versionId = versionId,
-                source = StyleVersionWrite(label = existing.label, categories = existing.categories),
+                source = StyleVersionWrite(label = label1, categories = categories1),
                 originalFile = false,
             )
         }

@@ -34,7 +34,7 @@ class SessionAuthorizationServiceTest {
             missingService.authorize(authentication(session(userId, credentialDigest("current"))))
         }
 
-        val changedService = service { every { findByUserId(userId) } returns account(userId, "new-password", master = false) }
+        val changedService = service { every { findByUserId(userId) } returns account("new-password", master = false) }
         assertThrows(CredentialsExpiredException::class.java) {
             changedService.authorize(authentication(session(userId, credentialDigest("old-password"))))
         }
@@ -43,7 +43,7 @@ class SessionAuthorizationServiceTest {
     @Test
     fun `grants only the required role from an unlocked organization`() {
         val userId = UUID.randomUUID()
-        val account = account(userId, "password", master = false, membership(OrganizationRole.ADMIN, locked = false))
+        val account = account("password", master = false, membership(OrganizationRole.ADMIN, locked = false))
         val authorization = service { every { findByUserId(userId) } returns account }
         val authentication = authentication(session(userId, credentialDigest("password")))
 
@@ -55,13 +55,13 @@ class SessionAuthorizationServiceTest {
     @Test
     fun `masters bypass role checks while users with only locked organizations expire`() {
         val masterId = UUID.randomUUID()
-        val masterService = service { every { findByUserId(masterId) } returns account(masterId, "password", master = true) }
+        val masterService = service { every { findByUserId(masterId) } returns account("password", master = true) }
         val masterAuth = authentication(session(masterId, credentialDigest("password")))
         assertTrue(masterService.authorize(masterAuth, masterOnly = true).isGranted)
 
         val memberId = UUID.randomUUID()
         val lockedService = service {
-            every { findByUserId(memberId) } returns account(memberId, "password", master = false, membership(OrganizationRole.ADMIN, locked = true))
+            every { findByUserId(memberId) } returns account("password", master = false, membership(OrganizationRole.ADMIN, locked = true))
         }
         val memberAuth = authentication(session(memberId, credentialDigest("password")))
         assertThrows(CredentialsExpiredException::class.java) { lockedService.authorize(memberAuth) }
@@ -74,7 +74,6 @@ class SessionAuthorizationServiceTest {
     }
 
     private fun account(
-        userId: UUID,
         password: String,
         master: Boolean,
         vararg memberships: OrganizationMembership,

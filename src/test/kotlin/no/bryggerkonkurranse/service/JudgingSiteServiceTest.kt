@@ -11,7 +11,6 @@ import no.bryggerkonkurranse.model.JudgingSiteWrite
 import no.bryggerkonkurranse.model.OrganizationRole
 import no.bryggerkonkurranse.repository.JudgingAssignmentRepository
 import no.bryggerkonkurranse.repository.JudgingSiteCommandRepository
-import no.bryggerkonkurranse.repository.JudgingSiteRepository
 import no.bryggerkonkurranse.repository.UserRepository
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -33,10 +32,10 @@ class JudgingSiteServiceTest {
         }
         val service = service(site, assignments, listOf(judge(judgeId, active = true)))
 
-        val updated = service.updateSite(competitionId, actorId, siteId, JudgingSiteWrite("  New name  ", listOf(judgeId)))
+        (val name, val judgeIds) = service.updateSite(competitionId, actorId, siteId, JudgingSiteWrite("  New name  ", listOf(judgeId)))
 
-        assertEquals("New name", updated.name)
-        assertEquals(listOf(judgeId), updated.judgeIds)
+        assertEquals("New name", name)
+        assertEquals(listOf(judgeId), judgeIds)
         verify { commands.updateSite(siteId, "New name", setOf(judgeId)) }
     }
 

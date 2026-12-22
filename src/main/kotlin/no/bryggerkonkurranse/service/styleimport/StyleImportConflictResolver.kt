@@ -42,7 +42,7 @@ internal class StyleImportConflictResolver(
         if (!hasConflictingChanges && (mergedMinimum == null || mergedMaximum == null || mergedMinimum <= mergedMaximum)) {
             return mergedMinimum to mergedMaximum
         }
-        return resolve(field, parsed, local, fresh) { (minimum, maximum) ->
+        return resolve(field, parsed, local, fresh) { [minimum, maximum] ->
             if (minimum == null && maximum == null) null else "${minimum ?: "–"} – ${maximum ?: "–"}"
         }
     }

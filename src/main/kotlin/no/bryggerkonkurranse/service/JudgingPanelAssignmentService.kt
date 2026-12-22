@@ -1,7 +1,6 @@
 package no.bryggerkonkurranse.service
 
 import no.bryggerkonkurranse.configuration.backendText
-import no.bryggerkonkurranse.entity.Competition
 import no.bryggerkonkurranse.entity.JudgingAssignment
 import no.bryggerkonkurranse.entity.User
 import no.bryggerkonkurranse.model.CompetitionStatus

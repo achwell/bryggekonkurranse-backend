@@ -97,7 +97,7 @@ internal object BjcpStyleCatalogParser {
                     StyleCategoryData(
                         number = number,
                         name = name,
-                        styles = styles.map { style -> BjcpStyleBlockParser.parse(style.code, style.name, style.text) },
+                        styles = styles.map { (val code, val name1 = name, val text1 = text) -> BjcpStyleBlockParser.parse(code, name1, text1) },
                     )
                 },
         )

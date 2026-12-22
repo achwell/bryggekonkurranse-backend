@@ -8,31 +8,30 @@ import org.junit.jupiter.api.Test
 class NorbryggStyleBlockParserTest {
     @Test
     fun `parses update metadata vital data and profile sections from a style block`() {
-        val style =
-            NorbryggStyleBlockParser.parse(
-                code = "A",
-                name = "Testlager",
-                lines =
-                    listOf(
-                        "Stilnotat.",
-                        "Oppdatert: 2026-12-07. Språkvask.",
-                        "OG FG Alk. % IBU EBC",
-                        "1044–1050 1008–1012 4,5–5,3 18–25 6–12",
-                        "Aroma",
-                        "Lyst malt.",
-                        "Smak",
-                        "Tørr og ren.",
-                    ),
-            )
+        (val code, val updated, val updatedNotes, val notes, val vitals, val profile) = NorbryggStyleBlockParser.parse(
+            code = "A",
+            name = "Testlager",
+            lines =
+                listOf(
+                    "Stilnotat.",
+                    "Oppdatert: 2026-12-07. Språkvask.",
+                    "OG FG Alk. % IBU EBC",
+                    "1044–1050 1008–1012 4,5–5,3 18–25 6–12",
+                    "Aroma",
+                    "Lyst malt.",
+                    "Smak",
+                    "Tørr og ren.",
+                ),
+        )
 
-        assertEquals("A", style.code)
-        assertEquals("2026-12-07", style.updated.toString())
-        assertEquals("Språkvask.", style.updatedNotes)
-        assertEquals("Stilnotat.", style.notes)
-        assertEquals(1044.0, style.vitals?.ogMin)
-        assertEquals(1050.0, style.vitals?.ogMax)
-        assertEquals("Lyst malt.", style.profile?.aroma)
-        assertEquals("Tørr og ren.", style.profile?.flavor)
+        assertEquals("A", code)
+        assertEquals("2026-12-07", updated.toString())
+        assertEquals("Språkvask.", updatedNotes)
+        assertEquals("Stilnotat.", notes)
+        assertEquals(1044.0, vitals?.ogMin)
+        assertEquals(1050.0, vitals?.ogMax)
+        assertEquals("Lyst malt.", profile?.aroma)
+        assertEquals("Tørr og ren.", profile?.flavor)
     }
 
     @Test

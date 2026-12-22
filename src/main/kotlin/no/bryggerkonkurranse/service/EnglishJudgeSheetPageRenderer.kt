@@ -27,7 +27,7 @@ internal class EnglishJudgeSheetPageRenderer {
             val page = PDPage(PDRectangle.A4)
             document.addPage(page)
             stream = PDPageContentStream(document, page)
-            canvas = PdfPageCanvas(checkNotNull(stream), font)
+            canvas = PdfPageCanvas(stream, font)
             text(title, 48f, 795f, 17f)
             text(code, 48f, 775f, 10f)
             y = 750f
@@ -35,7 +35,7 @@ internal class EnglishJudgeSheetPageRenderer {
 
         try {
             newPage()
-            sections.forEach { (name, value) ->
+            sections.forEach { [name, value] ->
                 if (y < 82f) newPage()
                 text(name, 48f, y, 11f)
                 y -= 15f

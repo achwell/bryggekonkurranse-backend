@@ -33,12 +33,12 @@ class CurrentUserProfileServiceTest {
         every { user.effectiveJudgeQualifications() } returns listOf(JudgeQualification.BJCP)
         val service = service()
 
-        val profile = service.profile(user)
+        (val organizations, val id, val name, val judgeQualifications) = service.profile(user)
 
-        assertEquals(userId, profile.id)
-        assertEquals("Ada Lovelace", profile.name)
-        assertEquals(listOf("Open organization"), profile.organizations.map { it.name })
-        assertEquals(listOf(JudgeQualification.BJCP), profile.judgeQualifications)
+        assertEquals(userId, id)
+        assertEquals("Ada Lovelace", name)
+        assertEquals(listOf("Open organization"), organizations.map { it.name })
+        assertEquals(listOf(JudgeQualification.BJCP), judgeQualifications)
     }
 
     @Test
@@ -50,11 +50,11 @@ class CurrentUserProfileServiceTest {
         every { user.effectiveJudgeQualifications() } returns listOf(JudgeQualification.BJCP)
         val service = service(listOf(unassignedOrganization))
 
-        val profile = service.profile(user)
+        (val organizations, val judgeQualifications) = service.profile(user)
 
-        assertEquals(listOf("Locked organization", "Other organization"), profile.organizations.map { it.name })
-        assertEquals(listOf(JudgeQualification.BJCP), profile.judgeQualifications)
-        assertTrue(profile.organizations.last().roles.isEmpty())
+        assertEquals(listOf("Locked organization", "Other organization"), organizations.map { it.name })
+        assertEquals(listOf(JudgeQualification.BJCP), judgeQualifications)
+        assertTrue(organizations.last().roles.isEmpty())
     }
 
     private fun service(allOrganizations: List<Organization> = emptyList()): CurrentUserProfileService {

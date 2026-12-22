@@ -28,7 +28,7 @@ class CurrentUserProfileService(
         val organizationSummaries =
             visibleMemberships
                 .groupBy { it.organization.id }
-                .map { (_, memberships) ->
+                .map { [_, memberships] ->
                     memberships.first().organization.toSummary(memberships.mapNotNull { it.role }.distinct())
                 }.toMutableList()
         val hasNonDemoMembership = visibleMemberships.any { it.organization.id != DEMO_ORGANIZATION_ID }

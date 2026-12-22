@@ -9,7 +9,6 @@ import no.bryggerkonkurranse.entity.CompetitionResultPublication
 import no.bryggerkonkurranse.entity.CompetitionResultRow
 import no.bryggerkonkurranse.entity.PublishedReview
 import no.bryggerkonkurranse.entity.RegisteredBeerStyle
-import no.bryggerkonkurranse.model.JudgingStage
 import no.bryggerkonkurranse.repository.CompetitionResultRepository
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test

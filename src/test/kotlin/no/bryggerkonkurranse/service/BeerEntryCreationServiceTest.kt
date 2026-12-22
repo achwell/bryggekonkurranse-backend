@@ -6,7 +6,6 @@ import io.mockk.verify
 import no.bryggerkonkurranse.entity.Competition
 import no.bryggerkonkurranse.entity.User
 import no.bryggerkonkurranse.model.BeerEntryWrite
-import no.bryggerkonkurranse.model.JudgingRound
 import no.bryggerkonkurranse.repository.BeerEntryRepository
 import no.bryggerkonkurranse.repository.JudgingRoundDetailsRepository
 import no.bryggerkonkurranse.repository.JudgingSiteCommandRepository
