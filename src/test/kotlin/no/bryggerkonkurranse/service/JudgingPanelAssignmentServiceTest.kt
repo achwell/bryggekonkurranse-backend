@@ -1,14 +1,13 @@
 package no.bryggerkonkurranse.service
 
 import io.mockk.every
-import io.mockk.slot
 import io.mockk.mockk
+import io.mockk.slot
 import io.mockk.verify
 import no.bryggerkonkurranse.entity.BeerEntry
 import no.bryggerkonkurranse.entity.Competition
 import no.bryggerkonkurranse.entity.Organization
 import no.bryggerkonkurranse.entity.User
-import no.bryggerkonkurranse.model.CompetitionStatus
 import no.bryggerkonkurranse.model.JudgingPanel
 import no.bryggerkonkurranse.model.JudgingRound
 import no.bryggerkonkurranse.model.JudgingSite

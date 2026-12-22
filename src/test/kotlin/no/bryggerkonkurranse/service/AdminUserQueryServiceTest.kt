@@ -22,11 +22,11 @@ class AdminUserQueryServiceTest {
         } returns PageImpl(emptyList(), PageRequest.of(0, 100), 0)
         every { accounts.findAllWithAdminDataByUserIdIn(any()) } returns emptyList()
 
-        val result = AdminUserQueryService(accounts).listUsersPage(-4, 500, "  Ada ", "BREWER,JUDGE", "unknown", "DESC")
+        (val page, val size, val totalItems) = AdminUserQueryService(accounts).listUsersPage(-4, 500, "  Ada ", "BREWER,JUDGE", "unknown", "DESC")
 
-        assertEquals(0, result.page)
-        assertEquals(100, result.size)
-        assertEquals(0, result.totalItems)
+        assertEquals(0, page)
+        assertEquals(100, size)
+        assertEquals(0, totalItems)
         assertEquals(PageRequest.of(0, 100), pageable.captured)
         verify {
             accounts.findUserIdsPage(
@@ -45,11 +45,11 @@ class AdminUserQueryServiceTest {
     fun `no roles selection returns an empty page without querying accounts`() {
         val accounts = mockk<LocalAccountRepository>()
 
-        val result = AdminUserQueryService(accounts).listUsersPage(-2, 0, "", "ingen", "displayName", "asc")
+        (val page, val size, val totalItems) = AdminUserQueryService(accounts).listUsersPage(-2, 0, "", "ingen", "displayName", "asc")
 
-        assertEquals(0, result.page)
-        assertEquals(1, result.size)
-        assertEquals(0, result.totalItems)
+        assertEquals(0, page)
+        assertEquals(1, size)
+        assertEquals(0, totalItems)
         verify(exactly = 0) { accounts.findUserIdsPage(any(), any(), any(), any(), any(), any(), any()) }
     }
 }

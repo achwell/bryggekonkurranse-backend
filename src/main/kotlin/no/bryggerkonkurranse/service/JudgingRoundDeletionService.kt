@@ -33,8 +33,8 @@ class JudgingRoundDeletionService(
             CompetitionStatus.REGISTRATION,
             CompetitionStatus.JUDGING,
         )
-        val policy = roundInfo.roundPolicy(competitionId = competitionId, roundId = roundId) ?: throw notFound()
-        if (policy.closed || policy.hasScoredAssignments) {
+        (val closed, val hasScoredAssignments) = roundInfo.roundPolicy(competitionId = competitionId, roundId = roundId) ?: throw notFound()
+        if (closed || hasScoredAssignments) {
             throw conflict(backendText("backendOnlyUnscoredRoundsDeletable"))
         }
         roundCommands.deleteRound(roundId)

@@ -27,10 +27,10 @@ class BeerEntryUpdateServiceTest {
         val service = service(entries, fieldUpdates, styleChanges, competitionId, brewerId)
         val body = BeerEntryWrite(name = "  Updated name  ", description = "  Updated description  ", styleId = styleId)
 
-        val details = service.update(competitionId, brewerId, entryId, body)
+        (val name, val description) = service.update(competitionId, brewerId, entryId, body)
 
-        assertEquals("Updated name", details.name)
-        assertEquals("Updated description", details.description)
+        assertEquals("Updated name", name)
+        assertEquals("Updated description", description)
         verify { fieldUpdates.updateMeasurementsAndFields(entry, body) }
         verify(exactly = 0) { styleChanges.changeStyle(any(), any(), any(), any(), any(), any()) }
     }

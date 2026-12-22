@@ -16,7 +16,7 @@ fun LocalAccount.toAdminUser(): AdminUser {
         organizations =
             user.organizations
                 .groupBy { it.organization.id }
-                .map { (_, memberships) ->
+                .map { [_, memberships] ->
                     memberships.first().organization.toSummary(memberships.mapNotNull { it.role }.distinct())
                 },
         judgeQualifications =

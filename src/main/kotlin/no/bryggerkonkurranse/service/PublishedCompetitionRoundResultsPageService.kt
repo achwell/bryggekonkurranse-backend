@@ -25,15 +25,15 @@ class PublishedCompetitionRoundResultsPageService(
         direction: String,
     ): PagedList<RankedBeerResult> {
         competitionAccess.visibleCompetition(id = competitionId, actorId = actorId)
-        val query = PublishedResultPageQuery.create(page, size, search, sort, direction)
+        (val pageable, val search1 = search, val sort1 = sort, val descending) = PublishedResultPageQuery.create(page, size, search, sort, direction)
         val result =
             resultRows.findRoundResultPage(
                 competitionId = competitionId,
                 roundId = roundId.toString(),
-                search = query.search,
-                sort = query.sort,
-                descending = query.descending,
-                pageable = query.pageable,
+                search = search1,
+                sort = sort1,
+                descending = descending,
+                pageable = pageable,
             )
         if (result.isEmpty) return PagedList(emptyList(), result.number, result.size, result.totalElements, result.totalPages)
         val rows = resultRows.findAllById(result.content.map { UUID.fromString(it.rowId) }).associateBy { checkNotNull(it.id) }

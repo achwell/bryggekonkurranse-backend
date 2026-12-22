@@ -1,6 +1,5 @@
 package no.bryggerkonkurranse.service
 
-import no.bryggerkonkurranse.entity.User
 import no.bryggerkonkurranse.model.CompetitionArchiveAccess
 import no.bryggerkonkurranse.model.CompetitionStatus
 import no.bryggerkonkurranse.model.OrganizationRole

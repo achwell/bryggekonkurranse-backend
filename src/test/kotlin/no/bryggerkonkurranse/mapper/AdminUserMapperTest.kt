@@ -44,19 +44,19 @@ class AdminUserMapperTest {
                 OrganizationMembership(organization, user, OrganizationRole.ADMIN),
             )
 
-        val result = LocalAccount(passwordHash = "hash", user = user).toAdminUser()
+        (val id, val displayName, val roles, val organizations, val judgeQualifications, val judgeActive, val locked) = LocalAccount(passwordHash = "hash", user = user).toAdminUser()
 
-        assertEquals(userId, result.id)
-        assertEquals("Ada Lovelace", result.displayName)
-        assertEquals(listOf(Role.BREWER), result.roles)
-        assertEquals(1, result.organizations.size)
-        assertEquals(organizationId, result.organizations.single().id)
-        assertEquals(setOf(OrganizationRole.ADMIN, OrganizationRole.JUDGE), result.organizations.single().roles.toSet())
-        assertEquals("123456789", result.organizations.single().organizationNumber)
-        assertEquals("data:image/png;base64,abc", result.organizations.single().logoDataUrl)
-        assertEquals(listOf(JudgeQualification.BJCP), result.judgeQualifications)
-        assertFalse(result.judgeActive)
-        assertTrue(result.locked)
+        assertEquals(userId, id)
+        assertEquals("Ada Lovelace", displayName)
+        assertEquals(listOf(Role.BREWER), roles)
+        assertEquals(1, organizations.size)
+        assertEquals(organizationId, organizations.single().id)
+        assertEquals(setOf(OrganizationRole.ADMIN, OrganizationRole.JUDGE), organizations.single().roles.toSet())
+        assertEquals("123456789", organizations.single().organizationNumber)
+        assertEquals("data:image/png;base64,abc", organizations.single().logoDataUrl)
+        assertEquals(listOf(JudgeQualification.BJCP), judgeQualifications)
+        assertFalse(judgeActive)
+        assertTrue(locked)
     }
 
     @Test
@@ -72,11 +72,11 @@ class AdminUserMapperTest {
                 every { locked } returns false
             }
 
-        val result = LocalAccount(passwordHash = "hash", user = user).toAdminUser()
+        (val displayName, val profile, val organizations, val judgeQualifications) = LocalAccount(passwordHash = "hash", user = user).toAdminUser()
 
-        assertEquals("Fallback name", result.displayName)
-        assertEquals(no.bryggerkonkurranse.model.ProfileFields(), result.profile)
-        assertTrue(result.organizations.isEmpty())
-        assertTrue(result.judgeQualifications.isEmpty())
+        assertEquals("Fallback name", displayName)
+        assertEquals(no.bryggerkonkurranse.model.ProfileFields(), profile)
+        assertTrue(organizations.isEmpty())
+        assertTrue(judgeQualifications.isEmpty())
     }
 }

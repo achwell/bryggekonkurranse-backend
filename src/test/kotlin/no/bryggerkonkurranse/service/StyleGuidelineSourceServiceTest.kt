@@ -26,7 +26,7 @@ class StyleGuidelineSourceServiceTest {
     fun `attaches a matching source as the original file`() {
         val guidelineId = UUID.randomUUID()
         val versionId = UUID.randomUUID()
-        val (guidelines, versions, sources) = repositories(guidelineId, versionId)
+        val [guidelines, versions, sources] = repositories(guidelineId, versionId)
         val service = StyleGuidelineSourceService(guidelines, versions, sources, StyleGuidelineVersionValidator())
 
         service.attachOriginalSource(guidelineId, versionId, source(), positionalCodes = false)
@@ -38,7 +38,7 @@ class StyleGuidelineSourceServiceTest {
     fun `rejects attaching a second original source`() {
         val guidelineId = UUID.randomUUID()
         val versionId = UUID.randomUUID()
-        val (guidelines, versions, sources) = repositories(guidelineId, versionId, hasOriginal = true)
+        val [guidelines, versions, sources] = repositories(guidelineId, versionId, hasOriginal = true)
         val service = StyleGuidelineSourceService(guidelines, versions, sources, StyleGuidelineVersionValidator())
 
         val failure = assertThrows(ResponseStatusException::class.java) {
@@ -53,7 +53,7 @@ class StyleGuidelineSourceServiceTest {
     fun `rejects a source without a matching style`() {
         val guidelineId = UUID.randomUUID()
         val versionId = UUID.randomUUID()
-        val (guidelines, versions, sources) = repositories(guidelineId, versionId)
+        val [guidelines, versions, sources] = repositories(guidelineId, versionId)
         val service = StyleGuidelineSourceService(guidelines, versions, sources, StyleGuidelineVersionValidator())
         val different = source().copy(categories = listOf(StyleCategoryData(2, "Ale", listOf(BeerStyleData("B", "Test Ale")))))
 

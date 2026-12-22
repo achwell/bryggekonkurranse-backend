@@ -9,9 +9,9 @@ internal class StyleThreeWayMerge(
     private val previous: BeerStyleData,
     private val original: BeerStyleData,
     private val originalImport: BeerStyleData,
-    private val category: Int,
-    private val conflicts: MutableList<StyleImportConflict>,
-    private val choices: Map<String, StyleImportChoice>,
+    category: Int,
+    conflicts: MutableList<StyleImportConflict>,
+    choices: Map<String, StyleImportChoice>,
 ) {
     private val conflictsResolver = StyleImportConflictResolver(incoming, category, conflicts, choices)
 

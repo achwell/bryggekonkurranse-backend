@@ -38,7 +38,7 @@ internal object NorbryggXmlImport {
                     category.norbryggChildren("style").map(NorbryggXmlStyleMapper::map)
                 require(styles.isNotEmpty())
                 StyleCategoryData(
-                    number = category.norbryggText("type_number")?.toIntOrNull() ?: categoryIndex + 1,
+                    number = category.norbryggText("type_number")?.toIntOrNull() ?: (categoryIndex + 1),
                     name = category.norbryggRequiredText("type_name"),
                     styles = styles,
                 )

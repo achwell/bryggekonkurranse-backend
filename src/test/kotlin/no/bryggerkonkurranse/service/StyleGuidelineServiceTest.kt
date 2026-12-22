@@ -8,7 +8,6 @@ import no.bryggerkonkurranse.model.BeverageType
 import no.bryggerkonkurranse.model.StyleGuidelineWrite
 import no.bryggerkonkurranse.repository.BeerEntryRepository
 import no.bryggerkonkurranse.repository.StyleGuidelineRepository
-import no.bryggerkonkurranse.repository.StyleGuidelineSettingsRepository
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test

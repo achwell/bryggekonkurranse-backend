@@ -44,16 +44,16 @@ class PublishedCompetitionResultsPageServiceTest {
         }
         val service = service(competitionId, actorId, publications, rows)
 
-        val result = service.getPublishedPage(competitionId, actorId, -2, 200, " hop ", "unsupported", "DESC")
+        (val items, val totalItems) = service.getPublishedPage(competitionId, actorId, -2, 200, " hop ", "unsupported", "DESC")
 
         assertEquals(0, pageable.captured.pageNumber)
         assertEquals(100, pageable.captured.pageSize)
-        assertEquals(1, result.items.size)
-        assertEquals("Hop beer", result.items.single().name)
-        assertEquals(2, result.items.single().rank)
-        assertEquals(41.5, result.items.single().averageScore)
-        assertEquals(3, result.items.single().reviewCount)
-        assertEquals(121, result.totalItems)
+        assertEquals(1, items.size)
+        assertEquals("Hop beer", items.single().name)
+        assertEquals(2, items.single().rank)
+        assertEquals(41.5, items.single().averageScore)
+        assertEquals(3, items.single().reviewCount)
+        assertEquals(121, totalItems)
         verify { rows.findResultIdsPage(competitionId, "hop", "rank", true, any()) }
     }
 
@@ -67,13 +67,13 @@ class PublishedCompetitionResultsPageServiceTest {
         }
         val service = service(competitionId, actorId, publications, rows)
 
-        val result = service.getPublishedPage(competitionId, actorId, -1, 0, "", "rank", "asc")
+        (val items, val page, val size, val totalItems, val totalPages) = service.getPublishedPage(competitionId, actorId, -1, 0, "", "rank", "asc")
 
-        assertEquals(0, result.page)
-        assertEquals(1, result.size)
-        assertEquals(0, result.totalItems)
-        assertEquals(0, result.totalPages)
-        assertEquals(emptyList<Any>(), result.items)
+        assertEquals(0, page)
+        assertEquals(1, size)
+        assertEquals(0, totalItems)
+        assertEquals(0, totalPages)
+        assertEquals(emptyList<Any>(), items)
         verify(exactly = 0) { rows.findResultIdsPage(any(), any(), any(), any(), any()) }
     }
 

@@ -37,8 +37,8 @@ class AccountProfileUpdateServiceTest {
         verify { user.displayName = "Ada Lovelace" }
         verify { users.flush() }
         verify {
-            user.profile = match {
-                it.firstName == "Ada" && it.lastName == "Lovelace" && it.email == "ada@example.test"
+            user.profile = match { (val firstName, val lastName, val email) ->
+                firstName == "Ada" && lastName == "Lovelace" && email == "ada@example.test"
             }
         }
     }

@@ -18,28 +18,28 @@ class JudgeCompetitionAccessPolicyTest {
 
     @Test
     fun `allows a judge from the competition organization`() {
-        val (judge, competition) = judgeAndCompetition(OrganizationRole.JUDGE)
+        val [judge, competition] = judgeAndCompetition(OrganizationRole.JUDGE)
 
         assertDoesNotThrow { policy.requireJudge(judge, competition) }
     }
 
     @Test
     fun `rejects an organization member without judge role`() {
-        val (judge, competition) = judgeAndCompetition(OrganizationRole.ORGANIZER)
+        val [judge, competition] = judgeAndCompetition(OrganizationRole.ORGANIZER)
 
         assertStatus(HttpStatus.FORBIDDEN) { policy.requireJudge(judge, competition) }
     }
 
     @Test
     fun `hides competitions belonging to locked organizations from non masters`() {
-        val (judge, competition) = judgeAndCompetition(OrganizationRole.JUDGE, locked = true)
+        val [judge, competition] = judgeAndCompetition(OrganizationRole.JUDGE, locked = true)
 
         assertStatus(HttpStatus.NOT_FOUND) { policy.requireJudge(judge, competition) }
     }
 
     @Test
     fun `allows masters to access competitions in locked organizations`() {
-        val (master, competition) = judgeAndCompetition(OrganizationRole.ORGANIZER, locked = true)
+        val [master, competition] = judgeAndCompetition(OrganizationRole.ORGANIZER, locked = true)
         master.roles.add(Role.MASTER)
 
         assertDoesNotThrow { policy.requireJudge(master, competition) }

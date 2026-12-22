@@ -1,20 +1,16 @@
 package no.bryggerkonkurranse.service
 
 import no.bryggerkonkurranse.configuration.Messages
-import no.bryggerkonkurranse.entity.PublishedReview
 import no.bryggerkonkurranse.util.PdfFontLoader
 import org.apache.pdfbox.Loader
 import org.apache.pdfbox.pdmodel.PDDocument
-import org.apache.pdfbox.pdmodel.PDPage
 import org.apache.pdfbox.pdmodel.PDPageContentStream
 import org.apache.pdfbox.pdmodel.PDPageContentStream.AppendMode
-import org.apache.pdfbox.pdmodel.common.PDRectangle
 import org.apache.pdfbox.pdmodel.font.PDType0Font
 import org.springframework.core.io.ClassPathResource
 import org.springframework.stereotype.Component
 import java.io.ByteArrayOutputStream
 import java.util.Locale
-import java.util.UUID
 
 @Component
 class NorwegianJudgeSheetPdf(
