@@ -25,7 +25,7 @@ class JudgingPanelAssignmentResource(
     private val assignments: JudgingPanelAssignmentService,
 ) {
     @PutMapping("/judging/rounds/{roundId}/panel")
-    @Operation(summary = "Assign a panel to a judging round")
+    @Operation(operationId = "updateJudgingPanel", summary = "Assign a panel to a judging round")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun assignPanel(
         @PathVariable competitionId: UUID,
