@@ -5,26 +5,22 @@ import no.bryggerkonkurranse.repository.JudgingRoundInfoRepository
 import no.bryggerkonkurranse.mapper.JudgeAssignmentMapper
 import no.bryggerkonkurranse.model.JudgeAssignment
 import no.bryggerkonkurranse.model.JudgingRoundInfo
-import no.bryggerkonkurranse.model.OrganizationRole
 import no.bryggerkonkurranse.model.PagedList
 import no.bryggerkonkurranse.repository.BeerEntryRepository
 import no.bryggerkonkurranse.repository.CompetitionJudgeNumberRepository
-import no.bryggerkonkurranse.repository.CompetitionRepository
 import no.bryggerkonkurranse.repository.JudgingAssignmentRepository
-import no.bryggerkonkurranse.repository.UserRepository
+import no.bryggerkonkurranse.repository.JudgingAssignmentEligibilityRepository
 import org.springframework.data.domain.PageRequest
-import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
-import org.springframework.web.server.ResponseStatusException
 import java.util.UUID
 
 @Service
 @Transactional(readOnly = true)
 class JudgeAssignmentQueryService(
-    private val users: UserRepository,
-    private val competitions: CompetitionRepository,
+    private val assignmentAccess: JudgeAssignmentAccessService,
     private val assignments: JudgingAssignmentRepository,
+    private val assignmentEligibility: JudgingAssignmentEligibilityRepository,
     private val entries: BeerEntryRepository,
     private val roundInfoRepository: JudgingRoundInfoRepository,
     private val roundDetailRepository: JudgingRoundDetailsRepository,
@@ -32,12 +28,7 @@ class JudgeAssignmentQueryService(
     private val mapper: JudgeAssignmentMapper,
 ) {
     fun assignedBeers(competitionId: UUID, judgeId: UUID): List<JudgeAssignment> {
-        val judge = users.findForJudgingAssignmentsById(judgeId) ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
-        val competition = competitions.findWithOrganization(competitionId) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
-        if (!judge.isMaster() && competition.organization?.locked == true) throw ResponseStatusException(HttpStatus.NOT_FOUND)
-        if (!judge.isMaster() && judge.organizations.none { it.organization.id == competition.organization?.id && it.role == OrganizationRole.JUDGE }) {
-            throw ResponseStatusException(HttpStatus.FORBIDDEN)
-        }
+        val judge = assignmentAccess.requireJudge(competitionId, judgeId)
         val roundDetails = roundDetailRepository.roundsWithSiteNames(competitionId)
         val rounds = roundDetails.map { it.round }
         val information = roundDetails.associate { (val round, val siteName) -> round.id to JudgingRoundInfo(round.id, round.name, siteName, round.stage, round.closed) }
@@ -60,11 +51,8 @@ class JudgeAssignmentQueryService(
         judgeId: UUID,
         query: ListPageQuery,
     ): PagedList<JudgeAssignment> {
-        val judge = users.findForJudgingAssignmentsById(judgeId) ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
-        val competition = competitions.findWithOrganization(competitionId) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
-        if (!judge.isMaster() && competition.organization?.locked == true) throw ResponseStatusException(HttpStatus.NOT_FOUND)
-        if (!judge.isMaster() && judge.organizations.none { it.organization.id == competition.organization?.id && it.role == OrganizationRole.JUDGE }) throw ResponseStatusException(HttpStatus.FORBIDDEN)
-        val page = assignments.findEligibleAssignmentIds(
+        val judge = assignmentAccess.requireJudge(competitionId, judgeId)
+        val page = assignmentEligibility.findEligibleAssignmentIds(
             competitionId = competitionId,
             judgeId = judgeId,
             search = query.search.trim(),

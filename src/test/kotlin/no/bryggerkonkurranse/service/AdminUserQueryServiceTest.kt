@@ -1,0 +1,55 @@
+package no.bryggerkonkurranse.service
+
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.slot
+import io.mockk.verify
+import no.bryggerkonkurranse.model.OrganizationRole
+import no.bryggerkonkurranse.model.Role
+import no.bryggerkonkurranse.repository.LocalAccountRepository
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+import org.springframework.data.domain.PageImpl
+import org.springframework.data.domain.PageRequest
+
+class AdminUserQueryServiceTest {
+    @Test
+    fun `normalizes page filters and sorting for the repository`() {
+        val accounts = mockk<LocalAccountRepository>()
+        val pageable = slot<org.springframework.data.domain.Pageable>()
+        every {
+            accounts.findUserIdsPage(any(), any(), any(), any(), any(), any(), capture(pageable))
+        } returns PageImpl(emptyList(), PageRequest.of(0, 100), 0)
+        every { accounts.findAllWithAdminDataByUserIdIn(any()) } returns emptyList()
+
+        val result = AdminUserQueryService(accounts).listUsersPage(-4, 500, "  Ada ", "BREWER,JUDGE", "unknown", "DESC")
+
+        assertEquals(0, result.page)
+        assertEquals(100, result.size)
+        assertEquals(0, result.totalItems)
+        assertEquals(PageRequest.of(0, 100), pageable.captured)
+        verify {
+            accounts.findUserIdsPage(
+                "Ada",
+                2,
+                setOf(Role.BREWER),
+                setOf(OrganizationRole.JUDGE),
+                "displayName",
+                true,
+                any(),
+            )
+        }
+    }
+
+    @Test
+    fun `no roles selection returns an empty page without querying accounts`() {
+        val accounts = mockk<LocalAccountRepository>()
+
+        val result = AdminUserQueryService(accounts).listUsersPage(-2, 0, "", "ingen", "displayName", "asc")
+
+        assertEquals(0, result.page)
+        assertEquals(1, result.size)
+        assertEquals(0, result.totalItems)
+        verify(exactly = 0) { accounts.findUserIdsPage(any(), any(), any(), any(), any(), any(), any()) }
+    }
+}

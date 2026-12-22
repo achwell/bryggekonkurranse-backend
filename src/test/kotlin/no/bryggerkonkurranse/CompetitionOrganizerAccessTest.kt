@@ -23,9 +23,12 @@ import no.bryggerkonkurranse.repository.JudgingRoundCommandRepository
 import no.bryggerkonkurranse.repository.JudgingRoundInfoRepository
 import no.bryggerkonkurranse.repository.JudgingRoundDetailsRepository
 import no.bryggerkonkurranse.repository.JudgingSiteRepository
+import no.bryggerkonkurranse.repository.JudgingSiteCommandRepository
 import no.bryggerkonkurranse.service.CompetitionAccessService
 import no.bryggerkonkurranse.service.CompetitionStatusPolicy
 import no.bryggerkonkurranse.service.JudgingRoundService
+import no.bryggerkonkurranse.service.JudgingRoundClosingService
+import no.bryggerkonkurranse.service.JudgingRoundDeletionService
 import org.apache.pdfbox.Loader
 import org.apache.pdfbox.text.PDFTextStripper
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -627,8 +630,9 @@ class CompetitionOrganizerAccessTest {
             assertEquals(400, write(owner, "", """{"name":"Competition","preliminaryAdvances":0}"""))
             assertEquals(409, write(owner, "", """{"name":"Competition","judgingStages":["PRELIMINARY"]}"""))
 
-            val judgingSiteRepository =
-                object : JudgingSiteRepository(jdbc) {
+            val judgingSiteRepository = context.getBean(JudgingSiteRepository::class.java)
+            val judgingSiteCommands =
+                object : JudgingSiteCommandRepository(jdbc, judgingSiteRepository) {
                     override fun syncSites(competitionId: UUID) = Unit
                 }
             val panelRepository = context.getBean(JudgingPanelRepository::class.java)
@@ -639,12 +643,28 @@ class CompetitionOrganizerAccessTest {
                     context.getBean(CompetitionAccessService::class.java),
                     context.getBean(CompetitionStatusPolicy::class.java),
                     roundCommands,
-                    roundInfoRepository,
                     roundDetails,
                     judgingSiteRepository,
+                    judgingSiteCommands,
                     context.getBean(no.bryggerkonkurranse.service.JudgingRoundValidator::class.java),
                     context.getBean(BeerEntryRepository::class.java),
+                )
+            val roundClosing =
+                JudgingRoundClosingService(
+                    context.getBean(CompetitionAccessService::class.java),
+                    context.getBean(CompetitionStatusPolicy::class.java),
+                    roundCommands,
+                    roundDetails,
+                    context.getBean(BeerEntryRepository::class.java),
                     context.getBean(JudgingAssignmentRepository::class.java),
+                )
+            val roundDeletion =
+                JudgingRoundDeletionService(
+                    context.getBean(CompetitionAccessService::class.java),
+                    context.getBean(CompetitionStatusPolicy::class.java),
+                    roundCommands,
+                    roundInfoRepository,
+                    judgingSiteCommands,
                 )
             val transaction = TransactionTemplate(context.getBean(PlatformTransactionManager::class.java))
             val competitionUuid = UUID.fromString(competitionId)
@@ -824,7 +844,7 @@ class CompetitionOrganizerAccessTest {
                     fun closeStatus() =
                         transaction.execute {
                             assertThrows(ResponseStatusException::class.java) {
-                                service.closeRound(comp, ownerUuid, created.id)
+                                roundClosing.closeRound(comp, ownerUuid, created.id)
                             }.statusCode.value()
                         }
                     assertEquals(409, closeStatus())
@@ -877,7 +897,7 @@ class CompetitionOrganizerAccessTest {
                         created.id.toString(),
                         assignedId,
                     )
-                    transaction.executeWithoutResult { service.closeRound(comp, ownerUuid, created.id) }
+                    transaction.executeWithoutResult { roundClosing.closeRound(comp, ownerUuid, created.id) }
                 }
                 assertEquals(stages, roundDetails.rounds(comp).map { it.stage })
                 assertEquals(true, roundDetails.rounds(comp).all { it.closed })
@@ -1579,7 +1599,7 @@ class CompetitionOrganizerAccessTest {
                     )
                 }
             assertEquals(409, putDisqualification(owner, "For sent"))
-            transaction.executeWithoutResult { service.deleteRound(disqualificationCompetition, ownerUuid, created.id) }
+            transaction.executeWithoutResult { roundDeletion.deleteRound(disqualificationCompetition, ownerUuid, created.id) }
             assertEquals(409, putDisqualification(owner, "Fortsatt for sent"))
             assertEquals(409, undoDisqualification(owner))
 
@@ -1700,7 +1720,7 @@ class CompetitionOrganizerAccessTest {
                     ).andReturn()
                     .response.status,
             )
-            transaction.executeWithoutResult { service.closeRound(judgeDisqualificationCompetition, ownerUuid, judgeRound.id) }
+            transaction.executeWithoutResult { roundClosing.closeRound(judgeDisqualificationCompetition, ownerUuid, judgeRound.id) }
             assertEquals(409, judgeDisqualify(other, "After close"))
 
             val tiedEntryId = UUID.fromString("00000000-0000-0000-0000-000000000001")

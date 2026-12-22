@@ -7,7 +7,7 @@ import no.bryggerkonkurranse.model.BeerEntryWrite
 import no.bryggerkonkurranse.model.JudgingStage
 import no.bryggerkonkurranse.repository.BeerEntryRepository
 import no.bryggerkonkurranse.repository.JudgingRoundDetailsRepository
-import no.bryggerkonkurranse.repository.JudgingSiteRepository
+import no.bryggerkonkurranse.repository.JudgingSiteCommandRepository
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.web.server.ResponseStatusException
@@ -21,7 +21,7 @@ class BeerEntryStyleChangeService(
     private val measurements: BeerEntryMeasurementService,
     private val judgeEligibility: BeerEntryJudgeEligibilityService,
     private val rounds: JudgingRoundDetailsRepository,
-    private val judgingSites: JudgingSiteRepository,
+    private val judgingSites: JudgingSiteCommandRepository,
 ) {
     fun changeStyle(
         entry: BeerEntry,

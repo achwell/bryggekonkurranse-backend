@@ -6,9 +6,7 @@ import no.bryggerkonkurranse.entity.Organization
 import no.bryggerkonkurranse.entity.OrganizationMembership
 import no.bryggerkonkurranse.entity.User
 import no.bryggerkonkurranse.mapper.toEntity
-import no.bryggerkonkurranse.model.JudgeQualification
 import no.bryggerkonkurranse.model.OrganizationRegistration
-import no.bryggerkonkurranse.model.ProfileFields
 import no.bryggerkonkurranse.model.Registration
 import no.bryggerkonkurranse.model.Role
 import no.bryggerkonkurranse.repository.LocalAccountRepository
@@ -68,28 +66,6 @@ class AccountRegistrationService(
         users.saveAndFlush(user)
     }
 
-    fun updateProfile(
-        user: User,
-        fields: ProfileFields,
-    ) {
-        val profile = fields.normalized()
-        if (user.profile?.email != profile.email) {
-            accounts.findByUserId(checkNotNull(user.id))?.clearPasswordReset()
-        }
-        user.profile = profile.toEntity()
-        user.displayName = profile.fullName().take(255)
-        saveWithUniqueEmail { users.flush() }
-    }
-
-    fun updateJudgeQualifications(
-        user: User,
-        qualifications: List<JudgeQualification>,
-    ) {
-        val selected = validateJudgeQualifications(qualifications)
-        user.judgeQualifications.retainAll(selected)
-        user.judgeQualifications.addAll(selected)
-    }
-
     private fun saveWithUniqueEmail(save: () -> Unit) {
         try {
             save()
@@ -98,17 +74,6 @@ class AccountRegistrationService(
             throw exception
         }
     }
-}
-
-internal fun validateJudgeQualifications(qualifications: List<JudgeQualification>): Set<JudgeQualification> {
-    val selected = qualifications.toSet()
-    if (selected.isEmpty() || selected.size != qualifications.size) {
-        throw ResponseStatusException(HttpStatus.BAD_REQUEST, backendText("backendQualificationRequired"))
-    }
-    if (JudgeQualification.NOT_CERTIFIED in selected && selected.size > 1) {
-        throw ResponseStatusException(HttpStatus.BAD_REQUEST, backendText("backendQualificationExclusive"))
-    }
-    return selected
 }
 
 internal fun emailConflictFor(exception: DataIntegrityViolationException): ResponseStatusException? {

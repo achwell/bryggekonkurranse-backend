@@ -35,7 +35,7 @@ class StyleGuidelineServiceTest {
                 entries = entries,
                 guidelines = guidelines,
                 settings = mockk(relaxed = true),
-                versionService = mockk(),
+                versionQueries = mockk(),
             )
 
         val failure =

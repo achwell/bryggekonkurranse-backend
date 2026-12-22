@@ -8,6 +8,8 @@ import no.bryggerkonkurranse.configuration.STYLE_GUIDELINES_API_PATH
 import no.bryggerkonkurranse.model.StyleVersionDetails
 import no.bryggerkonkurranse.model.StyleVersionWrite
 import no.bryggerkonkurranse.service.StyleGuidelineVersionService
+import no.bryggerkonkurranse.service.StyleGuidelineVersionQueryService
+import no.bryggerkonkurranse.service.StyleGuidelineVersionUpdateService
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -28,6 +30,8 @@ import java.util.UUID
 @RequestMapping("$STYLE_GUIDELINES_API_PATH/{guidelineId}/versions", version = AUTH_VERSION)
 class StyleGuidelineVersionResource(
     private val versions: StyleGuidelineVersionService,
+    private val queries: StyleGuidelineVersionQueryService,
+    private val updates: StyleGuidelineVersionUpdateService,
 ) {
     @GetMapping("/{versionId}")
     @Operation(summary = "Get a style guideline version")
@@ -35,8 +39,8 @@ class StyleGuidelineVersionResource(
         @PathVariable guidelineId: UUID,
         @PathVariable versionId: UUID,
     ): ResponseEntity<StyleVersionDetails> {
-        val version = versions.getVersion(guidelineId = guidelineId, versionId = versionId)
-        return ResponseEntity.ok().eTag(versions.versionTag(version)).body(version)
+        val version = queries.getVersion(guidelineId = guidelineId, versionId = versionId)
+        return ResponseEntity.ok().eTag(queries.versionTag(version)).body(version)
     }
 
     @PostMapping
@@ -54,7 +58,7 @@ class StyleGuidelineVersionResource(
         @PathVariable versionId: UUID,
         @Valid @RequestBody body: StyleVersionWrite,
         @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) ifMatch: String?,
-    ): StyleVersionDetails = versions.updateVersion(guidelineId = guidelineId, versionId = versionId, body = body, ifMatch = ifMatch)
+    ): StyleVersionDetails = updates.update(guidelineId = guidelineId, versionId = versionId, body = body, ifMatch = ifMatch)
 
     @PutMapping("/{versionId}/default")
     @Operation(summary = "Set the default style guideline version")

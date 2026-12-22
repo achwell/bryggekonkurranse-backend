@@ -8,17 +8,8 @@ import no.bryggerkonkurranse.configuration.COMPETITIONS_API_PATH
 import no.bryggerkonkurranse.configuration.SessionUser
 import no.bryggerkonkurranse.model.AssignJudge
 import no.bryggerkonkurranse.model.DisqualificationWrite
-import no.bryggerkonkurranse.model.JudgingPanel
-import no.bryggerkonkurranse.model.JudgingPanelAssignment
-import no.bryggerkonkurranse.model.JudgingPanelWrite
-import no.bryggerkonkurranse.model.JudgingRound
-import no.bryggerkonkurranse.model.JudgingRoundWrite
-import no.bryggerkonkurranse.model.JudgingSite
-import no.bryggerkonkurranse.model.JudgingSiteWrite
 import no.bryggerkonkurranse.model.JudgingWorkspace
 import no.bryggerkonkurranse.model.OrganizerAssignment
-import no.bryggerkonkurranse.service.JudgingPanelService
-import no.bryggerkonkurranse.service.JudgingRoundService
 import no.bryggerkonkurranse.service.JudgingWorkspaceService
 import no.bryggerkonkurranse.service.OrganizerJudgingAssignmentService
 import no.bryggerkonkurranse.service.OrganizerEntryDisqualificationService
@@ -43,8 +34,6 @@ import java.util.UUID
 class JudgingResource(
     private val workspace: JudgingWorkspaceService,
     private val organizerAssignments: OrganizerJudgingAssignmentService,
-    private val panels: JudgingPanelService,
-    private val rounds: JudgingRoundService,
     private val entryDisqualification: OrganizerEntryDisqualificationService,
 ) {
     @PutMapping("/judging/entries/{entryId}/disqualification")
@@ -94,79 +83,6 @@ class JudgingResource(
         @PathVariable assignmentId: UUID,
         authentication: Authentication,
     ) = organizerAssignments.remove(competitionId = competitionId, actorId = authentication.userId, assignmentId = assignmentId)
-
-    @PutMapping("/judging/sites/{siteId}")
-    @Operation(summary = "Update a judging site")
-    fun updateJudgingSite(
-        @PathVariable competitionId: UUID,
-        @PathVariable siteId: UUID,
-        authentication: Authentication,
-        @Valid @RequestBody body: JudgingSiteWrite,
-    ): JudgingSite = panels.updateSite(competitionId = competitionId, actorId = authentication.userId, siteId = siteId, body = body)
-
-    @PostMapping("/judging/rounds")
-    @Operation(summary = "Create a judging round")
-    @ResponseStatus(HttpStatus.CREATED)
-    fun createJudgingRound(
-        @PathVariable competitionId: UUID,
-        authentication: Authentication,
-        @Valid @RequestBody body: JudgingRoundWrite,
-    ): JudgingRound = rounds.createRound(competitionId = competitionId, actorId = authentication.userId, body = body)
-
-    @PostMapping("/judging/panels")
-    @Operation(summary = "Create a judging panel")
-    @ResponseStatus(HttpStatus.CREATED)
-    fun createJudgingPanel(
-        @PathVariable competitionId: UUID,
-        authentication: Authentication,
-        @Valid @RequestBody body: JudgingPanelWrite,
-    ): JudgingPanel = panels.createPanel(competitionId = competitionId, actorId = authentication.userId, body = body)
-
-    @PutMapping("/judging/panels/{panelId}")
-    @Operation(summary = "Update a judging panel")
-    fun updateJudgingPanelDetails(
-        @PathVariable competitionId: UUID,
-        @PathVariable panelId: UUID,
-        authentication: Authentication,
-        @Valid @RequestBody body: JudgingPanelWrite,
-    ): JudgingPanel = panels.updatePanel(competitionId = competitionId, actorId = authentication.userId, panelId = panelId, body = body)
-
-    @DeleteMapping("/judging/panels/{panelId}")
-    @Operation(summary = "Delete a judging panel")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    fun deleteJudgingPanel(
-        @PathVariable competitionId: UUID,
-        @PathVariable panelId: UUID,
-        authentication: Authentication,
-    ) = panels.deletePanel(competitionId = competitionId, actorId = authentication.userId, panelId = panelId)
-
-    @PutMapping("/judging/rounds/{roundId}/panel")
-    @Operation(summary = "Assign a panel to a judging round")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    fun updateJudgingPanel(
-        @PathVariable competitionId: UUID,
-        @PathVariable roundId: UUID,
-        authentication: Authentication,
-        @Valid @RequestBody body: JudgingPanelAssignment,
-    ) = panels.assignPanel(competitionId = competitionId, actorId = authentication.userId, roundId = roundId, panelId = body.panelId)
-
-    @DeleteMapping("/judging/rounds/{roundId}")
-    @Operation(summary = "Delete a judging round")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    fun deleteJudgingRound(
-        @PathVariable competitionId: UUID,
-        @PathVariable roundId: UUID,
-        authentication: Authentication,
-    ) = rounds.deleteRound(competitionId = competitionId, actorId = authentication.userId, roundId = roundId)
-
-    @PostMapping("/judging/rounds/{roundId}/close")
-    @Operation(summary = "Close a judging round")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    fun closeJudgingRound(
-        @PathVariable competitionId: UUID,
-        @PathVariable roundId: UUID,
-        authentication: Authentication,
-    ) = rounds.closeRound(competitionId = competitionId, actorId = authentication.userId, roundId = roundId)
 
     private val Authentication.userId: UUID
         get() = (principal as SessionUser).userId

@@ -2,6 +2,11 @@
 
 Kotlin, Spring Boot, Spring Security, JPA, Liquibase, MariaDB og Maven. Bruk [frontendrepoet](https://github.com/achwell/bryggekonkurranse-frontend) for nettgrensesnittet.
 
+Se [databaseskjema og arbeidsflyt](docs/database-and-workflows.md) for tabelloversikt, ER-diagram, kilder og konkurransens livsløp.
+Åpne også [det renderte ER-diagrammet](docs/database-er-diagram.svg) direkte.
+
+Kontroller at den innlagte SVG-en samsvarer med Mermaid-koden etter diagramendringer med `scripts/check-er-diagram.sh` fra backend-mappen. Kommandoen krever Mermaid CLI (`mmdc`). Hvis kontrollen melder at SVG-en er utdatert, rendrer du Markdown-filen til SVG og kopierer den genererte `-1.svg`-filen over `docs/database-er-diagram.svg`.
+
 ## Releasenoter
 
 GitHub bygger releasenoter fra flettede pull requests. Sett én av labelene `Nytt`, `Forbedret`, `Feilrettet` eller `Øvrig` på hver PR; PR-tittelen brukes som tekst under kategorien. Endringer uten en av de tre første labelene samles under `Øvrig`.

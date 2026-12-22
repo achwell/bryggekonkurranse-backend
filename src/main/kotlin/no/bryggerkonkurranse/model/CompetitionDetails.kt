@@ -22,4 +22,5 @@ data class CompetitionDetails(
     val status: CompetitionStatus,
     val hasEntries: Boolean,
     val hasJudgingBeenDone: Boolean,
+    val readyForJudging: Boolean,
 )

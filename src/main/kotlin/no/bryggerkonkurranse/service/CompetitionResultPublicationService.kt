@@ -3,7 +3,6 @@ package no.bryggerkonkurranse.service
 import no.bryggerkonkurranse.repository.JudgingRoundDetailsRepository
 import no.bryggerkonkurranse.configuration.backendText
 import no.bryggerkonkurranse.entity.CompetitionResultPublication
-import no.bryggerkonkurranse.entity.CompetitionResultRow
 import no.bryggerkonkurranse.model.CompetitionStatus
 import no.bryggerkonkurranse.repository.BeerEntryRepository
 import no.bryggerkonkurranse.repository.CompetitionResultRepository
@@ -25,6 +24,7 @@ class CompetitionResultPublicationService(
     private val roundDetailRepository: JudgingRoundDetailsRepository,
     private val judgeNumbers: CompetitionJudgeNumberRepository,
     private val ranking: ResultsRankingService,
+    private val resultRows: CompetitionResultRowFactory,
 ) {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun publish(
@@ -58,23 +58,7 @@ class CompetitionResultPublicationService(
         }
         publication.publishedAt = now
         publication.unscoredEntries = unscored
-        publication.rows.addAll(
-            ranked.map { (position, scored) ->
-                val entry = scored.entry
-                CompetitionResultRow(
-                    publication = publication,
-                    entryId = checkNotNull(entry.id),
-                    brewerId = checkNotNull(entry.brewer.id),
-                    placing = position,
-                    entryName = entry.name,
-                    averageScore = scored.displayAverage(),
-                    reviewCount = scored.rankingReviews.size,
-                    style = entry.style,
-                    judgingStage = scored.stage,
-                    breweryName = entry.brewer.breweryDisplayName(),
-                ).apply { reviews.addAll(scored.reviews) }
-            },
-        )
+        publication.rows.addAll(resultRows.create(publication = publication, ranked = ranked))
         publications.saveAndFlush(publication)
     }
 }

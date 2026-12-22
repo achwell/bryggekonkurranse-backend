@@ -23,7 +23,7 @@ class StyleGuidelineService(
     private val entries: BeerEntryRepository,
     private val guidelines: StyleGuidelineRepository,
     private val settings: StyleGuidelineSettingsRepository,
-    private val versionService: StyleGuidelineVersionService,
+    private val versionQueries: StyleGuidelineVersionQueryService,
 ) {
     fun listGuidelines(): List<StyleGuidelineSummary> {
         val defaultId = settings.defaultGuidelineId()
@@ -42,7 +42,7 @@ class StyleGuidelineService(
             id = id,
             name = guideline.name,
             beverageType = guideline.beverageType,
-            versions = versionService.summaries(id),
+            versions = versionQueries.summaries(id),
             isDefault = id == settings.defaultGuidelineId(),
         )
     }

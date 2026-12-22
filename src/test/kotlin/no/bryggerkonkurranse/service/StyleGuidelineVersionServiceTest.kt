@@ -16,7 +16,6 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import org.springframework.http.HttpStatus
 import org.springframework.web.server.ResponseStatusException
-import tools.jackson.databind.ObjectMapper
 import java.util.UUID
 
 class StyleGuidelineVersionServiceTest {
@@ -76,7 +75,6 @@ class StyleGuidelineVersionServiceTest {
             versions = versions,
             settings = settings,
             sources = mockk<StyleVersionSourceRepository>(relaxed = true),
-            json = ObjectMapper(),
             validator = StyleGuidelineVersionValidator(),
         )
 }

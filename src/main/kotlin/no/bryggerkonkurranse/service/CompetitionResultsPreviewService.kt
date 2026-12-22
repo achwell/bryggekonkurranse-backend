@@ -16,6 +16,7 @@ class CompetitionResultsPreviewService(
     private val entries: BeerEntryRepository,
     private val roundDetailRepository: JudgingRoundDetailsRepository,
     private val ranking: ResultsRankingService,
+    private val positions: BeerRankingPositionService,
 ) {
     fun preview(
         competitionId: UUID,
@@ -40,8 +41,8 @@ class CompetitionResultsPreviewService(
                         stage = round.stage,
                         closed = round.closed,
                         results =
-                            ranking
-                                .rankedBeers(
+                            positions
+                                .rank(
                                     ranking
                                         .scoreRound(
                                             round = round,

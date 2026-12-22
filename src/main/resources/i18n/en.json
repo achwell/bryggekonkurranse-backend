@@ -522,6 +522,7 @@
     "sparkling": "Sparkling",
     "stagesLockedAfterRoundCreated": "Stages and advancement counts cannot be changed after a round has been created.",
     "startJudging": "Start judging",
+    "judgingRequiresCompleteFlights": "Create at least one flight and place every entry in a flight before judging starts.",
     "startRegistration": "Start registration",
     "still": "Still",
     "styleSpecificFields": "Style-specific fields",

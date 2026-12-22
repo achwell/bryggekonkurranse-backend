@@ -58,6 +58,20 @@ class MergeStyleImportTest {
     }
 
     @Test
+    fun `reports profile conflicts by field and honors the local choice`() {
+        val local = original.copy(profile = StyleProfileData(aroma = "Lokal aroma", flavor = "Mild"))
+        val fresh = original.copy(profile = StyleProfileData(aroma = "Ny aroma", flavor = "Mild"))
+
+        val unresolved = merge(fresh, local)
+        val resolved = merge(fresh, local, mapOf("1:A:aroma" to StyleImportChoice.LOCAL))
+
+        assertEquals("1:A:aroma", unresolved.conflicts.single().key)
+        assertEquals("Lokal aroma", unresolved.conflicts.single().local)
+        assertEquals("Ny aroma", unresolved.conflicts.single().incoming)
+        assertEquals("Lokal aroma", resolved.style().profile?.aroma)
+    }
+
+    @Test
     fun `uses the parsed original to detect upstream changes in bundled styles`() {
         val parsed = original.copy(notes = "Originalfilens beskrivelse", vitals = StyleVitalsData(ogMin = 1039.0, ogMax = 1050.0))
         val manual = original.copy(notes = "Manuell beskrivelse", vitals = StyleVitalsData(ogMin = 1042.0, ogMax = 1050.0))
@@ -106,6 +120,18 @@ class MergeStyleImportTest {
                 .single()
                 .entryFields,
         )
+    }
+
+    @Test
+    fun `leaves duplicate imported styles untouched because their match is ambiguous`() {
+        val duplicate = original.copy(notes = "Incoming text")
+        val incoming = StyleVersionWrite("2027", listOf(category(duplicate).copy(styles = listOf(duplicate, duplicate))))
+        val saved = original.copy(notes = "Local text")
+
+        val merged = mergeStyleImport(incoming, listOf(category(saved)), version(original), false)
+
+        assertEquals(listOf(duplicate, duplicate), merged.version.categories.single().styles)
+        assertTrue(merged.conflicts.isEmpty())
     }
 
     private fun merge(

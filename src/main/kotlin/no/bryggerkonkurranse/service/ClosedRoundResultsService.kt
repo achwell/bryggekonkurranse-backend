@@ -18,6 +18,7 @@ class ClosedRoundResultsService(
     private val roundDetailRepository: JudgingRoundDetailsRepository,
     private val judgeNumbers: CompetitionJudgeNumberRepository,
     private val ranking: ResultsRankingService,
+    private val positions: BeerRankingPositionService,
 ) {
     internal fun results(
         competitionId: UUID,
@@ -38,7 +39,7 @@ class ClosedRoundResultsService(
         return closedRounds.mapNotNull { round ->
             val eligible = if (round.stage == JudgingStage.OVERALL_FINAL) activeBeers else visibleBeers
             val ranked =
-                ranking.rankedBeers(
+                positions.rank(
                     ranking.scoreRound(round = round, beers = eligible, eligibility = eligibility, judgeNumbers = judgeNumbers),
                 )
             if (ranked.isEmpty()) return@mapNotNull null
@@ -63,7 +64,7 @@ class ClosedRoundResultsService(
         }
     }
 
-    private fun ResultsRankingService.RankedBeer.toOwnResult(showJudgeNames: Boolean) =
+    private fun RankedBeer.toOwnResult(showJudgeNames: Boolean) =
         OwnBeerResult(
             toModel(),
             scored.reviews.mapIndexed { index, review ->

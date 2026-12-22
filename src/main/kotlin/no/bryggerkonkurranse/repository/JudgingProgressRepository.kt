@@ -9,6 +9,52 @@ import java.util.UUID
 class JudgingProgressRepository(
     private val jdbc: JdbcTemplate,
 ) {
+    fun readyForJudging(competitionId: UUID): Boolean =
+        jdbc.queryForObject<Boolean>(
+            """
+            SELECT EXISTS (
+                SELECT 1 FROM judging_rounds r
+                JOIN judging_sites s ON s.id = r.site_id
+                WHERE s.competition_id = ?
+            ) AND NOT EXISTS (
+                SELECT 1 FROM beer_entries e
+                WHERE e.competition_id = ? AND NOT EXISTS (
+                    SELECT 1 FROM judging_round_entries re
+                    WHERE re.competition_id = e.competition_id AND re.entry_id = e.id
+                )
+            )
+            """.trimIndent(),
+            competitionId.toString(),
+            competitionId.toString(),
+        ) == true
+
+    fun competitionsReadyForJudging(competitionIds: Set<UUID>): Set<UUID> {
+        if (competitionIds.isEmpty()) return emptySet()
+        val placeholders = competitionIds.joinToString(", ") { "?" }
+        val parameters = competitionIds.map(UUID::toString).toTypedArray()
+        return jdbc.query(
+            """
+            SELECT c.id
+            FROM competitions c
+            WHERE c.id IN ($placeholders)
+                AND EXISTS (
+                    SELECT 1 FROM judging_rounds r
+                    JOIN judging_sites s ON s.id = r.site_id
+                    WHERE s.competition_id = c.id
+                )
+                AND NOT EXISTS (
+                    SELECT 1 FROM beer_entries e
+                    WHERE e.competition_id = c.id AND NOT EXISTS (
+                        SELECT 1 FROM judging_round_entries re
+                        WHERE re.competition_id = e.competition_id AND re.entry_id = e.id
+                    )
+                )
+            """.trimIndent(),
+            { row, _ -> UUID.fromString(row.getString(1)) },
+            *parameters,
+        ).toSet()
+    }
+
     fun hasJudgingBeenDone(competitionId: UUID): Boolean =
         jdbc.queryForObject<Boolean>(
             """

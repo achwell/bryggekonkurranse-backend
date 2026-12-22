@@ -31,7 +31,8 @@ class CompetitionStatusPolicy(
         val registrationDeadline = competition.registrationDeadline
         return current == requested || when (current) {
             CompetitionStatus.PLANNING -> requested == CompetitionStatus.REGISTRATION
-            CompetitionStatus.REGISTRATION -> requested == CompetitionStatus.JUDGING ||
+            CompetitionStatus.REGISTRATION ->
+                (requested == CompetitionStatus.JUDGING && judgingProgress.readyForJudging(checkNotNull(competition.id))) ||
                 (requested == CompetitionStatus.PLANNING && !entries.existsByCompetitionId(checkNotNull(competition.id)))
             CompetitionStatus.JUDGING -> requested == CompetitionStatus.COMPLETED ||
                 (requested == CompetitionStatus.REGISTRATION && !judgingProgress.hasJudgingBeenDone(checkNotNull(competition.id)) &&

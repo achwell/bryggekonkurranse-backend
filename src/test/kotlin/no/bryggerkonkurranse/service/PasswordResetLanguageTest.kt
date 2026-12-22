@@ -11,12 +11,28 @@ import org.springframework.context.i18n.LocaleContextHolder
 import org.springframework.mail.SimpleMailMessage
 import org.springframework.mail.javamail.JavaMailSender
 import org.springframework.mail.javamail.JavaMailSenderImpl
+import org.springframework.http.HttpStatus
 import org.springframework.mock.web.MockHttpServletRequest
 import org.springframework.mock.web.MockMultipartFile
 import org.springframework.web.server.ResponseStatusException
 import java.util.Locale
 
 class PasswordResetLanguageTest {
+    @Test
+    fun `reset mailer rejects incomplete delivery configuration`() {
+        val mailer =
+            PasswordResetMailer(
+                DefaultListableBeanFactory().getBeanProvider(JavaMailSender::class.java),
+                Messages(),
+                "sender@example.test",
+                "https://example.test",
+            )
+
+        val exception = assertThrows(ResponseStatusException::class.java) { mailer.requireConfigured() }
+
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, exception.statusCode)
+    }
+
     @Test
     fun `reset mail uses the language captured when the request was made`() {
         val sent = mutableListOf<SimpleMailMessage>()

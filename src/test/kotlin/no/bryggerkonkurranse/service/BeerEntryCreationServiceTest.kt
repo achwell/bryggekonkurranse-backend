@@ -9,7 +9,7 @@ import no.bryggerkonkurranse.model.BeerEntryWrite
 import no.bryggerkonkurranse.model.JudgingRound
 import no.bryggerkonkurranse.repository.BeerEntryRepository
 import no.bryggerkonkurranse.repository.JudgingRoundDetailsRepository
-import no.bryggerkonkurranse.repository.JudgingSiteRepository
+import no.bryggerkonkurranse.repository.JudgingSiteCommandRepository
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
@@ -44,7 +44,7 @@ class BeerEntryCreationServiceTest {
                 judgeEligibility = mockk(),
                 registrationPolicy = registration,
                 rounds = rounds,
-                judgingSites = mockk(),
+                judgingSites = mockk<JudgingSiteCommandRepository>(),
             )
 
         val failure =

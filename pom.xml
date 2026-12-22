@@ -32,6 +32,7 @@
         <tomcat.version>11.0.29</tomcat.version>
         <hibernate.version>7.4.17.Final</hibernate.version>
         <objenesis.version>3.6</objenesis.version>
+        <h2.version>2.6.260</h2.version>
 
     </properties>
     <dependencyManagement>

@@ -2,11 +2,8 @@ package no.bryggerkonkurranse.service
 
 import no.bryggerkonkurranse.repository.JudgingRoundInfoRepository
 import no.bryggerkonkurranse.configuration.backendText
-import no.bryggerkonkurranse.entity.Competition
-import no.bryggerkonkurranse.entity.User
 import no.bryggerkonkurranse.model.CompetitionStatus
 import no.bryggerkonkurranse.model.DisqualificationWrite
-import no.bryggerkonkurranse.model.OrganizationRole
 import no.bryggerkonkurranse.repository.CompetitionRepository
 import no.bryggerkonkurranse.repository.CompetitionResultRepository
 import no.bryggerkonkurranse.repository.JudgingAssignmentRepository
@@ -29,12 +26,13 @@ class JudgeDisqualificationService(
     private val publications: CompetitionResultRepository,
     private val competitionAccess: CompetitionAccessService,
     private val statusPolicy: CompetitionStatusPolicy,
+    private val accessPolicy: JudgeCompetitionAccessPolicy,
 ) {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     fun disqualify(competitionId: UUID, judgeId: UUID, assignmentId: UUID, body: DisqualificationWrite) {
         val judge = users.lockWithRolesAndOrganizationsById(judgeId) ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
         val competition = competitions.lockByIdWithOrganization(competitionId) ?: notFound()
-        requireJudge(judge, competition)
+        accessPolicy.requireJudge(judge, competition)
         statusPolicy.requireCompetitionStatus(competition, CompetitionStatus.JUDGING)
         val assignment = assignments.findByIdAndEntryCompetitionIdAndJudgeId(assignmentId, competitionId, judgeId) ?: notFound()
         val round = roundInfoRepository.roundInfo(competitionId = competitionId, roundId = assignment.roundId) ?: notFound()
@@ -49,14 +47,6 @@ class JudgeDisqualificationService(
         if (comment.isEmpty()) throw ResponseStatusException(HttpStatus.BAD_REQUEST, backendText("backendDisqualificationReasonRequired"))
         assignment.entry.disqualificationComment = comment
         publications.setEntryDisqualified(competitionId, checkNotNull(assignment.entry.id), true)
-    }
-
-    private fun requireJudge(user: User, competition: Competition) {
-        val organization = competition.organization
-        if (!user.isMaster() && organization?.locked == true) notFound()
-        if (!user.isMaster() && user.organizations.none { it.organization.id == organization?.id && it.role == OrganizationRole.JUDGE }) {
-            throw ResponseStatusException(HttpStatus.FORBIDDEN)
-        }
     }
 
     private fun notFound(): Nothing = throw ResponseStatusException(HttpStatus.NOT_FOUND)

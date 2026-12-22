@@ -7,6 +7,8 @@ import no.bryggerkonkurranse.configuration.STYLE_GUIDELINES_API_PATH
 import no.bryggerkonkurranse.model.StyleVersionDetails
 import no.bryggerkonkurranse.model.StyleVersionWrite
 import no.bryggerkonkurranse.service.StyleGuidelineVersionService
+import no.bryggerkonkurranse.service.StyleGuidelineVersionQueryService
+import no.bryggerkonkurranse.service.StyleGuidelineVersionUpdateService
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.springframework.http.ResponseEntity
@@ -14,6 +16,27 @@ import org.springframework.web.bind.annotation.RequestMapping
 import java.util.UUID
 
 class StyleGuidelineVersionResourceTest {
+    @Test
+    fun `version updates delegate to the update service with conditional header`() {
+        val guidelineId = UUID.randomUUID()
+        val versionId = UUID.randomUUID()
+        val body = StyleVersionWrite(label = "2026", categories = emptyList())
+        val saved = mockk<StyleVersionDetails>()
+        val updates = mockk<StyleGuidelineVersionUpdateService> {
+            every { update(guidelineId, versionId, body, "\"tag\"") } returns saved
+        }
+        val resource =
+            StyleGuidelineVersionResource(
+                versions = mockk(),
+                queries = mockk(),
+                updates = updates,
+            )
+
+        assertEquals(saved, resource.updateStyleGuidelineVersion(guidelineId, versionId, body, "\"tag\""))
+
+        verify { updates.update(guidelineId, versionId, body, "\"tag\"") }
+    }
+
     @Test
     fun `version creation delegates to version service`() {
         val guidelineId = UUID.randomUUID()
@@ -25,6 +48,8 @@ class StyleGuidelineVersionResourceTest {
         val resource =
             StyleGuidelineVersionResource(
                 versions = versions,
+                queries = mockk(),
+                updates = mockk<StyleGuidelineVersionUpdateService>(),
             )
 
         assertEquals(saved, resource.createStyleGuidelineVersion(guidelineId, body))
@@ -37,13 +62,15 @@ class StyleGuidelineVersionResourceTest {
         val guidelineId = UUID.randomUUID()
         val versionId = UUID.randomUUID()
         val version = mockk<StyleVersionDetails>()
-        val versions = mockk<StyleGuidelineVersionService> {
+        val queries = mockk<StyleGuidelineVersionQueryService> {
             every { getVersion(guidelineId, versionId) } returns version
             every { versionTag(version) } returns "\"version-tag\""
         }
         val resource =
             StyleGuidelineVersionResource(
-                versions = versions,
+                versions = mockk(),
+                queries = queries,
+                updates = mockk<StyleGuidelineVersionUpdateService>(),
             )
 
         val response: ResponseEntity<StyleVersionDetails> = resource.getStyleGuidelineVersion(guidelineId, versionId)
@@ -51,7 +78,7 @@ class StyleGuidelineVersionResourceTest {
         assertEquals(version, response.body)
         assertEquals("\"version-tag\"", response.headers.eTag)
         assertEquals("$STYLE_GUIDELINES_API_PATH/{guidelineId}/versions", route())
-        verify { versions.getVersion(guidelineId, versionId) }
+        verify { queries.getVersion(guidelineId, versionId) }
     }
 
     private fun route(): String =

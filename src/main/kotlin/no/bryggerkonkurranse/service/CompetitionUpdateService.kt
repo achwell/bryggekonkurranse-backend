@@ -6,7 +6,7 @@ import no.bryggerkonkurranse.model.CompetitionDetails
 import no.bryggerkonkurranse.model.CompetitionWrite
 import no.bryggerkonkurranse.model.JudgingStage
 import no.bryggerkonkurranse.repository.BeerEntryRepository
-import no.bryggerkonkurranse.repository.JudgingSiteRepository
+import no.bryggerkonkurranse.repository.JudgingSiteUsageRepository
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
@@ -19,7 +19,7 @@ class CompetitionUpdateService(
     private val competitionAccess: CompetitionAccessService,
     private val entries: BeerEntryRepository,
     private val roundDetailRepository: JudgingRoundDetailsRepository,
-    private val judgingSites: JudgingSiteRepository,
+    private val judgingSiteUsage: JudgingSiteUsageRepository,
     private val styleSelection: CompetitionStyleSelectionService,
     private val statusPolicy: CompetitionStatusPolicy,
     private val editPolicy: CompetitionEditPolicy,
@@ -82,7 +82,7 @@ class CompetitionUpdateService(
         val removedVersions = competition.styleVersions.mapNotNull { it.id }.filterNot { it in selectedIds }
         if (removedVersions.isNotEmpty()) {
             val sitesWithRounds = rounds.map { it.siteId }.toSet()
-            if (judgingSites.hasSiteForVersionsAndIds(competitionId = id, versionIds = removedVersions.toSet(), siteIds = sitesWithRounds)) {
+            if (judgingSiteUsage.hasSiteForVersionsAndIds(competitionId = id, versionIds = removedVersions.toSet(), siteIds = sitesWithRounds)) {
                 throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendVersionUsedByCompetition"))
             }
         }
