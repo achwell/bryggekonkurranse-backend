@@ -114,7 +114,7 @@ Under **Resultater** kan arrangøren eller en administrator forhåndsvise og pub
 
 ## Ende-til-ende-test for Bryggetest
 
-Testen krever JDK 25, Maven, Node.js 22.12 eller nyere, MariaDB-verktøyene `mariadb-install-db`, `mariadbd` og `mariadb` samt Chromium eller Chrome. Sjekk ut repoene side om side som `backend/` og `frontend/`. Kjør fra felles overkatalog.
+Testen krever JDK 25, Maven, Node.js 26 eller nyere, MariaDB-verktøyene `mariadb-install-db`, `mariadbd` og `mariadb` samt Chromium eller Chrome. Sjekk ut repoene side om side som `backend/` og `frontend/`. Kjør fra felles overkatalog.
 
 ```sh
 npm ci --prefix frontend

@@ -266,7 +266,7 @@ class BryggetestEndToEndIT {
                 runCommand(
                     frontend,
                     "node",
-                    "tests/bryggetest-e2e.mjs",
+                    "tests/bryggetest-e2e.ts",
                     "$backendPort",
                     "$temp",
                     database,
