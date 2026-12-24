@@ -79,6 +79,7 @@
     "userCreated": "User created.",
     "userDeleted": "User deleted.",
     "userLocked": "The account has been locked.",
+    "userProfileUpdatedButOrganizationMembershipCouldNotBeSaved": "The user profile was updated, but the organisation membership could not be saved.",
     "userUnlocked": "The account has been unlocked.",
     "userUpdated": "User updated.",
     "youDoNotHaveAccessToUserAdministration": "You do not have access to user administration."
