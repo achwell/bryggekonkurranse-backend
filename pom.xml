@@ -19,7 +19,7 @@
     </scm>
     <properties>
         <java.version>25</java.version>
-        <springdoc-openapi-starter-webmvc-ui.version>3.3.0</springdoc-openapi-starter-webmvc-ui.version>
+        <springdoc-openapi-starter-webmvc-ui.version>3.3.1</springdoc-openapi-starter-webmvc-ui.version>
         <exec-maven-plugin.version>3.8.0</exec-maven-plugin.version>
         <ktlint.goal>check</ktlint.goal>
 
