@@ -11,6 +11,8 @@
     "pngOrJpegMax2Mb": "PNG eller JPEG, maks 2 MB.",
     "profileInformation": "Profilopplysninger",
     "profilePicture": "Profilbilde",
+    "profilePictureUpdated": "Profilbildet er oppdatert.",
+    "profilePictureUpdatedButProfileCouldNotBeRefreshed": "Profilbildet er oppdatert, men kontovisningen kunne ikke oppdateres.",
     "showProfilePicture": "Vis profilbilde",
     "theImageFileMustBeNoLargerThan2": "Bildefilen kan være maksimalt 2 MB.",
     "uploadACustomPictureBeforeSelectingIt": "Last opp et eget bilde før du velger det.",
