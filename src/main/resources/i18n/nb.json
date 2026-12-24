@@ -79,6 +79,7 @@
     "userCreated": "Brukeren er opprettet.",
     "userDeleted": "Brukeren er slettet.",
     "userLocked": "Brukeren er låst.",
+    "userProfileUpdatedButOrganizationMembershipCouldNotBeSaved": "Brukerprofilen er oppdatert, men organisasjonstilhørigheten ble ikke lagret.",
     "userUnlocked": "Brukeren er låst opp.",
     "userUpdated": "Brukeren er oppdatert.",
     "youDoNotHaveAccessToUserAdministration": "Du har ikke tilgang til brukeradministrasjonen."
