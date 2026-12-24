@@ -11,6 +11,8 @@
     "pngOrJpegMax2Mb": "PNG or JPEG, max 2 MB.",
     "profileInformation": "Profile information",
     "profilePicture": "Profile picture",
+    "profilePictureUpdated": "The profile picture was updated.",
+    "profilePictureUpdatedButProfileCouldNotBeRefreshed": "The profile picture was updated, but the profile view could not be refreshed.",
     "showProfilePicture": "Show profile picture",
     "theImageFileMustBeNoLargerThan2": "The image file must be no larger than 2 MB.",
     "uploadACustomPictureBeforeSelectingIt": "Upload a custom picture before selecting it.",
