@@ -789,6 +789,7 @@
     "postalCode": "Postnummer",
     "postalCodeFourDigits": "Skriv inn et postnummer med nøyaktig 4 siffer.",
     "profileSaved": "Profilen er lagret.",
+    "profileSavedButAccountRefreshFailed": "Profilen ble lagret, men kontoinformasjonen kunne ikke oppdateres. Last siden på nytt for å se endringene.",
     "requiredField": "Fyll inn {field}.",
     "saveProfile": "Lagre profil",
     "selectAtLeastOneJudgeQualification": "Velg minst én dommerkvalifikasjon.",

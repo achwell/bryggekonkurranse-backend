@@ -789,6 +789,7 @@
     "postalCode": "Postcode",
     "postalCodeFourDigits": "Enter a postcode with exactly 4 digits.",
     "profileSaved": "Profile saved.",
+    "profileSavedButAccountRefreshFailed": "The profile was saved, but account details could not be refreshed. Reload the page to see the changes.",
     "requiredField": "Enter {field}.",
     "saveProfile": "Save profile",
     "selectAtLeastOneJudgeQualification": "Select at least one judge qualification.",
