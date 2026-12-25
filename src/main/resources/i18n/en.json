@@ -693,6 +693,7 @@
     "myJudgingAssignments": "My judging assignments",
     "noAssignedEntriesMatchSearch": "No assigned entries match your search.",
     "noCompetitionEntries": "There are no entries in this competition yet.",
+    "noCompetitionEntriesMatchSearch": "No competition entries match your search.",
     "noEligibleJudgesAreAvailableAtThisJudgingSite": "No eligible judges are available at this judging site.",
     "noEligibleJudgingPanels": "No panel can judge this flight. All panel members must be eligible and assigned to the judging site.",
     "noEntriesAreAvailableForThisRound": "No entries are available for this round.",
