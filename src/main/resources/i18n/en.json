@@ -813,6 +813,7 @@
     "loadingPreview": "Loading preview …",
     "loadingResults": "Loading results …",
     "noResultsAreReadyToBeRankedYet": "No results are ready to be ranked yet.",
+    "noFlightResultsMatchSearch": "No flight results match your search.",
     "noPublishedResultsMatchSearch": "No published results match your search.",
     "numberedReview": "Review {number}",
     "ownEntry": "Your entry",

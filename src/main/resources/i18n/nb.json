@@ -813,6 +813,7 @@
     "loadingPreview": "Laster forhåndsvisning …",
     "loadingResults": "Laster resultatlisten …",
     "noResultsAreReadyToBeRankedYet": "Ingen resultater er klare for rangering ennå.",
+    "noFlightResultsMatchSearch": "Ingen flightresultater samsvarer med søket.",
     "noPublishedResultsMatchSearch": "Ingen publiserte resultater samsvarer med søket.",
     "numberedReview": "Bedømming {number}",
     "ownEntry": "Eget bidrag",
