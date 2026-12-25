@@ -813,6 +813,7 @@
     "loadingPreview": "Laster forhåndsvisning …",
     "loadingResults": "Laster resultatlisten …",
     "noResultsAreReadyToBeRankedYet": "Ingen resultater er klare for rangering ennå.",
+    "noPublishedResultsMatchSearch": "Ingen publiserte resultater samsvarer med søket.",
     "numberedReview": "Bedømming {number}",
     "ownEntry": "Eget bidrag",
     "place": "Plass",
