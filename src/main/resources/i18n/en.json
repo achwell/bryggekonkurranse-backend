@@ -13,6 +13,7 @@
     "profilePicture": "Profile picture",
     "profilePictureUpdated": "The profile picture was updated.",
     "profilePictureUpdatedButProfileCouldNotBeRefreshed": "The profile picture was updated, but the profile view could not be refreshed.",
+    "refreshingAccount": "Refreshing account information …",
     "showProfilePicture": "Show profile picture",
     "theImageFileMustBeNoLargerThan2": "The image file must be no larger than 2 MB.",
     "uploadACustomPictureBeforeSelectingIt": "Upload a custom picture before selecting it.",
@@ -68,6 +69,7 @@
     "registeredUsers": "Registered users",
     "removeOrganizationLogo": "Remove logo",
     "rolesLabel": "Roles",
+    "savingOrganization": "Saving the organisation …",
     "saveChanges": "Save changes",
     "searchUsers": "Search users",
     "singleUserCount": "{count} user",
@@ -82,6 +84,7 @@
     "userProfileUpdatedButOrganizationMembershipCouldNotBeSaved": "The user profile was updated, but the organisation membership could not be saved.",
     "userUnlocked": "The account has been unlocked.",
     "userUpdated": "User updated.",
+    "updatingOrganizationMembership": "Updating organisation membership …",
     "youDoNotHaveAccessToUserAdministration": "You do not have access to user administration."
   },
   "app": {
