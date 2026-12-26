@@ -13,6 +13,7 @@
     "profilePicture": "Profilbilde",
     "profilePictureUpdated": "Profilbildet er oppdatert.",
     "profilePictureUpdatedButProfileCouldNotBeRefreshed": "Profilbildet er oppdatert, men kontovisningen kunne ikke oppdateres.",
+    "refreshingAccount": "Oppdaterer kontoinformasjonen …",
     "showProfilePicture": "Vis profilbilde",
     "theImageFileMustBeNoLargerThan2": "Bildefilen kan være maksimalt 2 MB.",
     "uploadACustomPictureBeforeSelectingIt": "Last opp et eget bilde før du velger det.",
@@ -68,6 +69,7 @@
     "registeredUsers": "Registrerte brukere",
     "removeOrganizationLogo": "Fjern logo",
     "rolesLabel": "Roller",
+    "savingOrganization": "Lagrer organisasjonen …",
     "saveChanges": "Lagre endringer",
     "searchUsers": "Søk i brukere",
     "singleUserCount": "{count} bruker",
@@ -82,6 +84,7 @@
     "userProfileUpdatedButOrganizationMembershipCouldNotBeSaved": "Brukerprofilen er oppdatert, men organisasjonstilhørigheten ble ikke lagret.",
     "userUnlocked": "Brukeren er låst opp.",
     "userUpdated": "Brukeren er oppdatert.",
+    "updatingOrganizationMembership": "Oppdaterer organisasjonstilhørigheten …",
     "youDoNotHaveAccessToUserAdministration": "Du har ikke tilgang til brukeradministrasjonen."
   },
   "app": {
