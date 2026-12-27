@@ -873,6 +873,7 @@
     "collectionName": "Collection name",
     "collectionUpdated": "Collection updated.",
     "colorEbc": "Colour (EBC)",
+    "cider": "Cider",
     "compareStyleVersions": "Compare versions",
     "copyCategoriesAndStylesFromVersion": "Copy categories and styles from {version}",
     "couldNotLoadTheCollection": "Could not load the collection.",
