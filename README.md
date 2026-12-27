@@ -125,6 +125,19 @@ Testen genererer TypeScript-klienten fra backendens OpenAPI, bygger frontenden o
 
 Den samme CI-jobben starter også appen med `local`-profilen mot en egen tom MariaDB og kontrollerer at Bryggetest publiseres automatisk og bekreftes i oppstartsloggen.
 
+## Ende-til-ende-test for Playwright-konkurranseløpet
+
+Denne testen kjører fra en tom database med førstegangsregistrering. Playwright oppretter organisasjonens første administrator, separate arrangør-, brygger- og dommerkontoer, registrerer øl, setter opp paneler og flights, sender dommervurderinger, publiserer resultater og avslutter tre konkurranser. Backend-testharnesset starter en isolert midlertidig MariaDB og Spring-app; Playwright bruker appens dynamiske port.
+
+Kjør fra felles overkatalog med `backend/` og `frontend/`:
+
+```sh
+npm ci --prefix frontend
+mvn -Duser.home=/private/tmp/brygge-e2e-home -f backend/pom.xml -Dtest='BryggetestEndToEndIT#Playwright*' test
+```
+
+Krever JDK 25, Maven, Node.js 26 eller nyere og MariaDB-verktøyene `mariadb-install-db`, `mariadbd` og `mariadb`. Playwright bruker API-klienten og trenger ikke Chromium. Kommandoen velger bare Playwright-testen; uten metodefilter kjøres hele `BryggetestEndToEndIT`, som også inneholder nettlesertester som krever Chromium.
+
 GitHub Actions kjører testen ved pull requests i begge repoene. Hver jobb tester endringen sammen med standardgrenen i det andre repoet. Legg backendens workflow og felles handling på standardgrenen før du aktiverer frontendens workflow.
 
 - Sett Actions-variabelen `BRYGGETEST_FRONTEND_REPOSITORY` i backendrepoet til frontendens `eier/repo`.
