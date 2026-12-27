@@ -794,6 +794,8 @@
     "phoneNumberEightDigits": "Skriv inn et telefonnummer med nøyaktig 8 siffer.",
     "postalCode": "Postnummer",
     "postalCodeFourDigits": "Skriv inn et postnummer med nøyaktig 4 siffer.",
+    "lookingUpPostalCode": "Slår opp poststed …",
+    "couldNotLoadCityFromPostalCode": "Kunne ikke hente poststedet fra postnummeret.",
     "profileSaved": "Profilen er lagret.",
     "profileSavedButAccountRefreshFailed": "Profilen ble lagret, men kontoinformasjonen kunne ikke oppdateres. Last siden på nytt for å se endringene.",
     "requiredField": "Fyll inn {field}.",

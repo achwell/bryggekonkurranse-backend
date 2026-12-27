@@ -794,6 +794,8 @@
     "phoneNumberEightDigits": "Enter a phone number with exactly 8 digits.",
     "postalCode": "Postcode",
     "postalCodeFourDigits": "Enter a postcode with exactly 4 digits.",
+    "lookingUpPostalCode": "Looking up town …",
+    "couldNotLoadCityFromPostalCode": "Could not load the town from the postcode.",
     "profileSaved": "Profile saved.",
     "profileSavedButAccountRefreshFailed": "The profile was saved, but account details could not be refreshed. Reload the page to see the changes.",
     "requiredField": "Enter {field}.",
