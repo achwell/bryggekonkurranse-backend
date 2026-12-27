@@ -68,6 +68,7 @@ class AdminUserMapperTest {
                 every { profile } returns null
                 every { roles } returns mutableSetOf(Role.BREWER)
                 every { organizations } returns mutableSetOf()
+                every { judgeQualifications } returns mutableSetOf()
                 every { judgeActive } returns true
                 every { locked } returns false
             }
@@ -78,5 +79,26 @@ class AdminUserMapperTest {
         assertEquals(no.bryggerkonkurranse.model.ProfileFields(), profile)
         assertTrue(organizations.isEmpty())
         assertTrue(judgeQualifications.isEmpty())
+    }
+
+    @Test
+    fun `includes saved judge interest without organization membership`() {
+        val user =
+            mockk<User> {
+                every { id } returns UUID.randomUUID()
+                every { displayName } returns "Potential judge"
+                every { profile } returns null
+                every { roles } returns mutableSetOf(Role.BREWER)
+                every { organizations } returns mutableSetOf()
+                every { judgeQualifications } returns mutableSetOf(JudgeQualification.BJCP)
+                every { effectiveJudgeQualifications() } returns listOf(JudgeQualification.BJCP)
+                every { judgeActive } returns false
+                every { locked } returns false
+            }
+
+        val adminUser = LocalAccount(passwordHash = "hash", user = user).toAdminUser()
+
+        assertTrue(adminUser.organizations.isEmpty())
+        assertEquals(listOf(JudgeQualification.BJCP), adminUser.judgeQualifications)
     }
 }

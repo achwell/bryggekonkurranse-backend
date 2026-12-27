@@ -6,6 +6,7 @@ import no.bryggerkonkurranse.entity.Organization
 import no.bryggerkonkurranse.entity.OrganizationMembership
 import no.bryggerkonkurranse.entity.User
 import no.bryggerkonkurranse.mapper.toEntity
+import no.bryggerkonkurranse.model.JudgeQualification
 import no.bryggerkonkurranse.model.OrganizationRegistration
 import no.bryggerkonkurranse.model.Registration
 import no.bryggerkonkurranse.model.Role
@@ -40,6 +41,9 @@ class AccountRegistrationService(
             ) == 1
         user.roles.add(Role.BREWER)
         if (firstUser) user.roles.add(Role.MASTER)
+        if (profile.judgeQualifications.isNotEmpty()) {
+            user.judgeQualifications.addAll(validateJudgeQualifications(profile.judgeQualifications))
+        }
         saveWithUniqueEmail { accounts.saveAndFlush(LocalAccount(passwordHash = passwordHash, user = user)) }
         return user
     }
