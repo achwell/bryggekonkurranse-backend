@@ -20,7 +20,7 @@ fun LocalAccount.toAdminUser(): AdminUser {
                     memberships.first().organization.toSummary(memberships.mapNotNull { it.role }.distinct())
                 },
         judgeQualifications =
-            if (user.organizations.any { it.role == OrganizationRole.JUDGE }) {
+            if (user.organizations.any { it.role == OrganizationRole.JUDGE } || user.judgeQualifications.isNotEmpty()) {
                 user.effectiveJudgeQualifications()
             } else {
                 emptyList()

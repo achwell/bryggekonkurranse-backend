@@ -9,7 +9,7 @@ import org.springframework.data.jpa.repository.Query
 import java.util.UUID
 
 interface LocalAccountRepository : JpaRepository<LocalAccount, UUID> {
-    @EntityGraph(attributePaths = ["user", "user.roles", "user.organizations", "user.organizations.organization"])
+    @EntityGraph(attributePaths = ["user", "user.roles", "user.organizations", "user.organizations.organization", "user.judgeQualifications"])
     fun findAllByOrderByUserDisplayNameAsc(): List<LocalAccount>
 
     @Query(
