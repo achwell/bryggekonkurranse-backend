@@ -873,6 +873,7 @@
     "collectionName": "Samlingsnavn",
     "collectionUpdated": "Samlingen er oppdatert.",
     "colorEbc": "Farge (EBC)",
+    "cider": "Sider",
     "compareStyleVersions": "Sammenlign versjoner",
     "copyCategoriesAndStylesFromVersion": "Kopier kategorier og stiler fra {version}",
     "couldNotLoadTheCollection": "Kunne ikke hente samlingen.",
