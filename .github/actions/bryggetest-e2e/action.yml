@@ -1,5 +1,5 @@
-name: Run Bryggetest end-to-end
-description: Run the published-results regression test against a fresh MariaDB and headless Chromium
+name: Run Bryggetest and competition lifecycle end-to-end tests
+description: Run backend end-to-end tests, including the Playwright test for all three competition lifecycles, against a fresh MariaDB
 runs:
   using: composite
   steps:
@@ -42,6 +42,6 @@ runs:
         fi
         printf 'CHROME_BIN=%s\n' "$browser" >> "$GITHUB_ENV"
 
-    - name: Run Bryggetest
+    - name: Run backend and Playwright lifecycle tests
       shell: bash
       run: mvn --batch-mode --no-transfer-progress -f backend/pom.xml -Dtest=BryggetestEndToEndIT test

@@ -485,6 +485,25 @@ class BryggetestEndToEndIT {
         }
     }
 
+    @Test
+    fun `Playwright completes three competition lifecycles from first organization registration`() {
+        val frontend = Path.of("").toAbsolutePath().resolveSibling("frontend")
+        runCommand(frontend, "npx", "playwright", "--version")
+        withMariaDb { jdbcUrl, password ->
+            startApplication(jdbcUrl, password, "test").use { context ->
+                val port = checkNotNull((context as WebServerApplicationContext).webServer).port
+                runCommand(
+                    frontend,
+                    "npx",
+                    "playwright",
+                    "test",
+                    "tests/competition-lifecycle.spec.ts",
+                    env = mapOf("E2E_BASE_URL" to "http://127.0.0.1:$port"),
+                )
+            }
+        }
+    }
+
     private val database = "brygge_e2e"
 
     private fun startApplication(
