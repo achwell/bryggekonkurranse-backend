@@ -5,12 +5,17 @@ import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
 import jakarta.servlet.Filter
 import no.bryggerkonkurranse.configuration.LocalStartupStatus
+import no.bryggerkonkurranse.entity.Competition
+import no.bryggerkonkurranse.entity.Organization
 import no.bryggerkonkurranse.model.CompetitionCategorySelection
+import no.bryggerkonkurranse.model.CompetitionStatus
 import no.bryggerkonkurranse.model.CompetitionWrite
 import no.bryggerkonkurranse.model.JudgingPanel
 import no.bryggerkonkurranse.model.JudgingRound
 import no.bryggerkonkurranse.model.JudgingStage
+import no.bryggerkonkurranse.repository.CompetitionRepository
 import no.bryggerkonkurranse.repository.JudgingRoundCommandRepository
+import no.bryggerkonkurranse.repository.OrganizationRepository
 import no.bryggerkonkurranse.service.CompetitionCreationService
 import no.bryggerkonkurranse.service.CompetitionUpdateService
 import no.bryggerkonkurranse.service.DemoDataResetJob
@@ -109,6 +114,100 @@ class BryggetestEndToEndIT {
                             Int::class.java,
                         ),
                 )
+            }
+        }
+    }
+
+    @Test
+    fun `archive access query filters status lock and organization visibility in the database`() {
+        withMariaDb { jdbcUrl, password ->
+            startApplication(
+                jdbcUrl,
+                password,
+                "test",
+                "--spring.liquibase.change-log=classpath:db/changelog/db.changelog-local.json",
+            ).use { context ->
+                val competitions = context.getBean(CompetitionRepository::class.java)
+                val organizations = context.getBean(OrganizationRepository::class.java)
+                val organization = organizations.saveAndFlush(Organization("Archive query organization", uniqueOrganizationNumber()))
+                val lockedOrganization =
+                    organizations.saveAndFlush(Organization("Locked archive query organization", uniqueOrganizationNumber())).apply {
+                        locked = true
+                    }
+                organizations.saveAndFlush(lockedOrganization)
+                val matchingArchive =
+                    competitions.saveAndFlush(
+                        Competition(
+                            organizer = null,
+                            name = "Matching archived competition",
+                            eventDate = null,
+                            description = null,
+                            status = CompetitionStatus.ARCHIVED,
+                            organization = organization,
+                        ),
+                    )
+                val lockedArchive =
+                    competitions.saveAndFlush(
+                        Competition(
+                            organizer = null,
+                            name = "Locked archived competition",
+                            eventDate = null,
+                            description = null,
+                            status = CompetitionStatus.ARCHIVED,
+                            organization = lockedOrganization,
+                        ),
+                    )
+                val publicArchive =
+                    competitions.saveAndFlush(
+                        Competition(
+                            organizer = null,
+                            name = "Public archived competition",
+                            eventDate = null,
+                            description = null,
+                            status = CompetitionStatus.ARCHIVED,
+                            openToAllBrewers = true,
+                        ),
+                    )
+                val activeCompetition =
+                    competitions.saveAndFlush(
+                        Competition(
+                            organizer = null,
+                            name = "Active competition",
+                            eventDate = null,
+                            description = null,
+                            status = CompetitionStatus.JUDGING,
+                            organization = organization,
+                        ),
+                    )
+
+                val organizationVisible =
+                    competitions
+                        .findVisibleArchivedForAccess(CompetitionStatus.ARCHIVED, master = false, organizationId = organization.id)
+                        .mapNotNull { it.id }
+                        .toSet()
+                val publicVisible =
+                    competitions
+                        .findVisibleArchivedForAccess(CompetitionStatus.ARCHIVED, master = false, organizationId = null)
+                        .mapNotNull { it.id }
+                        .toSet()
+                val masterVisible =
+                    competitions
+                        .findVisibleArchivedForAccess(CompetitionStatus.ARCHIVED, master = true, organizationId = null)
+                        .mapNotNull { it.id }
+                        .toSet()
+
+                assertTrue(matchingArchive.id in organizationVisible)
+                assertTrue(publicArchive.id in organizationVisible)
+                assertTrue(lockedArchive.id !in organizationVisible)
+                assertTrue(activeCompetition.id !in organizationVisible)
+                assertEquals(
+                    setOf(publicArchive.id),
+                    publicVisible.intersect(setOf(matchingArchive.id, lockedArchive.id, publicArchive.id, activeCompetition.id)),
+                )
+                assertTrue(matchingArchive.id in masterVisible)
+                assertTrue(publicArchive.id in masterVisible)
+                assertTrue(lockedArchive.id !in masterVisible)
+                assertTrue(activeCompetition.id !in masterVisible)
             }
         }
     }
@@ -249,7 +348,12 @@ class BryggetestEndToEndIT {
                     masterUserId,
                 )
                 val env = mapOf("MYSQL_PWD" to password, "E2E_MASTER_EMAIL" to masterEmail, "E2E_MASTER_PASSWORD" to masterPassword)
-                verifyCategorySelections(jdbc, context.getBean(CompetitionCreationService::class.java), context.getBean(CompetitionUpdateService::class.java), competitionId)
+                verifyCategorySelections(
+                    jdbc,
+                    context.getBean(CompetitionCreationService::class.java),
+                    context.getBean(CompetitionUpdateService::class.java),
+                    competitionId,
+                )
                 val rounds =
                     jdbc
                         .queryForList(
@@ -638,6 +742,8 @@ class BryggetestEndToEndIT {
             jdbc.update("DELETE FROM app_users WHERE id = ?", owner.toString())
         }
     }
+
+    private fun uniqueOrganizationNumber(): String = (100_000_000L + Math.floorMod(System.nanoTime(), 900_000_000L)).toString()
 
     private fun runCommand(
         directory: Path,

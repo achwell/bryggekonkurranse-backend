@@ -2,10 +2,13 @@ package no.bryggerkonkurranse.service
 
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import no.bryggerkonkurranse.entity.Competition
 import no.bryggerkonkurranse.entity.Organization
+import no.bryggerkonkurranse.entity.OrganizationMembership
 import no.bryggerkonkurranse.entity.User
 import no.bryggerkonkurranse.model.CompetitionStatus
+import no.bryggerkonkurranse.model.OrganizationRole
 import no.bryggerkonkurranse.repository.BeerEntryRepository
 import no.bryggerkonkurranse.repository.CompetitionRepository
 import no.bryggerkonkurranse.repository.JudgingAssignmentRepository
@@ -23,15 +26,15 @@ class CompetitionArchiveAccessServiceTest {
     fun `master receives access for visible archived competitions only`() {
         val actorId = UUID.randomUUID()
         val archived = competition(status = CompetitionStatus.ARCHIVED, locked = false)
-        val locked = competition(status = CompetitionStatus.ARCHIVED, locked = true)
-        val active = competition(status = CompetitionStatus.JUDGING, locked = false)
-        val actor = mockk<User> {
-            every { isMaster() } returns true
-            every { organizations } returns mutableSetOf()
-        }
-        val competitions = mockk<CompetitionRepository> {
-            every { findAllByOrderByNameAsc() } returns listOf(archived, locked, active)
-        }
+        val actor =
+            mockk<User> {
+                every { isMaster() } returns true
+                every { organizations } returns mutableSetOf()
+            }
+        val competitions =
+            mockk<CompetitionRepository> {
+                every { findVisibleArchivedForAccess(CompetitionStatus.ARCHIVED, true, null) } returns listOf(archived)
+            }
         val entries = mockk<BeerEntryRepository> { every { findCompetitionIdsForBrewer(actorId, any()) } returns emptySet() }
         val assignments = mockk<JudgingAssignmentRepository> { every { findJudgedCompetitionIds(actorId) } returns emptySet() }
         val users = mockk<UserRepository> { every { findById(actorId) } returns Optional.of(actor) }
@@ -42,27 +45,64 @@ class CompetitionArchiveAccessServiceTest {
         assertEquals(1, result.size)
         assertEquals(archived.id, result.single().competitionId)
         assertEquals(true, result.single().canAccess)
+        verify(exactly = 1) { competitions.findVisibleArchivedForAccess(CompetitionStatus.ARCHIVED, true, null) }
+    }
+
+    @Test
+    fun `requests archived competitions visible to the selected organization from the repository`() {
+        val actorId = UUID.randomUUID()
+        val organizationId = UUID.randomUUID()
+        val archived = competition(status = CompetitionStatus.ARCHIVED, locked = false)
+        val organization = mockk<Organization> { every { id } returns organizationId }
+        val membership = mockk<OrganizationMembership>()
+        every { membership.organization } returns organization
+        every { membership.role } returns OrganizationRole.ADMIN
+        val actor =
+            mockk<User> {
+                every { isMaster() } returns false
+                every { organizations } returns mutableSetOf(membership)
+            }
+        val competitions =
+            mockk<CompetitionRepository> {
+                every { findVisibleArchivedForAccess(CompetitionStatus.ARCHIVED, false, organizationId) } returns listOf(archived)
+            }
+        val entries = mockk<BeerEntryRepository> { every { findCompetitionIdsForBrewer(actorId, any()) } returns emptySet() }
+        val assignments = mockk<JudgingAssignmentRepository> { every { findJudgedCompetitionIds(actorId) } returns emptySet() }
+        val users = mockk<UserRepository> { every { findById(actorId) } returns Optional.of(actor) }
+        val service = CompetitionArchiveAccessService(competitions, entries, users, assignments)
+
+        val result = service.archiveAccess(actorId, organizationId)
+
+        assertEquals(listOf(archived.id), result.map { it.competitionId })
+        verify(exactly = 1) { competitions.findVisibleArchivedForAccess(CompetitionStatus.ARCHIVED, false, organizationId) }
     }
 
     @Test
     fun `non master cannot request archive access for an unrelated organization`() {
         val actorId = UUID.randomUUID()
         val organizationId = UUID.randomUUID()
-        val actor = mockk<User> {
-            every { isMaster() } returns false
-            every { organizations } returns mutableSetOf()
-        }
+        val actor =
+            mockk<User> {
+                every { isMaster() } returns false
+                every { organizations } returns mutableSetOf()
+            }
         val users = mockk<UserRepository> { every { findById(actorId) } returns Optional.of(actor) }
         val service = CompetitionArchiveAccessService(mockk(), mockk(), users, mockk())
 
-        val failure = assertThrows(ResponseStatusException::class.java) {
-            service.archiveAccess(actorId, organizationId)
-        }
+        val failure =
+            assertThrows(ResponseStatusException::class.java) {
+                service.archiveAccess(actorId, organizationId)
+            }
 
         assertEquals(HttpStatus.FORBIDDEN, failure.statusCode)
     }
-    private fun competition(status: CompetitionStatus, locked: Boolean): Competition {
+
+    private fun competition(
+        status: CompetitionStatus,
+        locked: Boolean,
+    ): Competition {
         val organization = mockk<Organization>()
+        every { organization.id } returns UUID.randomUUID()
         every { organization.locked } returns locked
         val competition = mockk<Competition>()
         every { competition.id } returns UUID.randomUUID()

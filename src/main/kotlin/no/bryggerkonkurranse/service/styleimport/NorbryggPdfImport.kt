@@ -49,8 +49,8 @@ internal fun norbryggPdf(
                 categoryNames.putIfAbsent(activeCategory, categoryMatch.groupValues[2])
             }
 
-            activeStyle != null -> {
-                activeStyle!!.add(line)
+            else -> {
+                activeStyle?.add(line)
             }
         }
     }
