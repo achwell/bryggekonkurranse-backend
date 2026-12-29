@@ -2,9 +2,10 @@ package no.bryggerkonkurranse.repository
 
 import jakarta.persistence.LockModeType
 import no.bryggerkonkurranse.entity.Competition
-import org.springframework.data.jpa.repository.EntityGraph
+import no.bryggerkonkurranse.model.CompetitionStatus
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
+import org.springframework.data.jpa.repository.EntityGraph
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Lock
 import org.springframework.data.jpa.repository.Query
@@ -57,10 +58,30 @@ interface CompetitionRepository : JpaRepository<Competition, UUID> {
 
     @EntityGraph(attributePaths = ["styleVersions", "styleVersions.guideline", "organization"])
     @Query("select distinct c from Competition c where c.id in :ids")
-    fun findDetailsByIds(@Param("ids") ids: Collection<UUID>): List<Competition>
+    fun findDetailsByIds(
+        @Param("ids") ids: Collection<UUID>,
+    ): List<Competition>
 
     @EntityGraph(attributePaths = ["styleVersions", "styleVersions.guideline"])
     fun findAllByOrderByNameAsc(): List<Competition>
+
+    @EntityGraph(attributePaths = ["organization"])
+    @Query(
+        """
+        select c from Competition c
+        left join c.organization organization
+        where c.status = :status
+            and (organization is null or organization.locked = false)
+            and (:master = true or c.openToAllBrewers = true
+                or (:organizationId is not null and organization.id = :organizationId))
+        order by c.name asc
+        """,
+    )
+    fun findVisibleArchivedForAccess(
+        @Param("status") status: CompetitionStatus,
+        @Param("master") master: Boolean,
+        @Param("organizationId") organizationId: UUID?,
+    ): List<Competition>
 
     @EntityGraph(attributePaths = ["styleVersions", "styleVersions.guideline", "organization"])
     fun findDetailsById(id: UUID): Competition?

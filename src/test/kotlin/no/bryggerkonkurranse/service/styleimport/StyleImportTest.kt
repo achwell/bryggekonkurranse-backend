@@ -31,6 +31,7 @@ class StyleImportTest {
                 OG FG Alk. % IBU EBC
                 1044–1050 1008–1012 4,5–5,3 18–25 6–12
                 Stilnotat.
+                Fortsettelse av stilnotatet.
                 Aroma
                 Kornaktig malt.
                 Farge/utseende
@@ -57,7 +58,7 @@ class StyleImportTest {
         assertEquals(1050.0, vitals?.ogMax)
         assertEquals(4.5, vitals?.abvMin)
         assertEquals(5.3, vitals?.abvMax)
-        assertEquals("Stilnotat.", notes)
+        assertEquals("Stilnotat. Fortsettelse av stilnotatet.", notes)
         assertEquals("Kornaktig malt.", profile?.aroma)
         assertEquals("Lys halmgul.", profile?.look)
         assertEquals("Balansert og tørr.", profile?.flavor)

@@ -21,16 +21,15 @@ class CompetitionArchiveAccessService(
     private val users: UserRepository,
     private val assignments: JudgingAssignmentRepository,
 ) {
-    fun archiveAccess(actorId: UUID, organizationId: UUID?): List<CompetitionArchiveAccess> {
+    fun archiveAccess(
+        actorId: UUID,
+        organizationId: UUID?,
+    ): List<CompetitionArchiveAccess> {
         val actor = users.findById(actorId).orElseThrow { ResponseStatusException(HttpStatus.UNAUTHORIZED) }
         if (organizationId != null && !actor.isMaster() && actor.organizations.none { it.organization.id == organizationId }) {
             throw ResponseStatusException(HttpStatus.FORBIDDEN)
         }
-        val archived =
-            competitions.findAllByOrderByNameAsc().filter {
-                it.status == CompetitionStatus.ARCHIVED && it.organization?.locked != true &&
-                    (actor.isMaster() || it.openToAllBrewers || (organizationId != null && it.organization?.id == organizationId))
-            }
+        val archived = competitions.findVisibleArchivedForAccess(CompetitionStatus.ARCHIVED, actor.isMaster(), organizationId)
         val ids = archived.mapNotNull { it.id }.toSet()
         if (ids.isEmpty()) return emptyList()
         val brewerIds = entries.findCompetitionIdsForBrewer(actorId, ids)
