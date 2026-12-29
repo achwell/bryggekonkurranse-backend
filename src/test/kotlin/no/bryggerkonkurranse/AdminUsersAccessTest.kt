@@ -9,6 +9,7 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.mock.web.MockHttpSession
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
 import org.springframework.test.web.servlet.setup.DefaultMockMvcBuilder
@@ -31,6 +32,8 @@ class AdminUsersAccessTest {
             val jdbc = context.getBean(JdbcTemplate::class.java)
             jdbc.execute("CREATE TABLE registration_state (id CHAR(36) PRIMARY KEY, first_user_created BOOLEAN NOT NULL)")
             jdbc.execute("CREATE TABLE profile_pictures (user_id CHAR(36) PRIMARY KEY, revision CHAR(36), content BLOB)")
+            jdbc.execute("CREATE TABLE style_guideline_settings (id CHAR(36) PRIMARY KEY, default_guideline_id CHAR(36))")
+            jdbc.update("INSERT INTO style_guideline_settings (id) VALUES ('00000000-0000-0000-0000-000000000001')")
             jdbc.update("INSERT INTO registration_state VALUES ('00000000-0000-0000-0000-000000000001', FALSE)")
             val mapper = context.getBean(ObjectMapper::class.java)
             for ([language, expected] in listOf(
@@ -129,10 +132,94 @@ class AdminUsersAccessTest {
                     .response.status,
             )
             val admin = login("admin-test@example.test")
-            val userPage = mvc.perform(get("$users/page").session(admin).param("page", "0").param("size", "1").param("search", "Nordmann")).andReturn().response
+            val regularUser = MockHttpSession()
+            assertEquals(
+                201,
+                mvc
+                    .perform(
+                        post("$auth/register")
+                            .session(regularUser)
+                            .header("X-CSRF-TOKEN", csrf(regularUser))
+                            .contentType("application/json")
+                            .content(registration("regular-style-user@example.test")),
+                    ).andReturn()
+                    .response.status,
+            )
+            val regularSession = login("regular-style-user@example.test")
+            val guidelines = "/api/v1/style-guidelines"
+            assertEquals(
+                200,
+                mvc
+                    .perform(get(guidelines).session(regularSession))
+                    .andReturn()
+                    .response.status,
+            )
+            assertEquals(
+                200,
+                mvc
+                    .perform(head(guidelines).session(regularSession))
+                    .andReturn()
+                    .response.status,
+            )
+            val deniedWriteRequests =
+                listOf(
+                    post(guidelines).contentType("application/json").content("{\"name\":\"Test\"}"),
+                    put("$guidelines/${UUID.randomUUID()}").contentType("application/json").content("{\"name\":\"Test\"}"),
+                    delete("$guidelines/${UUID.randomUUID()}"),
+                )
+            for (request in deniedWriteRequests) {
+                assertEquals(
+                    403,
+                    mvc
+                        .perform(request.session(regularSession).header("X-CSRF-TOKEN", csrf(regularSession)))
+                        .andReturn()
+                        .response.status,
+                )
+            }
+            val createdGuideline =
+                mvc
+                    .perform(
+                        post(guidelines)
+                            .session(admin)
+                            .header("X-CSRF-TOKEN", csrf(admin))
+                            .contentType("application/json")
+                            .content("{\"name\":\"Admin test guideline\"}"),
+                    ).andReturn()
+                    .response
+            assertEquals(201, createdGuideline.status)
+            val guidelineId = mapper.readTree(createdGuideline.contentAsByteArray).required("id").asString()
+            assertEquals(
+                200,
+                mvc
+                    .perform(
+                        put("$guidelines/$guidelineId")
+                            .session(admin)
+                            .header("X-CSRF-TOKEN", csrf(admin))
+                            .contentType("application/json")
+                            .content("{\"name\":\"Updated admin guideline\"}"),
+                    ).andReturn()
+                    .response.status,
+            )
+            assertEquals(
+                204,
+                mvc
+                    .perform(delete("$guidelines/$guidelineId").session(admin).header("X-CSRF-TOKEN", csrf(admin)))
+                    .andReturn()
+                    .response.status,
+            )
+            val userPage =
+                mvc
+                    .perform(
+                        get("$users/page")
+                            .session(admin)
+                            .param("page", "0")
+                            .param("size", "1")
+                            .param("search", "Nordmann"),
+                    ).andReturn()
+                    .response
             assertEquals(200, userPage.status)
             val pagedUsers = mapper.readTree(userPage.contentAsByteArray)
-            assertEquals(1, pagedUsers.required("totalItems").asInt())
+            assertEquals(2, pagedUsers.required("totalItems").asInt())
             assertEquals(1, pagedUsers.required("items").size())
             val adminId = jdbc.queryForObject("SELECT id FROM app_users WHERE email = ?", String::class.java, "admin-test@example.test")!!
             val organizationId = UUID.randomUUID().toString()
