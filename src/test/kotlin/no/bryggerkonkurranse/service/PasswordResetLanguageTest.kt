@@ -1,5 +1,6 @@
 package no.bryggerkonkurranse.service
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import no.bryggerkonkurranse.configuration.LocaleConfiguration
 import no.bryggerkonkurranse.configuration.Messages
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -8,10 +9,10 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.support.DefaultListableBeanFactory
 import org.springframework.context.i18n.LocaleContextHolder
+import org.springframework.http.HttpStatus
 import org.springframework.mail.SimpleMailMessage
 import org.springframework.mail.javamail.JavaMailSender
 import org.springframework.mail.javamail.JavaMailSenderImpl
-import org.springframework.http.HttpStatus
 import org.springframework.mock.web.MockHttpServletRequest
 import org.springframework.mock.web.MockMultipartFile
 import org.springframework.web.server.ResponseStatusException
@@ -24,6 +25,7 @@ class PasswordResetLanguageTest {
             PasswordResetMailer(
                 DefaultListableBeanFactory().getBeanProvider(JavaMailSender::class.java),
                 Messages(),
+                SimpleMeterRegistry(),
                 "sender@example.test",
                 "https://example.test",
             )
@@ -43,10 +45,12 @@ class PasswordResetLanguageTest {
                 }
             }
         val beans = DefaultListableBeanFactory().apply { registerSingleton("smtp", smtp) }
+        val registry = SimpleMeterRegistry()
         val mailer =
             PasswordResetMailer(
                 beans.getBeanProvider(JavaMailSender::class.java),
                 Messages(),
+                registry,
                 "sender@example.test",
                 "https://example.test",
             )
@@ -54,8 +58,54 @@ class PasswordResetLanguageTest {
         mailer.send(PasswordResetEmail("user@example.test", "def", Locale.forLanguageTag("nb")))
         assertEquals("Reset your password", sent[0].subject)
         assertEquals("Tilbakestill passordet ditt", sent[1].subject)
+        assertEquals(
+            2.0,
+            registry
+                .get("app.email.delivery")
+                .tag("operation", "password_reset")
+                .tag("outcome", "sent")
+                .counter()
+                .count(),
+        )
         assertTrue(sent[0].text!!.contains("https://example.test/tilbakestill-passord#token=abc"))
         assertTrue(sent[1].text!!.contains("https://example.test/tilbakestill-passord#token=def"))
+    }
+
+    @Test
+    fun `reset mail failure increments low cardinality delivery metric`() {
+        val smtp =
+            object : JavaMailSenderImpl() {
+                override fun send(message: SimpleMailMessage): Unit = throw org.springframework.mail.MailSendException("SMTP unavailable")
+            }
+        val beans = DefaultListableBeanFactory().apply { registerSingleton("smtp", smtp) }
+        val registry = SimpleMeterRegistry()
+        val mailer =
+            PasswordResetMailer(
+                beans.getBeanProvider(JavaMailSender::class.java),
+                Messages(),
+                registry,
+                "sender@example.test",
+                "https://example.test",
+            )
+
+        mailer.send(PasswordResetEmail("private@example.test", "abc", Locale.ENGLISH))
+
+        assertEquals(
+            1.0,
+            registry
+                .get("app.email.delivery")
+                .tag("operation", "password_reset")
+                .tag("outcome", "failed")
+                .counter()
+                .count(),
+        )
+        assertEquals(
+            0,
+            registry.meters
+                .single()
+                .id.tags
+                .count { it.value.contains("private@example.test") },
+        )
     }
 
     @Test

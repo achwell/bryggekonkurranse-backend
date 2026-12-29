@@ -28,9 +28,18 @@ management:
       probes:
         enabled: true
   metrics:
+    data:
+      repository:
+        autotime:
+          enabled: true
     distribution:
       slo:
         app.security.authorization: 10ms,25ms,50ms,100ms,250ms,500ms
+        app.security.password_hash: 25ms,50ms,100ms,250ms,500ms,1s
+logging:
+  structured:
+    format:
+      console: logstash
 app:
   cors:
     allowed-origins:

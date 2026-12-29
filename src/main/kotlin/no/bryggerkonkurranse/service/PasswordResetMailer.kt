@@ -1,5 +1,6 @@
 package no.bryggerkonkurranse.service
 
+import io.micrometer.core.instrument.MeterRegistry
 import no.bryggerkonkurranse.configuration.Messages
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.ObjectProvider
@@ -24,6 +25,7 @@ internal class PasswordResetEmail(
 class PasswordResetMailer(
     private val smtp: ObjectProvider<JavaMailSender>,
     private val messages: Messages,
+    private val meterRegistry: MeterRegistry,
     @Value($$"${app.password-reset.from:}") private val fromAddress: String,
     @Value($$"${app.public-url:}") publicUrl: String,
 ) {
@@ -59,7 +61,9 @@ class PasswordResetMailer(
             }
         try {
             sender.send(message)
+            meterRegistry.counter("app.email.delivery", "operation", "password_reset", "outcome", "sent").increment()
         } catch (_: MailException) {
+            meterRegistry.counter("app.email.delivery", "operation", "password_reset", "outcome", "failed").increment()
             logger.warn("SMTP-kallet for tilbakestilling av passord mislyktes.")
         }
     }
