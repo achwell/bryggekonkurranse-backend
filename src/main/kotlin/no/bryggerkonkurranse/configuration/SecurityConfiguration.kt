@@ -3,8 +3,10 @@ package no.bryggerkonkurranse.configuration
 import jakarta.servlet.DispatcherType
 import jakarta.servlet.http.HttpServletResponse
 import no.bryggerkonkurranse.model.OrganizationRole
+import org.springframework.boot.security.autoconfigure.actuate.web.servlet.EndpointRequest
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.core.annotation.Order
 import org.springframework.http.HttpMethod
 import org.springframework.security.config.Customizer
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
@@ -32,6 +34,16 @@ class SecurityConfiguration(
     fun passwordEncoder(): PasswordEncoder = Pbkdf2PasswordEncoder.defaultsForSpringSecurity_v5_8()
 
     @Bean
+    @Order(0)
+    fun managementSecurityFilterChain(http: HttpSecurity): SecurityFilterChain {
+        http.securityMatcher(EndpointRequest.to("health", "prometheus"))
+        http.authorizeHttpRequests { auth -> auth.anyRequest().permitAll() }
+        http.csrf { it.disable() }
+        return http.build()
+    }
+
+    @Bean
+    @Order(1)
     fun securityFilterChain(http: HttpSecurity): SecurityFilterChain {
         http.cors(Customizer.withDefaults())
         http.requestCache { it.disable() }

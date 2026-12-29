@@ -6,12 +6,31 @@ spring:
     port: ${MAIL_PORT:587}
     username: ${MAIL_USERNAME}
     password: ${MAIL_PASSWORD}
+  jpa:
+    properties:
+      "[hibernate.generate_statistics]": ${HIBERNATE_STATISTICS_ENABLED:false}
 server:
   port: ${SERVER_PORT:8080}
   servlet:
     session:
       cookie:
         secure: true
+management:
+  server:
+    port: ${MANAGEMENT_SERVER_PORT:-1}
+    address: ${MANAGEMENT_SERVER_ADDRESS:127.0.0.1}
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  metrics:
+    distribution:
+      slo:
+        app.security.authorization: 10ms,25ms,50ms,100ms,250ms,500ms
 app:
   cors:
     allowed-origins:

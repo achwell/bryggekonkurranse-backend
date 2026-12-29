@@ -1,5 +1,6 @@
 package no.bryggerkonkurranse.configuration
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import io.mockk.every
 import io.mockk.mockk
 import no.bryggerkonkurranse.entity.LocalAccount
@@ -9,6 +10,7 @@ import no.bryggerkonkurranse.entity.User
 import no.bryggerkonkurranse.model.OrganizationRole
 import no.bryggerkonkurranse.repository.LocalAccountRepository
 import no.bryggerkonkurranse.util.credentialDigest
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -19,6 +21,18 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority
 import java.util.UUID
 
 class SessionAuthorizationServiceTest {
+    @Test
+    fun `records authorization duration with bounded outcome tags`() {
+        val meterRegistry = SimpleMeterRegistry()
+        val service = SessionAuthorizationService(mockk(), meterRegistry)
+
+        service.authorize(authentication("anonymous"), OrganizationRole.ADMIN)
+
+        val timer = meterRegistry.get("app.security.authorization").tag("result", "denied").timer()
+        assertEquals(1, timer.count())
+        assertEquals("ADMIN", timer.id.getTag("required_role"))
+    }
+
     @Test
     fun `denies a principal that is not a session user`() {
         val decision = service().authorize(authentication("anonymous"))
@@ -60,9 +74,11 @@ class SessionAuthorizationServiceTest {
         assertTrue(masterService.authorize(masterAuth, masterOnly = true).isGranted)
 
         val memberId = UUID.randomUUID()
-        val lockedService = service {
-            every { findByUserId(memberId) } returns account("password", master = false, membership(OrganizationRole.ADMIN, locked = true))
-        }
+        val lockedService =
+            service {
+                every { findByUserId(memberId) } returns
+                    account("password", master = false, membership(OrganizationRole.ADMIN, locked = true))
+            }
         val memberAuth = authentication(session(memberId, credentialDigest("password")))
         assertThrows(CredentialsExpiredException::class.java) { lockedService.authorize(memberAuth) }
     }
@@ -70,7 +86,7 @@ class SessionAuthorizationServiceTest {
     private fun service(stub: LocalAccountRepository.() -> Unit = {}): SessionAuthorizationService {
         val accounts = mockk<LocalAccountRepository>()
         accounts.stub()
-        return SessionAuthorizationService(accounts)
+        return SessionAuthorizationService(accounts, SimpleMeterRegistry())
     }
 
     private fun account(
@@ -78,18 +94,22 @@ class SessionAuthorizationServiceTest {
         master: Boolean,
         vararg memberships: OrganizationMembership,
     ): LocalAccount {
-        val user = mockk<User> {
-            every { locked } returns false
-            every { isMaster() } returns master
-            every { organizations } returns memberships.toMutableSet()
-        }
+        val user =
+            mockk<User> {
+                every { locked } returns false
+                every { isMaster() } returns master
+                every { organizations } returns memberships.toMutableSet()
+            }
         val account = mockk<LocalAccount>()
         every { account.user } returns user
         every { account.passwordHash } returns password
         return account
     }
 
-    private fun membership(role: OrganizationRole, locked: Boolean): OrganizationMembership {
+    private fun membership(
+        role: OrganizationRole,
+        locked: Boolean,
+    ): OrganizationMembership {
         val organization = mockk<Organization>()
         every { organization.locked } returns locked
         val membership = mockk<OrganizationMembership>()
@@ -98,8 +118,10 @@ class SessionAuthorizationServiceTest {
         return membership
     }
 
-    private fun session(userId: UUID, stamp: String) =
-        SessionUser(userId, "user@example.test", "password", stamp, listOf(SimpleGrantedAuthority("ROLE_BREWER")))
+    private fun session(
+        userId: UUID,
+        stamp: String,
+    ) = SessionUser(userId, "user@example.test", "password", stamp, listOf(SimpleGrantedAuthority("ROLE_BREWER")))
 
     private fun authentication(principal: Any): Authentication = mockk { every { this@mockk.principal } returns principal }
 }
