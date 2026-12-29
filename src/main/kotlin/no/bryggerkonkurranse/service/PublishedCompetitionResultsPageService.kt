@@ -26,17 +26,21 @@ class PublishedCompetitionResultsPageService(
         direction: String,
     ): PagedList<RankedBeerResult> {
         competitionAccess.visibleCompetition(id = competitionId, actorId = actorId)
+        val pageIndex = ListPageQuery(page).pageIndex()
         if (publications.findByCompetitionId(competitionId) == null) {
-            return PagedList(emptyList(), page.coerceAtLeast(0), size.coerceIn(1, 100), 0, 0)
+            return PagedList(emptyList(), pageIndex, size.coerceIn(1, 100), 0, 0)
         }
-        (val pageable, val search1 = search, val sort1 = sort, val descending) = PublishedResultPageQuery.create(page, size, search, sort, direction)
-        val result = resultRows.findResultIdsPage(
-            competitionId = competitionId,
-            search = search1,
-            sort = sort1,
-            descending = descending,
-            pageable = pageable,
-        )
+        (val pageable, val search1 = search, val sort1 = sort, val descending) =
+            PublishedResultPageQuery
+                .create(page, size, search, sort, direction)
+        val result =
+            resultRows.findResultIdsPage(
+                competitionId = competitionId,
+                search = search1,
+                sort = sort1,
+                descending = descending,
+                pageable = pageable,
+            )
         if (result.isEmpty) return PagedList(emptyList(), result.number, result.size, result.totalElements, result.totalPages)
         val rows = resultRows.findAllById(result.content).associateBy { checkNotNull(it.id) }
         return PagedList(
@@ -47,5 +51,4 @@ class PublishedCompetitionResultsPageService(
             totalPages = result.totalPages,
         )
     }
-
 }

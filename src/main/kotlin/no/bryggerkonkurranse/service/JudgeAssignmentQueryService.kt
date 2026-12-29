@@ -43,7 +43,7 @@ class JudgeAssignmentQueryService(
                 judgeId = judgeId,
                 search = query.search.trim(),
                 descending = query.direction.equals("desc", ignoreCase = true),
-                pageable = PageRequest.of(query.page.coerceAtLeast(0), query.size.coerceIn(1, 100)),
+                pageable = PageRequest.of(query.pageIndex(), query.size.coerceIn(1, 100)),
             )
         val assignmentIds = page.content.map(UUID::fromString)
         if (assignmentIds.isEmpty()) {

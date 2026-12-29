@@ -61,7 +61,6 @@ class CompetitionArchiveAccessServiceTest {
 
         assertEquals(HttpStatus.FORBIDDEN, failure.statusCode)
     }
-
     private fun competition(status: CompetitionStatus, locked: Boolean): Competition {
         val organization = mockk<Organization>()
         every { organization.locked } returns locked
