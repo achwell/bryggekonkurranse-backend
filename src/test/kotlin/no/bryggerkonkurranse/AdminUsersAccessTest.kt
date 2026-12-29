@@ -1,12 +1,17 @@
 package no.bryggerkonkurranse
 
+import io.micrometer.core.instrument.MeterRegistry
 import jakarta.servlet.Filter
+import no.bryggerkonkurranse.configuration.SessionUser
+import no.bryggerkonkurranse.util.credentialDigest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.mock.web.MockHttpSession
+import org.springframework.security.core.context.SecurityContext
+import org.springframework.security.crypto.password.Pbkdf2PasswordEncoder
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head
@@ -145,12 +150,65 @@ class AdminUsersAccessTest {
                     ).andReturn()
                     .response.status,
             )
+            jdbc.update(
+                "UPDATE local_accounts SET password_hash = ? WHERE user_id = (SELECT id FROM app_users WHERE email = ?)",
+                Pbkdf2PasswordEncoder.defaultsForSpringSecurity_v5_8().encode("test-password"),
+                "regular-style-user@example.test",
+            )
             val regularSession = login("regular-style-user@example.test")
+            assertEquals(
+                1.0,
+                context
+                    .getBean(MeterRegistry::class.java)
+                    .get("app.security.password_hash.upgrades")
+                    .tag("to", "pbkdf2_v5_8")
+                    .counter()
+                    .count(),
+            )
+            assertTrue(
+                jdbc.queryForObject(
+                    "SELECT password_hash LIKE '{pbkdf2@SpringSecurity_v5_8}%' FROM local_accounts WHERE user_id = (SELECT id FROM app_users WHERE email = ?)",
+                    Boolean::class.java,
+                    "regular-style-user@example.test",
+                ) ?: false,
+            )
             val guidelines = "/api/v1/style-guidelines"
+            val rawMigratedHash =
+                jdbc.queryForObject(
+                    "SELECT password_hash FROM local_accounts WHERE user_id = (SELECT id FROM app_users WHERE email = ?)",
+                    String::class.java,
+                    "regular-style-user@example.test",
+                )
+            val migratedHash = checkNotNull(rawMigratedHash)
+            val sessionPrincipal =
+                checkNotNull((regularSession.getAttribute("SPRING_SECURITY_CONTEXT") as SecurityContext).authentication)
+                    .principal as SessionUser
+            assertEquals(credentialDigest(migratedHash), sessionPrincipal.credentialStamp)
             assertEquals(
                 200,
                 mvc
                     .perform(get(guidelines).session(regularSession))
+                    .andReturn()
+                    .response.status,
+            )
+            assertEquals(
+                403,
+                mvc
+                    .perform(get("/unknown-route").session(regularSession))
+                    .andReturn()
+                    .response.status,
+            )
+            assertEquals(
+                403,
+                mvc
+                    .perform(get("/api/v1/unknown").session(regularSession))
+                    .andReturn()
+                    .response.status,
+            )
+            assertEquals(
+                401,
+                mvc
+                    .perform(get("$auth/register"))
                     .andReturn()
                     .response.status,
             )
