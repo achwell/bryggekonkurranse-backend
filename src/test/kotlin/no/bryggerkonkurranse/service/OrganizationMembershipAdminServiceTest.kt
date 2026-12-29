@@ -63,9 +63,10 @@ class OrganizationMembershipAdminServiceTest {
                 every { organizations } returns mutableSetOf()
             }
         val users = mockk<UserRepository> { every { findById(actorId) } returns Optional.of(actor) }
-        val organizations = mockk<OrganizationRepository> {
-            every { findById(organizationId) } returns Optional.of(organization(organizationId))
-        }
+        val organizations =
+            mockk<OrganizationRepository> {
+                every { findById(organizationId) } returns Optional.of(organization(organizationId))
+            }
         val service = OrganizationMembershipAdminService(users, organizations, mockk())
 
         val failure = assertThrows(ResponseStatusException::class.java) { service.memberships(organizationId, actorId) }

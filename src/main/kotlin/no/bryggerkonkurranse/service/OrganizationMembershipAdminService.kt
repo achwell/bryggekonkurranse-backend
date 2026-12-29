@@ -59,9 +59,10 @@ class OrganizationMembershipAdminService(
         val actor = users.findById(actorId).orElseThrow { ResponseStatusException(HttpStatus.UNAUTHORIZED) }
         val organization = organizations.findById(organizationId).orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND) }
         if (!actor.isMaster() &&
-            (organization.locked ||
-                DemoTenantBoundary.isDemoFixtureUser(actor) != DemoTenantBoundary.isDemoOrganization(organizationId) ||
-                actor.organizations.none { it.organization.id == organizationId && it.role == OrganizationRole.ADMIN }
+            (
+                organization.locked ||
+                    DemoTenantBoundary.isDemoFixtureUser(actor) != DemoTenantBoundary.isDemoOrganization(organizationId) ||
+                    actor.organizations.none { it.organization.id == organizationId && it.role == OrganizationRole.ADMIN }
             )
         ) {
             throw ResponseStatusException(HttpStatus.FORBIDDEN)
