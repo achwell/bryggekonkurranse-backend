@@ -28,12 +28,15 @@ class CompetitionArchiveAccessServiceTest {
         val archived = competition(status = CompetitionStatus.ARCHIVED, locked = false)
         val actor =
             mockk<User> {
+                every { id } returns actorId
                 every { isMaster() } returns true
                 every { organizations } returns mutableSetOf()
             }
         val competitions =
             mockk<CompetitionRepository> {
-                every { findVisibleArchivedForAccess(CompetitionStatus.ARCHIVED, true, null) } returns listOf(archived)
+                every {
+                    findVisibleArchivedForAccess(CompetitionStatus.ARCHIVED, true, null, false, DemoTenantBoundary.demoOrganizationId)
+                } returns listOf(archived)
             }
         val entries = mockk<BeerEntryRepository> { every { findCompetitionIdsForBrewer(actorId, any()) } returns emptySet() }
         val assignments = mockk<JudgingAssignmentRepository> { every { findJudgedCompetitionIds(actorId) } returns emptySet() }
@@ -45,7 +48,9 @@ class CompetitionArchiveAccessServiceTest {
         assertEquals(1, result.size)
         assertEquals(archived.id, result.single().competitionId)
         assertEquals(true, result.single().canAccess)
-        verify(exactly = 1) { competitions.findVisibleArchivedForAccess(CompetitionStatus.ARCHIVED, true, null) }
+        verify(exactly = 1) {
+            competitions.findVisibleArchivedForAccess(CompetitionStatus.ARCHIVED, true, null, false, DemoTenantBoundary.demoOrganizationId)
+        }
     }
 
     @Test
@@ -59,12 +64,21 @@ class CompetitionArchiveAccessServiceTest {
         every { membership.role } returns OrganizationRole.ADMIN
         val actor =
             mockk<User> {
+                every { id } returns actorId
                 every { isMaster() } returns false
                 every { organizations } returns mutableSetOf(membership)
             }
         val competitions =
             mockk<CompetitionRepository> {
-                every { findVisibleArchivedForAccess(CompetitionStatus.ARCHIVED, false, organizationId) } returns listOf(archived)
+                every {
+                    findVisibleArchivedForAccess(
+                        CompetitionStatus.ARCHIVED,
+                        false,
+                        organizationId,
+                        false,
+                        DemoTenantBoundary.demoOrganizationId,
+                    )
+                } returns listOf(archived)
             }
         val entries = mockk<BeerEntryRepository> { every { findCompetitionIdsForBrewer(actorId, any()) } returns emptySet() }
         val assignments = mockk<JudgingAssignmentRepository> { every { findJudgedCompetitionIds(actorId) } returns emptySet() }
@@ -74,7 +88,15 @@ class CompetitionArchiveAccessServiceTest {
         val result = service.archiveAccess(actorId, organizationId)
 
         assertEquals(listOf(archived.id), result.map { it.competitionId })
-        verify(exactly = 1) { competitions.findVisibleArchivedForAccess(CompetitionStatus.ARCHIVED, false, organizationId) }
+        verify(exactly = 1) {
+            competitions.findVisibleArchivedForAccess(
+                CompetitionStatus.ARCHIVED,
+                false,
+                organizationId,
+                false,
+                DemoTenantBoundary.demoOrganizationId,
+            )
+        }
     }
 
     @Test
@@ -83,6 +105,7 @@ class CompetitionArchiveAccessServiceTest {
         val organizationId = UUID.randomUUID()
         val actor =
             mockk<User> {
+                every { id } returns actorId
                 every { isMaster() } returns false
                 every { organizations } returns mutableSetOf()
             }

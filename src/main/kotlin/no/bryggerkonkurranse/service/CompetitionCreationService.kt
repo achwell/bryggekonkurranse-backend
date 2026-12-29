@@ -1,6 +1,12 @@
 package no.bryggerkonkurranse.service
 
 import no.bryggerkonkurranse.configuration.backendText
+import no.bryggerkonkurranse.entity.Competition
+import no.bryggerkonkurranse.entity.CompetitionStyleCategory
+import no.bryggerkonkurranse.model.CompetitionDetails
+import no.bryggerkonkurranse.model.CompetitionStatus
+import no.bryggerkonkurranse.model.CompetitionWrite
+import no.bryggerkonkurranse.model.JudgingStage
 import no.bryggerkonkurranse.repository.JudgingPlanCopyRepository
 import no.bryggerkonkurranse.repository.UserRepository
 import org.springframework.http.HttpStatus
@@ -8,12 +14,6 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.server.ResponseStatusException
 import java.util.UUID
-import no.bryggerkonkurranse.entity.Competition
-import no.bryggerkonkurranse.entity.CompetitionStyleCategory
-import no.bryggerkonkurranse.model.CompetitionDetails
-import no.bryggerkonkurranse.model.CompetitionStatus
-import no.bryggerkonkurranse.model.CompetitionWrite
-import no.bryggerkonkurranse.model.JudgingStage
 
 @Service
 class CompetitionCreationService(
@@ -35,6 +35,8 @@ class CompetitionCreationService(
         if (initialStatus != CompetitionStatus.PLANNING && initialStatus != CompetitionStatus.REGISTRATION) {
             throw invalidStatus()
         }
+        val organization = access.organization(actorId = actorId, requestedId = body.organizationId)
+        source?.let { DemoTenantBoundary.requireSameTenant(it.organization?.id, organization.id) }
         val competition =
             Competition(
                 organizer = actor,
@@ -45,7 +47,7 @@ class CompetitionCreationService(
                 shareCategoryReviews = body.shareCategoryReviews ?: source?.shareCategoryReviews ?: false,
                 showJudgeNames = body.showJudgeNames ?: source?.showJudgeNames ?: false,
                 status = initialStatus,
-                organization = access.organization(actorId = actorId, requestedId = body.organizationId),
+                organization = organization,
                 openToAllBrewers = body.openToAllBrewers,
             )
         competition.configureStages(

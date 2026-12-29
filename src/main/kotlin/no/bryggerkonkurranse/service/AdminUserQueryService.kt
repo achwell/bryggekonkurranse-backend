@@ -15,7 +15,8 @@ import org.springframework.transaction.annotation.Transactional
 class AdminUserQueryService(
     private val accounts: LocalAccountRepository,
 ) {
-    fun listUsers(): List<AdminUser> = listUsersPage(0, 100, "", "", "displayName", "asc").items
+    fun listUsers(includeDemoUsers: Boolean = false): List<AdminUser> =
+        listUsersPage(0, 100, "", "", "displayName", "asc", includeDemoUsers).items
 
     fun listUsersPage(
         page: Int,
@@ -24,6 +25,7 @@ class AdminUserQueryService(
         roles: String,
         sort: String,
         direction: String,
+        includeDemoUsers: Boolean = false,
     ): PagedList<AdminUser> {
         val safePage = ListPageQuery(page).pageIndex()
         val safeSize = size.coerceIn(1, 100)
@@ -42,6 +44,8 @@ class AdminUserQueryService(
                 organizationRoleParameter,
                 sort.takeIf { it in setOf("displayName", "email") } ?: "displayName",
                 direction.equals("desc", ignoreCase = true),
+                includeDemoUsers,
+                DemoTenantBoundary.demoFixtureUserIds,
                 PageRequest.of(safePage, safeSize),
             )
         val byId = accounts.findAllWithAdminDataByUserIdIn(result.content).associateBy { checkNotNull(it.user.id) }

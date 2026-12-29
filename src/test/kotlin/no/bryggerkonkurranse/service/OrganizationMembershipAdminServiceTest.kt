@@ -22,6 +22,37 @@ import java.util.UUID
 
 class OrganizationMembershipAdminServiceTest {
     @Test
+    fun `does not assign a demo fixture user to another organization`() {
+        val organizationId = UUID.randomUUID()
+        val actorId = UUID.randomUUID()
+        val userId = UUID.fromString("e1000000-0000-4000-8000-000000000001")
+        val actor = mockk<User> { every { isMaster() } returns true }
+        val fixtureUser =
+            mockk<User> {
+                every { id } returns userId
+                every { organizations } returns mutableSetOf()
+            }
+        val users =
+            mockk<UserRepository> {
+                every { findById(actorId) } returns Optional.of(actor)
+                every { lockById(userId) } returns fixtureUser
+            }
+        val organizations =
+            mockk<OrganizationRepository> {
+                every { findById(organizationId) } returns Optional.of(organization(organizationId))
+            }
+        val service = OrganizationMembershipAdminService(users, organizations, mockk())
+
+        val failure =
+            assertThrows(ResponseStatusException::class.java) {
+                service.setMembership(organizationId, OrganizationMembershipWrite(userId, setOf(OrganizationRole.ADMIN)), actorId)
+            }
+
+        assertEquals(HttpStatus.FORBIDDEN, failure.statusCode)
+        assertEquals(emptySet<OrganizationMembership>(), fixtureUser.organizations)
+    }
+
+    @Test
     fun `replaces organization roles for a member`() {
         val organizationId = UUID.randomUUID()
         val actorId = UUID.randomUUID()

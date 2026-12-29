@@ -8,6 +8,7 @@ import no.bryggerkonkurranse.model.PagedList
 import no.bryggerkonkurranse.service.AdminUserQueryService
 import org.springframework.http.CacheControl
 import org.springframework.http.ResponseEntity
+import org.springframework.security.core.Authentication
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
@@ -20,11 +21,15 @@ class AdminUserQueryResource(
 ) {
     @GetMapping
     @Operation(summary = "List users for administration")
-    fun listUsers(): ResponseEntity<List<AdminUser>> =
-        ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(userQueries.listUsers())
+    fun listUsers(authentication: Authentication): ResponseEntity<List<AdminUser>> =
+        ResponseEntity
+            .ok()
+            .cacheControl(CacheControl.noStore())
+            .body(userQueries.listUsers(includeDemoUsers = authentication.isMaster()))
 
     @GetMapping("/page")
     fun listUsersPage(
+        authentication: Authentication,
         @RequestParam(defaultValue = "0") page: Int,
         @RequestParam(defaultValue = "25") size: Int,
         @RequestParam(defaultValue = "") search: String,
@@ -32,5 +37,10 @@ class AdminUserQueryResource(
         @RequestParam(defaultValue = "displayName") sort: String,
         @RequestParam(defaultValue = "asc") direction: String,
     ): ResponseEntity<PagedList<AdminUser>> =
-        ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(userQueries.listUsersPage(page, size, search, roles, sort, direction))
+        ResponseEntity
+            .ok()
+            .cacheControl(CacheControl.noStore())
+            .body(userQueries.listUsersPage(page, size, search, roles, sort, direction, authentication.isMaster()))
+
+    private fun Authentication.isMaster(): Boolean = authorities.any { it.authority == "ROLE_MASTER" }
 }

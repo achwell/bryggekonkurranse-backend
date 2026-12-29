@@ -39,6 +39,7 @@ class OrganizationMembershipAdminService(
         requireOrganizationAdmin(organizationId, actorId)
         val organization = organizations.findById(organizationId).orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND) }
         val user = users.lockById(body.userId) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        if (body.member) DemoTenantBoundary.requireUserInMatchingTenant(user, organizationId)
         user.organizations.removeIf { it.organization.id == organizationId }
         if (body.member) {
             if (body.roles.isEmpty()) {

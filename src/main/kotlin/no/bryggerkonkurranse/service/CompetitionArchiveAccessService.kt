@@ -26,10 +26,21 @@ class CompetitionArchiveAccessService(
         organizationId: UUID?,
     ): List<CompetitionArchiveAccess> {
         val actor = users.findById(actorId).orElseThrow { ResponseStatusException(HttpStatus.UNAUTHORIZED) }
+        val demoActor = DemoTenantBoundary.isDemoFixtureUser(actor)
+        if (organizationId != null && !actor.isMaster() && DemoTenantBoundary.isDemoOrganization(organizationId) != demoActor) {
+            throw ResponseStatusException(HttpStatus.FORBIDDEN)
+        }
         if (organizationId != null && !actor.isMaster() && actor.organizations.none { it.organization.id == organizationId }) {
             throw ResponseStatusException(HttpStatus.FORBIDDEN)
         }
-        val archived = competitions.findVisibleArchivedForAccess(CompetitionStatus.ARCHIVED, actor.isMaster(), organizationId)
+        val archived =
+            competitions.findVisibleArchivedForAccess(
+                CompetitionStatus.ARCHIVED,
+                actor.isMaster(),
+                organizationId,
+                demoActor,
+                DemoTenantBoundary.demoOrganizationId,
+            )
         val ids = archived.mapNotNull { it.id }.toSet()
         if (ids.isEmpty()) return emptyList()
         val brewerIds = entries.findCompetitionIdsForBrewer(actorId, ids)

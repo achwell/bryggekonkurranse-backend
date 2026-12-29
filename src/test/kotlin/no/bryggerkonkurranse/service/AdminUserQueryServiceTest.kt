@@ -16,14 +16,26 @@ class AdminUserQueryServiceTest {
     @Test
     fun `legacy user list uses the first bounded database page`() {
         val accounts = mockk<LocalAccountRepository>()
-        every { accounts.findUserIdsPage(any(), any(), any(), any(), any(), any(), any()) } returns
+        every { accounts.findUserIdsPage(any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns
             PageImpl(emptyList(), PageRequest.of(0, 100), 0)
         every { accounts.findAllWithAdminDataByUserIdIn(any()) } returns emptyList()
 
         val users = AdminUserQueryService(accounts).listUsers()
 
         assertEquals(emptyList<Any>(), users)
-        verify { accounts.findUserIdsPage("", 0, any(), any(), "displayName", false, PageRequest.of(0, 100)) }
+        verify {
+            accounts.findUserIdsPage(
+                "",
+                0,
+                any(),
+                any(),
+                "displayName",
+                false,
+                false,
+                DemoTenantBoundary.demoFixtureUserIds,
+                PageRequest.of(0, 100),
+            )
+        }
     }
 
     @Test
@@ -31,7 +43,7 @@ class AdminUserQueryServiceTest {
         val accounts = mockk<LocalAccountRepository>()
         val pageable = slot<org.springframework.data.domain.Pageable>()
         every {
-            accounts.findUserIdsPage(any(), any(), any(), any(), any(), any(), capture(pageable))
+            accounts.findUserIdsPage(any(), any(), any(), any(), any(), any(), any(), any(), capture(pageable))
         } returns PageImpl(emptyList(), PageRequest.of(0, 100), 0)
         every { accounts.findAllWithAdminDataByUserIdIn(any()) } returns emptyList()
 
@@ -51,6 +63,8 @@ class AdminUserQueryServiceTest {
                 setOf(OrganizationRole.JUDGE),
                 "displayName",
                 true,
+                false,
+                DemoTenantBoundary.demoFixtureUserIds,
                 any(),
             )
         }
@@ -65,6 +79,6 @@ class AdminUserQueryServiceTest {
         assertEquals(0, page)
         assertEquals(1, size)
         assertEquals(0, totalItems)
-        verify(exactly = 0) { accounts.findUserIdsPage(any(), any(), any(), any(), any(), any(), any()) }
+        verify(exactly = 0) { accounts.findUserIdsPage(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
     }
 }

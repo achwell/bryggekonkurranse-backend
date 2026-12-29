@@ -30,6 +30,11 @@ class CompetitionAccessService(
         val actor = users.findWithRolesAndOrganizationsById(actorId) ?: unauthorized()
         val competition = competitions.findDetailsById(id) ?: notFound()
         if (competition.organization?.locked == true) notFound()
+        if (!actor.isMaster() &&
+            DemoTenantBoundary.isDemoFixtureUser(actor) != DemoTenantBoundary.isDemoOrganization(competition.organization?.id)
+        ) {
+            notFound()
+        }
         if (!actor.isMaster() && !competition.openToAllBrewers &&
             actor.organizations.none {
                 !it.organization.locked && it.organization.id == competition.organization?.id
@@ -51,6 +56,11 @@ class CompetitionAccessService(
         val competition = (if (lock) competitions.lockByIdWithOrganization(id) else competitions.findWithOrganization(id)) ?: notFound()
         if (!actor.isMaster() && competition.organization?.locked == true) notFound()
         if (!actor.isMaster() &&
+            DemoTenantBoundary.isDemoFixtureUser(actor) != DemoTenantBoundary.isDemoOrganization(competition.organization?.id)
+        ) {
+            notFound()
+        }
+        if (!actor.isMaster() &&
             actor.organizations.none {
                 it.organization.id == competition.organization?.id && it.role in setOf(OrganizationRole.ADMIN, OrganizationRole.ORGANIZER)
             } && competition.coOrganizers.none { it.id == actorId }
@@ -70,7 +80,12 @@ class CompetitionAccessService(
                 ?: organizations.findAll().filterNot { it.locked }.minByOrNull { it.name }
                 ?: notFound()
         }
-        val membership = actor.organizations.firstOrNull { requestedId == null || it.organization.id == requestedId }
+        val actorIsDemoFixture = DemoTenantBoundary.isDemoFixtureUser(actor)
+        val membership =
+            actor.organizations.firstOrNull {
+                DemoTenantBoundary.isDemoOrganization(it.organization.id) == actorIsDemoFixture &&
+                    (requestedId == null || it.organization.id == requestedId)
+            }
         if (membership == null || membership.organization.locked ||
             membership.role !in setOf(OrganizationRole.ADMIN, OrganizationRole.ORGANIZER)
         ) {

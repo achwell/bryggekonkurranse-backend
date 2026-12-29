@@ -1,11 +1,11 @@
 package no.bryggerkonkurranse.service
 
-import no.bryggerkonkurranse.repository.JudgingRoundDetailsRepository
 import no.bryggerkonkurranse.configuration.backendText
 import no.bryggerkonkurranse.model.CompetitionDetails
 import no.bryggerkonkurranse.model.CompetitionWrite
 import no.bryggerkonkurranse.model.JudgingStage
 import no.bryggerkonkurranse.repository.BeerEntryRepository
+import no.bryggerkonkurranse.repository.JudgingRoundDetailsRepository
 import no.bryggerkonkurranse.repository.JudgingSiteUsageRepository
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
@@ -32,7 +32,9 @@ class CompetitionUpdateService(
         body: CompetitionWrite,
     ): CompetitionDetails {
         val competition = competitionAccess.manageableCompetition(id = id, actorId = actorId)
-        competition.organization = competitionAccess.organization(actorId = actorId, requestedId = body.organizationId)
+        val targetOrganization = competitionAccess.organization(actorId = actorId, requestedId = body.organizationId)
+        DemoTenantBoundary.requireSameTenant(competition.organization?.id, targetOrganization.id)
+        competition.organization = targetOrganization
         competition.openToAllBrewers = body.openToAllBrewers
         val requestedStatus = body.status
         if (!statusPolicy.canTransition(competition = competition, requested = requestedStatus)) throw invalidStatus()
@@ -82,7 +84,9 @@ class CompetitionUpdateService(
         val removedVersions = competition.styleVersions.mapNotNull { it.id }.filterNot { it in selectedIds }
         if (removedVersions.isNotEmpty()) {
             val sitesWithRounds = rounds.map { it.siteId }.toSet()
-            if (judgingSiteUsage.hasSiteForVersionsAndIds(competitionId = id, versionIds = removedVersions.toSet(), siteIds = sitesWithRounds)) {
+            if (judgingSiteUsage
+                    .hasSiteForVersionsAndIds(competitionId = id, versionIds = removedVersions.toSet(), siteIds = sitesWithRounds)
+            ) {
                 throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendVersionUsedByCompetition"))
             }
         }

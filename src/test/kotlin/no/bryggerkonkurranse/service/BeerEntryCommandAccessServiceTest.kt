@@ -4,6 +4,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import no.bryggerkonkurranse.entity.Competition
+import no.bryggerkonkurranse.entity.Organization
 import no.bryggerkonkurranse.entity.User
 import no.bryggerkonkurranse.model.Role
 import no.bryggerkonkurranse.repository.CompetitionRepository
@@ -23,11 +24,34 @@ class BeerEntryCommandAccessServiceTest {
     private val service = BeerEntryCommandAccessService(users, competitions, registrationPolicy)
 
     @Test
+    fun `demo fixture brewer cannot write an entry to another organization`() {
+        val brewerId = UUID.fromString("e1000000-0000-4000-8000-000000000001")
+        val competitionId = UUID.randomUUID()
+        val brewer =
+            mockk<User> {
+                every { id } returns brewerId
+                every { isMaster() } returns false
+                every { roles } returns mutableSetOf(Role.BREWER)
+            }
+        val competition =
+            mockk<Competition> {
+                every { organization } returns mockk<Organization> { every { id } returns UUID.randomUUID() }
+            }
+        every { users.lockById(brewerId) } returns brewer
+        every { competitions.lockById(competitionId) } returns competition
+
+        val failure = assertThrows(ResponseStatusException::class.java) { service.requireWritableContext(competitionId, brewerId) }
+
+        assertEquals(HttpStatus.NOT_FOUND, failure.statusCode)
+        verify(exactly = 0) { registrationPolicy.requireRegistrationOpen(any()) }
+    }
+
+    @Test
     fun `returns locked brewer and competition after registration checks`() {
         val brewerId = UUID.randomUUID()
         val competitionId = UUID.randomUUID()
         val brewer = brewer()
-        val competition = mockk<Competition>()
+        val competition = mockk<Competition> { every { organization } returns null }
         every { users.lockById(brewerId) } returns brewer
         every { competitions.lockById(competitionId) } returns competition
         every { registrationPolicy.requireRegistrationOpen(competition) } returns Unit
@@ -43,14 +67,15 @@ class BeerEntryCommandAccessServiceTest {
     fun `rejects unauthorized user before locking competition`() {
         val brewerId = UUID.randomUUID()
         val competitionId = UUID.randomUUID()
-        val user = mockk<User>()
+        val user = mockk<User> { every { id } returns brewerId }
         every { users.lockById(brewerId) } returns user
         every { user.isMaster() } returns false
         every { user.roles } returns mutableSetOf()
 
-        val error = assertThrows(ResponseStatusException::class.java) {
-            service.requireWritableContext(competitionId, brewerId)
-        }
+        val error =
+            assertThrows(ResponseStatusException::class.java) {
+                service.requireWritableContext(competitionId, brewerId)
+            }
 
         assertEquals(HttpStatus.FORBIDDEN, error.statusCode)
         verify(exactly = 0) { competitions.lockById(any()) }
@@ -63,9 +88,10 @@ class BeerEntryCommandAccessServiceTest {
         every { users.lockById(brewerId) } returns brewer()
         every { competitions.lockById(competitionId) } returns null
 
-        val error = assertThrows(ResponseStatusException::class.java) {
-            service.requireWritableContext(competitionId, brewerId)
-        }
+        val error =
+            assertThrows(ResponseStatusException::class.java) {
+                service.requireWritableContext(competitionId, brewerId)
+            }
 
         assertEquals(HttpStatus.NOT_FOUND, error.statusCode)
         verify(exactly = 0) { registrationPolicy.requireRegistrationOpen(any()) }
@@ -75,20 +101,23 @@ class BeerEntryCommandAccessServiceTest {
     fun `propagates registration policy rejection`() {
         val brewerId = UUID.randomUUID()
         val competitionId = UUID.randomUUID()
-        val competition = mockk<Competition>()
+        val competition = mockk<Competition> { every { organization } returns null }
         every { users.lockById(brewerId) } returns brewer()
         every { competitions.lockById(competitionId) } returns competition
         every { registrationPolicy.requireRegistrationOpen(competition) } throws ResponseStatusException(HttpStatus.CONFLICT)
 
-        val error = assertThrows(ResponseStatusException::class.java) {
-            service.requireWritableContext(competitionId, brewerId)
-        }
+        val error =
+            assertThrows(ResponseStatusException::class.java) {
+                service.requireWritableContext(competitionId, brewerId)
+            }
 
         assertEquals(HttpStatus.CONFLICT, error.statusCode)
     }
 
-    private fun brewer() = mockk<User>().also { user ->
-        every { user.isMaster() } returns false
-        every { user.roles } returns mutableSetOf(Role.BREWER)
-    }
+    private fun brewer() =
+        mockk<User>().also { user ->
+            every { user.id } returns UUID.randomUUID()
+            every { user.isMaster() } returns false
+            every { user.roles } returns mutableSetOf(Role.BREWER)
+        }
 }

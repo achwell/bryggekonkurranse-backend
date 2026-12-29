@@ -18,6 +18,8 @@ interface CompetitionRepository : JpaRepository<Competition, UUID> {
             select c.id from Competition c
             where (:master = true or c.openToAllBrewers = true or c.organization.id in (:organizationIds))
                 and (c.organization is null or c.organization.locked = false)
+                and (:master = true or (:demoActor = true and c.organization.id = :demoOrganizationId)
+                    or (:demoActor = false and (c.organization is null or c.organization.id <> :demoOrganizationId)))
                 and (:organizationId is null or :master = true or c.openToAllBrewers = true or c.organization.id = :organizationId)
                 and (:search = '' or lower(c.name) like lower(concat('%', :search, '%')))
                 and (:archived is null or (:archived = true and c.status = no.bryggerkonkurranse.model.CompetitionStatus.ARCHIVED)
@@ -33,6 +35,8 @@ interface CompetitionRepository : JpaRepository<Competition, UUID> {
             select count(c.id) from Competition c
             where (:master = true or c.openToAllBrewers = true or c.organization.id in (:organizationIds))
                 and (c.organization is null or c.organization.locked = false)
+                and (:master = true or (:demoActor = true and c.organization.id = :demoOrganizationId)
+                    or (:demoActor = false and (c.organization is null or c.organization.id <> :demoOrganizationId)))
                 and (:organizationId is null or :master = true or c.openToAllBrewers = true or c.organization.id = :organizationId)
                 and (:search = '' or lower(c.name) like lower(concat('%', :search, '%')))
                 and (:archived is null or (:archived = true and c.status = no.bryggerkonkurranse.model.CompetitionStatus.ARCHIVED)
@@ -50,6 +54,8 @@ interface CompetitionRepository : JpaRepository<Competition, UUID> {
         @Param("organizationIds") organizationIds: Set<UUID>,
         @Param("adminOrganizationIds") adminOrganizationIds: Set<UUID>,
         @Param("organizationId") organizationId: UUID?,
+        @Param("demoActor") demoActor: Boolean,
+        @Param("demoOrganizationId") demoOrganizationId: UUID,
         @Param("actorId") actorId: UUID,
         @Param("search") search: String,
         @Param("archived") archived: Boolean?,
@@ -72,6 +78,8 @@ interface CompetitionRepository : JpaRepository<Competition, UUID> {
         left join c.organization organization
         where c.status = :status
             and (organization is null or organization.locked = false)
+            and (:master = true or (:demoActor = true and organization.id = :demoOrganizationId)
+                or (:demoActor = false and (organization is null or organization.id <> :demoOrganizationId)))
             and (:master = true or c.openToAllBrewers = true
                 or (:organizationId is not null and organization.id = :organizationId))
         order by c.name asc
@@ -81,6 +89,8 @@ interface CompetitionRepository : JpaRepository<Competition, UUID> {
         @Param("status") status: CompetitionStatus,
         @Param("master") master: Boolean,
         @Param("organizationId") organizationId: UUID?,
+        @Param("demoActor") demoActor: Boolean,
+        @Param("demoOrganizationId") demoOrganizationId: UUID,
     ): List<Competition>
 
     @EntityGraph(attributePaths = ["styleVersions", "styleVersions.guideline", "organization"])
