@@ -69,11 +69,11 @@ class SecurityConfiguration(
                 .access { authentication, _ -> authorization.authorize(authentication.get()) }
                 .requestMatchers(HttpMethod.HEAD, STYLE_GUIDELINES_API_PATH, "$STYLE_GUIDELINES_API_PATH/**")
                 .access { authentication, _ -> authorization.authorize(authentication.get()) }
+                .requestMatchers(STYLE_GUIDELINES_API_PATH, "$STYLE_GUIDELINES_API_PATH/**")
+                .access { authentication, _ -> authorization.authorize(authentication.get(), OrganizationRole.ADMIN) }
                 .requestMatchers(
                     ADMIN_USERS_API_PATH,
                     "$ADMIN_USERS_API_PATH/**",
-                    STYLE_GUIDELINES_API_PATH,
-                    "$STYLE_GUIDELINES_API_PATH/**",
                 ).access { authentication, _ -> authorization.authorize(authentication.get(), OrganizationRole.ADMIN) }
                 .anyRequest()
                 .access { authentication, _ -> authorization.authorize(authentication.get()) }
