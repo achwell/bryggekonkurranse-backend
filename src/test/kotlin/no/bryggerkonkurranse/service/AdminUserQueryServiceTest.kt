@@ -14,6 +14,19 @@ import org.springframework.data.domain.PageRequest
 
 class AdminUserQueryServiceTest {
     @Test
+    fun `legacy user list uses the first bounded database page`() {
+        val accounts = mockk<LocalAccountRepository>()
+        every { accounts.findUserIdsPage(any(), any(), any(), any(), any(), any(), any()) } returns
+            PageImpl(emptyList(), PageRequest.of(0, 100), 0)
+        every { accounts.findAllWithAdminDataByUserIdIn(any()) } returns emptyList()
+
+        val users = AdminUserQueryService(accounts).listUsers()
+
+        assertEquals(emptyList<Any>(), users)
+        verify { accounts.findUserIdsPage("", 0, any(), any(), "displayName", false, PageRequest.of(0, 100)) }
+    }
+
+    @Test
     fun `normalizes page filters and sorting for the repository`() {
         val accounts = mockk<LocalAccountRepository>()
         val pageable = slot<org.springframework.data.domain.Pageable>()
@@ -22,7 +35,9 @@ class AdminUserQueryServiceTest {
         } returns PageImpl(emptyList(), PageRequest.of(0, 100), 0)
         every { accounts.findAllWithAdminDataByUserIdIn(any()) } returns emptyList()
 
-        (val page, val size, val totalItems) = AdminUserQueryService(accounts).listUsersPage(-4, 500, "  Ada ", "BREWER,JUDGE", "unknown", "DESC")
+        (val page, val size, val totalItems) =
+            AdminUserQueryService(accounts)
+                .listUsersPage(-4, 500, "  Ada ", "BREWER,JUDGE", "unknown", "DESC")
 
         assertEquals(0, page)
         assertEquals(100, size)

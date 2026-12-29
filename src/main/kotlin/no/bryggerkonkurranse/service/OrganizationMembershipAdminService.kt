@@ -3,6 +3,7 @@ package no.bryggerkonkurranse.service
 import no.bryggerkonkurranse.entity.OrganizationMembership
 import no.bryggerkonkurranse.model.OrganizationMembershipWrite
 import no.bryggerkonkurranse.model.OrganizationRole
+import no.bryggerkonkurranse.repository.OrganizationMembershipRepository
 import no.bryggerkonkurranse.repository.OrganizationRepository
 import no.bryggerkonkurranse.repository.UserRepository
 import org.springframework.http.HttpStatus
@@ -16,20 +17,17 @@ import java.util.UUID
 class OrganizationMembershipAdminService(
     private val users: UserRepository,
     private val organizations: OrganizationRepository,
+    private val memberships: OrganizationMembershipRepository,
 ) {
     fun memberships(
         organizationId: UUID,
         actorId: UUID,
     ): List<OrganizationMembershipWrite> {
         requireOrganizationAdmin(organizationId, actorId)
-        return users.findAll().flatMap { user ->
-            user.organizations
-                .filter { it.organization.id == organizationId }
-                .groupBy { it.user.id }
-                .map { [userId, memberships] ->
-                    OrganizationMembershipWrite(checkNotNull(userId), memberships.mapNotNull { it.role }.toSet())
-                }
-        }
+        return memberships
+            .findRowsByOrganizationId(organizationId)
+            .groupBy { it.userId }
+            .map { (userId, rows) -> OrganizationMembershipWrite(userId, rows.mapNotNull { it.role }.toSet()) }
     }
 
     @Transactional
