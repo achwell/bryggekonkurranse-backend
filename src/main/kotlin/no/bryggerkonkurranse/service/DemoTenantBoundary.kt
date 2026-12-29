@@ -18,7 +18,9 @@ internal object DemoTenantBoundary {
 
     fun isDemoOrganization(organizationId: UUID?): Boolean = organizationId == demoOrganizationId
 
-    fun isDemoFixtureUser(user: User): Boolean = user.id?.toString()?.startsWith(DEMO_FIXTURE_USER_ID_PREFIX) == true
+    fun isDemoFixtureUser(user: User): Boolean = isDemoFixtureUserId(user.id)
+
+    fun isDemoFixtureUserId(userId: UUID?): Boolean = userId?.toString()?.startsWith(DEMO_FIXTURE_USER_ID_PREFIX) == true
 
     fun requireUserInMatchingTenant(
         user: User,

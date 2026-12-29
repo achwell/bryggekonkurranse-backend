@@ -3,9 +3,11 @@ package no.bryggerkonkurranse.resource
 import io.swagger.v3.oas.annotations.Operation
 import no.bryggerkonkurranse.configuration.ADMIN_USERS_API_PATH
 import no.bryggerkonkurranse.configuration.AUTH_VERSION
+import no.bryggerkonkurranse.configuration.SessionUser
 import no.bryggerkonkurranse.model.AdminUser
 import no.bryggerkonkurranse.model.PagedList
 import no.bryggerkonkurranse.service.AdminUserQueryService
+import no.bryggerkonkurranse.service.DemoTenantBoundary
 import org.springframework.http.CacheControl
 import org.springframework.http.ResponseEntity
 import org.springframework.security.core.Authentication
@@ -25,7 +27,7 @@ class AdminUserQueryResource(
         ResponseEntity
             .ok()
             .cacheControl(CacheControl.noStore())
-            .body(userQueries.listUsers(includeDemoUsers = authentication.isMaster()))
+            .body(userQueries.listUsers(includeDemoUsers = authentication.canSeeDemoUsers()))
 
     @GetMapping("/page")
     fun listUsersPage(
@@ -40,7 +42,10 @@ class AdminUserQueryResource(
         ResponseEntity
             .ok()
             .cacheControl(CacheControl.noStore())
-            .body(userQueries.listUsersPage(page, size, search, roles, sort, direction, authentication.isMaster()))
+            .body(userQueries.listUsersPage(page, size, search, roles, sort, direction, authentication.canSeeDemoUsers()))
 
     private fun Authentication.isMaster(): Boolean = authorities.any { it.authority == "ROLE_MASTER" }
+
+    private fun Authentication.canSeeDemoUsers(): Boolean =
+        isMaster() || (principal as? SessionUser)?.userId?.let(DemoTenantBoundary::isDemoFixtureUserId) == true
 }
