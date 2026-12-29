@@ -33,26 +33,39 @@ class CompetitionPageListingService(
         archived: Boolean?,
     ): PagedList<CompetitionDetails> {
         val actor = users.findById(actorId).orElseThrow { ResponseStatusException(HttpStatus.UNAUTHORIZED) }
+        val demoActor = DemoTenantBoundary.isDemoFixtureUser(actor)
         val memberships = actor.organizations.toSet()
+        if (organizationId != null && !actor.isMaster() && DemoTenantBoundary.isDemoOrganization(organizationId) != demoActor) {
+            throw ResponseStatusException(HttpStatus.FORBIDDEN)
+        }
         if (organizationId != null && !actor.isMaster() && memberships.none { it.organization.id == organizationId }) {
             throw ResponseStatusException(HttpStatus.FORBIDDEN)
         }
         val organizationIds = memberships.mapNotNull { it.organization.id }.toSet().ifEmpty { setOf(UUID(0, 0)) }
-        val adminOrganizationIds = memberships.filter { it.role == OrganizationRole.ADMIN }.mapNotNull { it.organization.id }.toSet().ifEmpty { setOf(UUID(0, 0)) }
+        val adminOrganizationIds =
+            memberships
+                .filter { it.role == OrganizationRole.ADMIN }
+                .mapNotNull { it.organization.id }
+                .toSet()
+                .ifEmpty { setOf(UUID(0, 0)) }
         val fields = mapOf("name" to "name", "date" to "eventDate")
-        val pageable = query.pageable(fields, "name").let { pageable ->
-            PageRequest.of(pageable.pageNumber, pageable.pageSize, pageable.sort.and(Sort.by("id")))
-        }
-        val page = competitions.findVisiblePageIds(
-            master = actor.isMaster(),
-            organizationIds = organizationIds,
-            adminOrganizationIds = adminOrganizationIds,
-            organizationId = organizationId,
-            actorId = actorId,
-            search = query.search.trim(),
-            archived = archived,
-            pageable = pageable,
-        )
+        val pageable =
+            query.pageable(fields, "name").let { pageable ->
+                PageRequest.of(pageable.pageNumber, pageable.pageSize, pageable.sort.and(Sort.by("id")))
+            }
+        val page =
+            competitions.findVisiblePageIds(
+                master = actor.isMaster(),
+                organizationIds = organizationIds,
+                adminOrganizationIds = adminOrganizationIds,
+                organizationId = organizationId,
+                demoActor = demoActor,
+                demoOrganizationId = DemoTenantBoundary.demoOrganizationId,
+                actorId = actorId,
+                search = query.search.trim(),
+                archived = archived,
+                pageable = pageable,
+            )
         val ids = page.content.toList()
         val details = competitions.findDetailsByIds(ids).associateBy { checkNotNull(it.id) }
         val defaultId = guidelineSettings.defaultGuidelineId()
@@ -60,10 +73,11 @@ class CompetitionPageListingService(
         val hasJudging = judgingProgress.competitionsWithJudgingDone(ids.toSet())
         val readyForJudging = judgingProgress.competitionsReadyForJudging(ids.toSet())
         return PagedList(
-            items = ids.mapNotNull(details::get).map { competition ->
-                val id = checkNotNull(competition.id)
-                competition.toDetails(defaultId, id in hasEntries, id in hasJudging, id in readyForJudging)
-            },
+            items =
+                ids.mapNotNull(details::get).map { competition ->
+                    val id = checkNotNull(competition.id)
+                    competition.toDetails(defaultId, id in hasEntries, id in hasJudging, id in readyForJudging)
+                },
             page = page.number,
             size = page.size,
             totalItems = page.totalElements,

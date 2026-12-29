@@ -41,6 +41,9 @@ logging:
     format:
       console: logstash
 app:
+  demo-data-reset:
+    enabled: ${DEMO_DATA_RESET_ENABLED:false}
+    cron: ${DEMO_DATA_RESET_CRON:-}
   cors:
     allowed-origins:
       - https://bryggerkonkurranse.no

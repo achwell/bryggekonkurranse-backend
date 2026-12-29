@@ -22,28 +22,34 @@ class CompetitionPageListingServiceTest {
     fun `rejects organization filters outside the current user's memberships`() {
         val actorId = UUID.randomUUID()
         val organizationId = UUID.randomUUID()
-        val actor = mockk<User> {
-            every { isMaster() } returns false
-            every { organizations } returns mutableSetOf()
-        }
+        val actor =
+            mockk<User> {
+                every { id } returns actorId
+                every { isMaster() } returns false
+                every { organizations } returns mutableSetOf()
+            }
         val users = mockk<UserRepository> { every { findById(actorId) } returns Optional.of(actor) }
         val competitions = mockk<CompetitionRepository>(relaxed = true)
 
-        val failure = assertThrows(ResponseStatusException::class.java) {
-            service(users, competitions).listPage(actorId, organizationId, ListPageQuery(), archived = null)
-        }
+        val failure =
+            assertThrows(ResponseStatusException::class.java) {
+                service(users, competitions).listPage(actorId, organizationId, ListPageQuery(), archived = null)
+            }
 
         assertEquals(HttpStatus.FORBIDDEN, failure.statusCode)
-        verify(exactly = 0) { competitions.findVisiblePageIds(any(), any(), any(), any(), any(), any(), any(), any()) }
+        verify(exactly = 0) {
+            competitions.findVisiblePageIds(any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
+        }
     }
 
     @Test
     fun `requires an existing user before listing competitions`() {
         val users = mockk<UserRepository> { every { findById(any()) } returns Optional.empty() }
 
-        val failure = assertThrows(ResponseStatusException::class.java) {
-            service(users).listPage(UUID.randomUUID(), null, ListPageQuery(), archived = false)
-        }
+        val failure =
+            assertThrows(ResponseStatusException::class.java) {
+                service(users).listPage(UUID.randomUUID(), null, ListPageQuery(), archived = false)
+            }
 
         assertEquals(HttpStatus.UNAUTHORIZED, failure.statusCode)
     }
@@ -51,12 +57,11 @@ class CompetitionPageListingServiceTest {
     private fun service(
         users: UserRepository = mockk(relaxed = true),
         competitions: CompetitionRepository = mockk(relaxed = true),
-    ) =
-        CompetitionPageListingService(
-            competitions,
-            mockk<BeerEntryRepository>(relaxed = true),
-            users,
-            mockk<JudgingProgressRepository>(relaxed = true),
-            mockk<StyleGuidelineSettingsRepository>(relaxed = true),
-        )
+    ) = CompetitionPageListingService(
+        competitions,
+        mockk<BeerEntryRepository>(relaxed = true),
+        users,
+        mockk<JudgingProgressRepository>(relaxed = true),
+        mockk<StyleGuidelineSettingsRepository>(relaxed = true),
+    )
 }

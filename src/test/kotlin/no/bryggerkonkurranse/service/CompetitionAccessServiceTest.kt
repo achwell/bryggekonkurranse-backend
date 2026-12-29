@@ -18,6 +18,70 @@ import java.util.UUID
 
 class CompetitionAccessServiceTest {
     @Test
+    fun `demo users cannot view open competitions outside the demo organization`() {
+        val actorId = UUID.fromString("e1000000-0000-4000-8000-000000000001")
+        val competitionId = UUID.randomUUID()
+        val organization =
+            mockk<Organization> {
+                every { id } returns UUID.randomUUID()
+                every { locked } returns false
+            }
+        val actor =
+            mockk<User> {
+                every { id } returns actorId
+                every { isMaster() } returns false
+                every { organizations } returns mutableSetOf()
+            }
+        val competition =
+            mockk<Competition> {
+                every { this@mockk.organization } returns organization
+                every { openToAllBrewers } returns true
+            }
+        val access =
+            CompetitionAccessService(
+                mockk { every { findDetailsById(competitionId) } returns competition },
+                mockk { every { findWithRolesAndOrganizationsById(actorId) } returns actor },
+                mockk(),
+            )
+
+        val failure = assertThrows(ResponseStatusException::class.java) { access.visibleCompetition(competitionId, actorId) }
+
+        assertEquals(HttpStatus.NOT_FOUND, failure.statusCode)
+    }
+
+    @Test
+    fun `non demo users cannot view demo competitions even when open to all brewers`() {
+        val actorId = UUID.randomUUID()
+        val competitionId = UUID.randomUUID()
+        val organization =
+            mockk<Organization> {
+                every { id } returns DemoTenantBoundary.demoOrganizationId
+                every { locked } returns false
+            }
+        val actor =
+            mockk<User> {
+                every { id } returns actorId
+                every { isMaster() } returns false
+                every { organizations } returns mutableSetOf()
+            }
+        val competition =
+            mockk<Competition> {
+                every { this@mockk.organization } returns organization
+                every { openToAllBrewers } returns true
+            }
+        val access =
+            CompetitionAccessService(
+                mockk { every { findDetailsById(competitionId) } returns competition },
+                mockk { every { findWithRolesAndOrganizationsById(actorId) } returns actor },
+                mockk(),
+            )
+
+        val failure = assertThrows(ResponseStatusException::class.java) { access.visibleCompetition(competitionId, actorId) }
+
+        assertEquals(HttpStatus.NOT_FOUND, failure.statusCode)
+    }
+
+    @Test
     fun `locked organization membership does not grant competition visibility`() {
         val actorId = UUID.randomUUID()
         val competitionId = UUID.randomUUID()
@@ -30,6 +94,7 @@ class CompetitionAccessServiceTest {
         val membership = mockk<OrganizationMembership> { every { organization } returns membershipOrganization }
         val actor =
             mockk<User> {
+                every { id } returns actorId
                 every { isMaster() } returns false
                 every { organizations } returns mutableSetOf(membership)
             }

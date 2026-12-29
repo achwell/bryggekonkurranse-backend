@@ -9,9 +9,15 @@ import org.springframework.web.server.ResponseStatusException
 
 @Component
 class JudgeCompetitionAccessPolicy {
-    fun requireJudge(user: User, competition: Competition) {
+    fun requireJudge(
+        user: User,
+        competition: Competition,
+    ) {
         val organization = competition.organization
         if (!user.isMaster() && organization?.locked == true) {
+            throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        }
+        if (!user.isMaster() && DemoTenantBoundary.isDemoFixtureUser(user) != DemoTenantBoundary.isDemoOrganization(organization?.id)) {
             throw ResponseStatusException(HttpStatus.NOT_FOUND)
         }
         if (!user.isMaster() && user.organizations.none { it.organization.id == organization?.id && it.role == OrganizationRole.JUDGE }) {

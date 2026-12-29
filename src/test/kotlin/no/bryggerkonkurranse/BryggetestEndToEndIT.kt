@@ -19,6 +19,7 @@ import no.bryggerkonkurranse.repository.OrganizationRepository
 import no.bryggerkonkurranse.service.CompetitionCreationService
 import no.bryggerkonkurranse.service.CompetitionUpdateService
 import no.bryggerkonkurranse.service.DemoDataResetJob
+import no.bryggerkonkurranse.service.DemoTenantBoundary
 import org.apache.pdfbox.Loader
 import org.apache.pdfbox.text.PDFTextStripper
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -33,6 +34,7 @@ import org.springframework.context.ApplicationContextInitializer
 import org.springframework.context.ConfigurableApplicationContext
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.dao.TransientDataAccessResourceException
+import org.springframework.data.domain.PageRequest
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.mock.web.MockHttpSession
 import org.springframework.scheduling.annotation.Scheduled
@@ -64,6 +66,7 @@ class BryggetestEndToEndIT {
                 password,
                 "test",
                 "--spring.liquibase.change-log=classpath:db/changelog/db.changelog-local.json",
+                "--app.demo-data-reset.enabled=true",
             ).use { context ->
                 val jdbc = context.getBean(JdbcTemplate::class.java)
                 val reset = context.getBean(DemoDataResetJob::class.java)
@@ -89,8 +92,47 @@ class BryggetestEndToEndIT {
                     )
 
                 val schedule = DemoDataResetJob::class.java.getMethod("resetDemoData").getAnnotation(Scheduled::class.java)
-                assertEquals("0 0 0 * * MON", schedule.cron)
+                assertEquals("\${app.demo-data-reset.cron:-}", schedule.cron)
                 assertEquals("Europe/Oslo", schedule.zone)
+
+                DriverManager.getConnection(jdbcUrl, "root", password).use { lockConnection ->
+                    lockConnection.prepareStatement("SELECT GET_LOCK(?, 0)").use { statement ->
+                        statement.setString(1, "brygge-demo-data-reset")
+                        statement.executeQuery().use { result ->
+                            assertTrue(result.next())
+                            assertEquals(1, result.getInt(1))
+                        }
+                    }
+                    reset.resetDemoData()
+                    assertEquals(
+                        true,
+                        jdbc.queryForObject("SELECT locked FROM organizations WHERE id = ?", Boolean::class.java, demoOrganizationId),
+                    )
+                    lockConnection.prepareStatement("SELECT RELEASE_LOCK(?)").use { statement ->
+                        statement.setString(1, "brygge-demo-data-reset")
+                        statement.executeQuery().use { it.next() }
+                    }
+                }
+
+                val externalOrganizationId = UUID.randomUUID().toString()
+                jdbc.update(
+                    "INSERT INTO organizations (id, name, organization_number) VALUES (?, 'External organization', ?)",
+                    externalOrganizationId,
+                    (100_000_000L + (UUID.randomUUID().mostSignificantBits ushr 1) % 900_000_000L).toString(),
+                )
+                jdbc.update(
+                    "INSERT INTO organization_memberships (id, organization_id, user_id, role) VALUES (?, ?, ?, 'ORGANIZER')",
+                    UUID.randomUUID().toString(),
+                    externalOrganizationId,
+                    fixtureUserId,
+                )
+                reset.resetDemoData()
+                assertEquals(
+                    true,
+                    jdbc.queryForObject("SELECT locked FROM organizations WHERE id = ?", Boolean::class.java, demoOrganizationId),
+                )
+                jdbc.update("DELETE FROM organization_memberships WHERE organization_id = ?", externalOrganizationId)
+                jdbc.update("DELETE FROM organizations WHERE id = ?", externalOrganizationId)
                 reset.resetDemoData()
 
                 assertEquals(
@@ -113,6 +155,41 @@ class BryggetestEndToEndIT {
                             "SELECT COUNT(*) FROM competitions WHERE name = 'Weekly reset should remove this'",
                             Int::class.java,
                         ),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `demo reset is disabled by default for shared databases`() {
+        withMariaDb { jdbcUrl, password ->
+            startApplication(
+                jdbcUrl,
+                password,
+                "test",
+                "--spring.liquibase.change-log=classpath:db/changelog/db.changelog-local.json",
+            ).use { context ->
+                val jdbc = context.getBean(JdbcTemplate::class.java)
+                val reset = context.getBean(DemoDataResetJob::class.java)
+                val demoOrganizationId = "00000000-0000-0000-0000-000000000001"
+                val markerName = "Reset must remain disabled in a shared database"
+                jdbc.update("UPDATE organizations SET locked = TRUE WHERE id = ?", demoOrganizationId)
+                jdbc.update(
+                    "INSERT INTO competitions (id, organization_id, name) VALUES (?, ?, ?)",
+                    UUID.randomUUID().toString(),
+                    demoOrganizationId,
+                    markerName,
+                )
+
+                reset.resetDemoData()
+
+                assertEquals(
+                    true,
+                    jdbc.queryForObject("SELECT locked FROM organizations WHERE id = ?", Boolean::class.java, demoOrganizationId),
+                )
+                assertEquals(
+                    1,
+                    jdbc.queryForObject("SELECT COUNT(*) FROM competitions WHERE name = ?", Int::class.java, markerName),
                 )
             }
         }
@@ -179,21 +256,79 @@ class BryggetestEndToEndIT {
                             organization = organization,
                         ),
                     )
+                val demoOrganizationId = DemoTenantBoundary.demoOrganizationId
+                val demoOrganization = organizations.findById(demoOrganizationId).orElseThrow()
+                val demoOpenCompetition =
+                    competitions.saveAndFlush(
+                        Competition(
+                            organizer = null,
+                            name = "Demo-only open archived competition",
+                            eventDate = null,
+                            description = null,
+                            status = CompetitionStatus.REGISTRATION,
+                            organization = demoOrganization,
+                            openToAllBrewers = true,
+                        ),
+                    )
+                val ordinaryPage =
+                    competitions.findVisiblePageIds(
+                        master = false,
+                        organizationIds = setOf(UUID(0, 0)),
+                        adminOrganizationIds = setOf(UUID(0, 0)),
+                        organizationId = null,
+                        demoActor = false,
+                        demoOrganizationId = demoOrganizationId,
+                        actorId = UUID.randomUUID(),
+                        search = "",
+                        archived = false,
+                        pageable = PageRequest.of(0, 100),
+                    )
+                val demoPage =
+                    competitions.findVisiblePageIds(
+                        master = false,
+                        organizationIds = setOf(demoOrganizationId),
+                        adminOrganizationIds = setOf(demoOrganizationId),
+                        organizationId = demoOrganizationId,
+                        demoActor = true,
+                        demoOrganizationId = demoOrganizationId,
+                        actorId = UUID.fromString("e1000000-0000-4000-8000-000000000017"),
+                        search = "",
+                        archived = false,
+                        pageable = PageRequest.of(0, 100),
+                    )
+
+                assertTrue(demoOpenCompetition.id !in ordinaryPage.content)
+                assertTrue(demoOpenCompetition.id in demoPage.content)
 
                 val organizationVisible =
                     competitions
-                        .findVisibleArchivedForAccess(CompetitionStatus.ARCHIVED, master = false, organizationId = organization.id)
-                        .mapNotNull { it.id }
+                        .findVisibleArchivedForAccess(
+                            CompetitionStatus.ARCHIVED,
+                            master = false,
+                            organizationId = organization.id,
+                            demoActor = false,
+                            demoOrganizationId = DemoTenantBoundary.demoOrganizationId,
+                        ).mapNotNull { it.id }
                         .toSet()
                 val publicVisible =
                     competitions
-                        .findVisibleArchivedForAccess(CompetitionStatus.ARCHIVED, master = false, organizationId = null)
-                        .mapNotNull { it.id }
+                        .findVisibleArchivedForAccess(
+                            CompetitionStatus.ARCHIVED,
+                            master = false,
+                            organizationId = null,
+                            demoActor = false,
+                            demoOrganizationId = DemoTenantBoundary.demoOrganizationId,
+                        ).mapNotNull { it.id }
                         .toSet()
                 val masterVisible =
                     competitions
-                        .findVisibleArchivedForAccess(CompetitionStatus.ARCHIVED, master = true, organizationId = null)
-                        .mapNotNull { it.id }
+                        .findVisibleArchivedForAccess(
+                            CompetitionStatus.ARCHIVED,
+                            master = true,
+                            organizationId = null,
+                            demoActor = false,
+                            demoOrganizationId = DemoTenantBoundary.demoOrganizationId,
+                        ).mapNotNull { it.id }
                         .toSet()
 
                 assertTrue(matchingArchive.id in organizationVisible)
@@ -625,6 +760,7 @@ class BryggetestEndToEndIT {
         "--spring.datasource.password=$password",
         "--server.address=127.0.0.1",
         "--server.port=0",
+        "--management.server.port=0",
         "--spring.mail.host=localhost",
         "--app.public-url=http://localhost",
         "--app.password-reset.from=noreply@example.test",
@@ -693,11 +829,17 @@ class BryggetestEndToEndIT {
                 fixtureId,
             )!!
         val owner = UUID.randomUUID()
+        val organizationId = UUID.randomUUID()
         jdbc.update("INSERT INTO app_users (id, display_name) VALUES (?, 'Category test organizer')", owner.toString())
+        jdbc.update(
+            "INSERT INTO organizations (id, name, organization_number) VALUES (?, 'Category test organization', ?)",
+            organizationId.toString(),
+            uniqueOrganizationNumber(),
+        )
         jdbc.update(
             "INSERT INTO organization_memberships (id, organization_id, user_id, role) VALUES (?, ?, ?, 'ORGANIZER')",
             UUID.randomUUID().toString(),
-            "00000000-0000-0000-0000-000000000001",
+            organizationId.toString(),
             owner.toString(),
         )
         val restricted =

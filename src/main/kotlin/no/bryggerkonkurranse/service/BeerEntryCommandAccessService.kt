@@ -26,6 +26,9 @@ class BeerEntryCommandAccessService(
     ): BeerEntryCommandContext {
         val brewer = requireBrewer(users.lockById(brewerId))
         val competition = competitions.lockById(competitionId) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        if (DemoTenantBoundary.isDemoFixtureUser(brewer) != DemoTenantBoundary.isDemoOrganization(competition.organization?.id)) {
+            throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        }
         registrationPolicy.requireRegistrationOpen(competition)
         return BeerEntryCommandContext(brewer = brewer, competition = competition)
     }
