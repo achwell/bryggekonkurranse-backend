@@ -18,6 +18,7 @@ data class BeerEntryCommandContext(
 class BeerEntryCommandAccessService(
     private val users: UserRepository,
     private val competitions: CompetitionRepository,
+    private val competitionAccess: CompetitionAccessService,
     private val registrationPolicy: BeerEntryRegistrationPolicy,
 ) {
     fun requireWritableContext(
@@ -26,9 +27,7 @@ class BeerEntryCommandAccessService(
     ): BeerEntryCommandContext {
         val brewer = requireBrewer(users.lockById(brewerId))
         val competition = competitions.lockById(competitionId) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
-        if (DemoTenantBoundary.isDemoFixtureUser(brewer) != DemoTenantBoundary.isDemoOrganization(competition.organization?.id)) {
-            throw ResponseStatusException(HttpStatus.NOT_FOUND)
-        }
+        competitionAccess.requireVisible(brewer, competition)
         registrationPolicy.requireRegistrationOpen(competition)
         return BeerEntryCommandContext(brewer = brewer, competition = competition)
     }

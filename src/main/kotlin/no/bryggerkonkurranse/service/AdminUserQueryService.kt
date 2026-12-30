@@ -9,14 +9,15 @@ import no.bryggerkonkurranse.repository.LocalAccountRepository
 import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.util.UUID
 
 @Service
 @Transactional(readOnly = true)
 class AdminUserQueryService(
     private val accounts: LocalAccountRepository,
+    private val organizationUserAccess: OrganizationUserAccessService,
 ) {
-    fun listUsers(includeDemoUsers: Boolean = false): List<AdminUser> =
-        listUsersPage(0, 100, "", "", "displayName", "asc", includeDemoUsers).items
+    fun listUsers(actorId: UUID): List<AdminUser> = listUsersPage(0, 100, "", "", "displayName", "asc", actorId).items
 
     fun listUsersPage(
         page: Int,
@@ -25,11 +26,12 @@ class AdminUserQueryService(
         roles: String,
         sort: String,
         direction: String,
-        includeDemoUsers: Boolean = false,
+        actorId: UUID,
     ): PagedList<AdminUser> {
         val safePage = ListPageQuery(page).pageIndex()
         val safeSize = size.coerceIn(1, 100)
         if (roles == "ingen") return PagedList(emptyList(), safePage, safeSize, 0, 0)
+        val scope = organizationUserAccess.scopeFor(actorId)
 
         val selectedRoles = roles.split(',').mapNotNull { value -> Role.entries.firstOrNull { it.name == value } }.toSet()
         val selectedOrganizationRoles =
@@ -44,8 +46,10 @@ class AdminUserQueryService(
                 organizationRoleParameter,
                 sort.takeIf { it in setOf("displayName", "email") } ?: "displayName",
                 direction.equals("desc", ignoreCase = true),
-                includeDemoUsers,
+                scope.allOrganizations || scope.organizationIds.all(DemoTenantBoundary::isDemoOrganization),
                 DemoTenantBoundary.demoFixtureUserIds,
+                scope.organizationIds.ifEmpty { setOf(DemoTenantBoundary.demoOrganizationId) },
+                scope.allOrganizations,
                 PageRequest.of(safePage, safeSize),
             )
         val byId = accounts.findAllWithAdminDataByUserIdIn(result.content).associateBy { checkNotNull(it.user.id) }

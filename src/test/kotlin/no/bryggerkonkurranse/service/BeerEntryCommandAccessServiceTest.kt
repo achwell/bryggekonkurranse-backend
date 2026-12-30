@@ -20,8 +20,9 @@ import java.util.UUID
 class BeerEntryCommandAccessServiceTest {
     private val users = mockk<UserRepository>()
     private val competitions = mockk<CompetitionRepository>()
+    private val competitionAccess = mockk<CompetitionAccessService>(relaxed = true)
     private val registrationPolicy = mockk<BeerEntryRegistrationPolicy>()
-    private val service = BeerEntryCommandAccessService(users, competitions, registrationPolicy)
+    private val service = BeerEntryCommandAccessService(users, competitions, competitionAccess, registrationPolicy)
 
     @Test
     fun `demo fixture brewer cannot write an entry to another organization`() {
@@ -39,6 +40,7 @@ class BeerEntryCommandAccessServiceTest {
             }
         every { users.lockById(brewerId) } returns brewer
         every { competitions.lockById(competitionId) } returns competition
+        every { competitionAccess.requireVisible(brewer, competition) } throws ResponseStatusException(HttpStatus.NOT_FOUND)
 
         val failure = assertThrows(ResponseStatusException::class.java) { service.requireWritableContext(competitionId, brewerId) }
 

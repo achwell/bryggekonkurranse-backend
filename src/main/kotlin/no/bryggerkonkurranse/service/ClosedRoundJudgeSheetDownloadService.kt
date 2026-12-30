@@ -22,6 +22,7 @@ class ClosedRoundJudgeSheetDownloadService(
     private val entries: BeerEntryRepository,
     private val assignments: JudgingAssignmentRepository,
     private val users: UserRepository,
+    private val competitionAccess: CompetitionAccessService,
     private val roundDetailRepository: JudgingRoundDetailsRepository,
     private val judgeNumbers: CompetitionJudgeNumberRepository,
     private val judgeSheetPdf: JudgeSheetPdf,
@@ -36,6 +37,7 @@ class ClosedRoundJudgeSheetDownloadService(
         val actor = users.findWithRolesById(actorId) ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
         val notFound = ResponseStatusException(HttpStatus.NOT_FOUND)
         if (!actor.isMaster() && Role.BREWER !in actor.roles) throw notFound
+        competitionAccess.visibleCompetition(competitionId, actorId)
         val entry =
             entries
                 .findForJudgeSheetByIdAndCompetitionId(id = entryId, competitionId = competitionId)

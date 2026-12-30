@@ -29,6 +29,14 @@ class CompetitionAccessService(
     ): VisibleCompetitionContext {
         val actor = users.findWithRolesAndOrganizationsById(actorId) ?: unauthorized()
         val competition = competitions.findDetailsById(id) ?: notFound()
+        requireVisible(actor, competition)
+        return VisibleCompetitionContext(competition, actor)
+    }
+
+    internal fun requireVisible(
+        actor: User,
+        competition: Competition,
+    ) {
         if (competition.organization?.locked == true) notFound()
         if (!actor.isMaster() &&
             DemoTenantBoundary.isDemoFixtureUser(actor) != DemoTenantBoundary.isDemoOrganization(competition.organization?.id)
@@ -42,7 +50,6 @@ class CompetitionAccessService(
         ) {
             notFound()
         }
-        return VisibleCompetitionContext(competition, actor)
     }
 
     fun manageableCompetition(
