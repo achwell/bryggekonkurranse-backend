@@ -46,9 +46,10 @@ class JudgeReviewScoringServiceTest {
         val assignment = assignment(BeverageType.BEER)
         val judge = User("Judge")
 
-        val failure = assertThrows(ResponseStatusException::class.java) {
-            service.apply(assignment, judge, JudgeReviewWrite(sheet = beerSheet()), LocalDate.now())
-        }
+        val failure =
+            assertThrows(ResponseStatusException::class.java) {
+                service.apply(assignment, judge, JudgeReviewWrite(sheet = beerSheet()), LocalDate.now())
+            }
 
         assertEquals(HttpStatus.BAD_REQUEST, failure.statusCode)
         assertEquals(null, assignment.score)

@@ -52,7 +52,8 @@ class JudgingSiteService(
         if (judges.size != judgeIds.size) throw invalid(backendText("backendSelectJudgesRole"))
 
         val activeJudges =
-            assignments.findJudgeIdsAssignedToOpenRounds(competitionId = competitionId, siteId = siteId)
+            assignments
+                .findJudgeIdsAssignedToOpenRounds(competitionId = competitionId, siteId = siteId)
                 .map(UUID::fromString)
                 .toSet()
         if (!judgeIds.containsAll(activeJudges)) throw conflict(backendText("backendJudgeHasOpenAssignment"))

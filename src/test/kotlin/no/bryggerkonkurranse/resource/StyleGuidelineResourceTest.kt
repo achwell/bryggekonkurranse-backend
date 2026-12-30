@@ -14,9 +14,10 @@ class StyleGuidelineResourceTest {
     fun `guideline lookup delegates to guideline service`() {
         val guidelineId = UUID.randomUUID()
         val details = mockk<StyleGuidelineDetails>()
-        val guidelines = mockk<StyleGuidelineService> {
-            every { getGuideline(guidelineId) } returns details
-        }
+        val guidelines =
+            mockk<StyleGuidelineService> {
+                every { getGuideline(guidelineId) } returns details
+            }
         val resource = StyleGuidelineResource(guidelines)
 
         assertSame(details, resource.getStyleGuideline(guidelineId))

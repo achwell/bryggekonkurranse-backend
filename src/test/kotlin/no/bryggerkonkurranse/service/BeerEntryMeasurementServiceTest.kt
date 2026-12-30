@@ -60,9 +60,10 @@ class BeerEntryMeasurementServiceTest {
     fun `rejects incomplete required measurements`() {
         val body = BeerEntryWrite(name = "Beer", styleId = UUID.randomUUID(), abv = 5.0)
 
-        val failure = assertThrows(ResponseStatusException::class.java) {
-            service.measurements(body, BeverageType.BEER, required = true)
-        }
+        val failure =
+            assertThrows(ResponseStatusException::class.java) {
+                service.measurements(body, BeverageType.BEER, required = true)
+            }
 
         assertEquals(HttpStatus.BAD_REQUEST, failure.statusCode)
     }

@@ -5,7 +5,6 @@ import io.mockk.mockk
 import jakarta.validation.Validator
 import no.bryggerkonkurranse.entity.Organization
 import no.bryggerkonkurranse.entity.OrganizationMembership
-import no.bryggerkonkurranse.entity.ProfileFields as EntityProfileFields
 import no.bryggerkonkurranse.entity.User
 import no.bryggerkonkurranse.model.CompleteProfile
 import no.bryggerkonkurranse.model.JudgeQualification
@@ -17,6 +16,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.util.UUID
+import no.bryggerkonkurranse.entity.ProfileFields as EntityProfileFields
 
 class CurrentUserProfileServiceTest {
     @Test
@@ -58,17 +58,22 @@ class CurrentUserProfileServiceTest {
     }
 
     private fun service(allOrganizations: List<Organization> = emptyList()): CurrentUserProfileService {
-        val validator = mockk<Validator> {
-            every { validate(any<no.bryggerkonkurranse.model.ProfileFields>(), CompleteProfile::class.java) } returns emptySet()
-        }
-        val pictures = mockk<ProfilePictureService> {
-            every { selection(any()) } returns PictureSelection(ProfilePictureSource.NONE, null, false)
-        }
+        val validator =
+            mockk<Validator> {
+                every { validate(any<no.bryggerkonkurranse.model.ProfileFields>(), CompleteProfile::class.java) } returns emptySet()
+            }
+        val pictures =
+            mockk<ProfilePictureService> {
+                every { selection(any()) } returns PictureSelection(ProfilePictureSource.NONE, null, false)
+            }
         val organizations = mockk<OrganizationRepository> { every { findAll() } returns allOrganizations }
         return CurrentUserProfileService(validator, pictures, organizations)
     }
 
-    private fun user(userId: UUID, isMaster: Boolean): User {
+    private fun user(
+        userId: UUID,
+        isMaster: Boolean,
+    ): User {
         val user = mockk<User>()
         every { user.id } returns userId
         every { user.displayName } returns "Fallback name"
@@ -79,7 +84,10 @@ class CurrentUserProfileServiceTest {
         return user
     }
 
-    private fun organization(name: String, locked: Boolean): Organization {
+    private fun organization(
+        name: String,
+        locked: Boolean,
+    ): Organization {
         val organization = mockk<Organization>()
         every { organization.id } returns UUID.randomUUID()
         every { organization.name } returns name

@@ -22,8 +22,20 @@ class JudgingSiteUsageRepositoryTest {
             val siteId = UUID.randomUUID()
             val otherSiteId = UUID.randomUUID()
             jdbc.update("INSERT INTO judging_sites VALUES (?, ?, ?)", siteId.toString(), competitionId.toString(), versionId.toString())
-            jdbc.update("INSERT INTO judging_sites VALUES (?, ?, ?)", otherSiteId.toString(), competitionId.toString(), otherVersionId.toString())
-            jdbc.update("INSERT INTO judging_sites VALUES (?, ?, ?)", siteId.toString(), otherCompetitionId.toString(), versionId.toString())
+            jdbc
+                .update(
+                    "INSERT INTO judging_sites VALUES (?, ?, ?)",
+                    otherSiteId.toString(),
+                    competitionId.toString(),
+                    otherVersionId.toString(),
+                )
+            jdbc
+                .update(
+                    "INSERT INTO judging_sites VALUES (?, ?, ?)",
+                    siteId.toString(),
+                    otherCompetitionId.toString(),
+                    versionId.toString(),
+                )
             val repository = JudgingSiteUsageRepository(jdbc)
 
             assertTrue(repository.hasSiteForVersionsAndIds(competitionId, setOf(versionId), setOf(siteId)))

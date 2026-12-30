@@ -11,8 +11,8 @@ import no.bryggerkonkurranse.model.DisqualificationWrite
 import no.bryggerkonkurranse.model.JudgingWorkspace
 import no.bryggerkonkurranse.model.OrganizerAssignment
 import no.bryggerkonkurranse.service.JudgingWorkspaceService
-import no.bryggerkonkurranse.service.OrganizerJudgingAssignmentService
 import no.bryggerkonkurranse.service.OrganizerEntryDisqualificationService
+import no.bryggerkonkurranse.service.OrganizerJudgingAssignmentService
 import org.springframework.http.CacheControl
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity

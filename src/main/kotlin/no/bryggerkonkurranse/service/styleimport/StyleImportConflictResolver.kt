@@ -69,6 +69,8 @@ internal class StyleImportConflictResolver(
         return if (choices[key] == StyleImportChoice.LOCAL) local else fresh
     }
 
-    private fun equivalent(first: String?, second: String?): Boolean =
-        first.orEmpty().filterNot(Char::isWhitespace) == second.orEmpty().filterNot(Char::isWhitespace)
+    private fun equivalent(
+        first: String?,
+        second: String?,
+    ): Boolean = first.orEmpty().filterNot(Char::isWhitespace) == second.orEmpty().filterNot(Char::isWhitespace)
 }

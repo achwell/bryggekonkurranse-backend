@@ -17,17 +17,32 @@ internal class EnglishJudgeSheetSections(
         judgeLabel: String,
         locale: Locale,
     ): List<Pair<String, String>> {
-        val code = entryId.toString().replace("-", "").take(12).uppercase()
+        val code =
+            entryId
+                .toString()
+                .replace("-", "")
+                .take(12)
+                .uppercase()
         val (assessment, date) = checkNotNull(review.sheet)
         val sections = mutableListOf<Pair<String, String>>()
 
-        fun add(key: String, value: String?) {
+        fun add(
+            key: String,
+            value: String?,
+        ) {
             if (!value.isNullOrBlank()) sections.add(messages.text(locale, key) to value)
         }
 
-        fun option(value: Enum<*>, vararg keys: String) = messages.text(locale, keys[value.ordinal])
+        fun option(
+            value: Enum<*>,
+            vararg keys: String,
+        ) = messages.text(locale, keys[value.ordinal])
 
-        fun criterion(key: String, item: JudgeCriterion, maximum: Int) {
+        fun criterion(
+            key: String,
+            item: JudgeCriterion,
+            maximum: Int,
+        ) {
             add(key, "${checkNotNull(item.score).toInt()} / $maximum")
             add("feedback", item.description)
             add("reasonForDeduction", item.deduction)

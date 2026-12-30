@@ -24,7 +24,8 @@ internal fun mergeStyleImport(
 
     // The bundled BJCP versions were seeded with an earlier numbering scheme.
     val savedCategoryKey = { category: StyleCategoryData ->
-        StyleImportMatcher.storedCategoryKey(category = category, matchingKey = matchingCategoryKey(category), hasImportSource = importSource != null)
+        StyleImportMatcher
+            .storedCategoryKey(category = category, matchingKey = matchingCategoryKey(category), hasImportSource = importSource != null)
     }
     val savedCategoriesByKey = previous.groupBy(savedCategoryKey)
     val originalSourceCategoriesByKey = source?.categories.orEmpty().groupBy(savedCategoryKey)

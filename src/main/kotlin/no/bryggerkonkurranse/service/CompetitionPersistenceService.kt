@@ -6,8 +6,8 @@ import no.bryggerkonkurranse.mapper.toDetails
 import no.bryggerkonkurranse.model.CompetitionDetails
 import no.bryggerkonkurranse.repository.BeerEntryRepository
 import no.bryggerkonkurranse.repository.CompetitionRepository
-import no.bryggerkonkurranse.repository.JudgingSiteCommandRepository
 import no.bryggerkonkurranse.repository.JudgingProgressRepository
+import no.bryggerkonkurranse.repository.JudgingSiteCommandRepository
 import no.bryggerkonkurranse.repository.StyleGuidelineSettingsRepository
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.HttpStatus
@@ -33,7 +33,10 @@ class CompetitionPersistenceService(
         )
     }
 
-    fun persist(competition: Competition, syncSites: Boolean = false): Competition =
+    fun persist(
+        competition: Competition,
+        syncSites: Boolean = false,
+    ): Competition =
         try {
             competitions.saveAndFlush(competition).also { if (syncSites) judgingSites.syncSites(checkNotNull(it.id)) }
         } catch (exception: DataIntegrityViolationException) {

@@ -30,20 +30,24 @@ class PublishedCompetitionResultsService(
         val categories = brewerId?.let { brewer -> entrantCategories(competitionId = competitionId, brewerId = brewer) }.orEmpty()
         val sharedCategories = categories.takeIf { competition.shareCategoryReviews }.orEmpty()
         val published =
-            publication?.let { publishedResultsMapper.toModel(publication = it, brewerId = brewerId, sharedCategories = sharedCategories, includeResults = includeResults) }
+            publication?.let {
+                publishedResultsMapper
+                    .toModel(publication = it, brewerId = brewerId, sharedCategories = sharedCategories, includeResults = includeResults)
+            }
                 ?: PublishedCompetitionResults(publishedAt = null, results = emptyList(), unscoredEntries = 0)
         if (brewerId == null || categories.isEmpty()) return published
-        val withClosedRounds = published.copy(
-            closedRounds =
-                closedRoundResultsService.results(
-                    competitionId,
-                    brewerId,
-                    categories,
-                    competition.shareCategoryReviews,
-                    competition.showJudgeNames,
-                    published.publishedRounds.map { it.id }.toSet(),
-                ),
-        )
+        val withClosedRounds =
+            published.copy(
+                closedRounds =
+                    closedRoundResultsService.results(
+                        competitionId,
+                        brewerId,
+                        categories,
+                        competition.shareCategoryReviews,
+                        competition.showJudgeNames,
+                        published.publishedRounds.map { it.id }.toSet(),
+                    ),
+            )
         return withClosedRounds
     }
 

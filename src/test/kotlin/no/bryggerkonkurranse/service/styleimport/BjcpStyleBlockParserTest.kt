@@ -8,20 +8,31 @@ import org.junit.jupiter.api.Test
 class BjcpStyleBlockParserTest {
     @Test
     fun `parses profile sections notes and vital ranges`() {
-        (val code, val name, val notes, val vitals, val profile) = BjcpStyleBlockParser.parse(
-            "A",
-            "Test lager",
-            listOf(
-                "Overall Impression:", "Clean and balanced.",
-                "Aroma:", "Fresh malt.",
-                "Appearance:", "Pale gold.",
-                "Flavor:", "Dry finish.",
-                "Mouthfeel:", "Light body.",
-                "Commercial Examples:", "Example lager.",
-                "Vital Statistics", "OG: 1.044 - 1.050", "FG: 1.008 - 1.012",
-                "ABV: 4.5 - 5.3%", "IBUs: 18 - 25", "SRM: 6 - 12",
-            ),
-        )
+        (val code, val name, val notes, val vitals, val profile) =
+            BjcpStyleBlockParser.parse(
+                "A",
+                "Test lager",
+                listOf(
+                    "Overall Impression:",
+                    "Clean and balanced.",
+                    "Aroma:",
+                    "Fresh malt.",
+                    "Appearance:",
+                    "Pale gold.",
+                    "Flavor:",
+                    "Dry finish.",
+                    "Mouthfeel:",
+                    "Light body.",
+                    "Commercial Examples:",
+                    "Example lager.",
+                    "Vital Statistics",
+                    "OG: 1.044 - 1.050",
+                    "FG: 1.008 - 1.012",
+                    "ABV: 4.5 - 5.3%",
+                    "IBUs: 18 - 25",
+                    "SRM: 6 - 12",
+                ),
+            )
 
         assertEquals("A", code)
         assertEquals("Test lager", name)

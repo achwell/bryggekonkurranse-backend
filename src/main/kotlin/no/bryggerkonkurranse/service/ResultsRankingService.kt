@@ -93,5 +93,4 @@ class ResultsRankingService(
         judge.displayName,
         judgeNumbers[judge.id],
     )
-
 }

@@ -34,7 +34,9 @@ class StyleGuidelineSourceService(
             throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendStyleSourceAlreadyExists"))
         }
         validator.validate(source)
-        if (!StyleImportMatcher.hasMatchingStyle(current = version.toDetails().categories, source = source, positionalCodes = positionalCodes)) {
+        if (!StyleImportMatcher
+                .hasMatchingStyle(current = version.toDetails().categories, source = source, positionalCodes = positionalCodes)
+        ) {
             throw ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, backendText("backendStyleSourceDoesNotMatch"))
         }
         sources.save(versionId = versionId, source = source, originalFile = true)

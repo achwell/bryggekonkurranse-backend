@@ -18,7 +18,12 @@ internal class EnglishJudgeSheetPageRenderer {
         lateinit var canvas: PdfPageCanvas
         var y = 0f
 
-        fun text(value: String, x: Float, y: Float, size: Float) {
+        fun text(
+            value: String,
+            x: Float,
+            y: Float,
+            size: Float,
+        ) {
             canvas.text(value, x, y, size)
         }
 

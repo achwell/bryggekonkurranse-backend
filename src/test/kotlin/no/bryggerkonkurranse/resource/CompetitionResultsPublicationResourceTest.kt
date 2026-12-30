@@ -24,15 +24,20 @@ class CompetitionResultsPublicationResourceTest {
         val competitionId = UUID.randomUUID()
         val actorId = UUID.randomUUID()
         val preview = CompetitionResultsPreview(emptyList(), 0, 0, emptyList())
-        val previews = mockk<CompetitionResultsPreviewService> {
-            every { preview(competitionId, actorId) } returns preview
-        }
+        val previews =
+            mockk<CompetitionResultsPreviewService> {
+                every { preview(competitionId, actorId) } returns preview
+            }
         val resource = CompetitionResultsPublicationResource(previews, mockk())
 
         val response = resource.previewCompetitionResults(competitionId, authentication(actorId))
 
         assertSame(preview, response.body)
-        assertTrue(response.headers.cacheControl.orEmpty().contains("no-store"))
+        assertTrue(
+            response.headers.cacheControl
+                .orEmpty()
+                .contains("no-store"),
+        )
         verify(exactly = 1) { previews.preview(competitionId, actorId) }
     }
 
@@ -55,14 +60,29 @@ class CompetitionResultsPublicationResourceTest {
         val methods = resource.declaredMethods.associateBy { it.name }
 
         assertEquals("$COMPETITIONS_API_PATH/{competitionId}/results", base)
-        assertEquals("/preview", methods.getValue("previewCompetitionResults").getAnnotation(GetMapping::class.java).value.single())
-        assertEquals("/publish", methods.getValue("publishCompetitionResults").getAnnotation(PostMapping::class.java).value.single())
+        assertEquals(
+            "/preview",
+            methods
+                .getValue("previewCompetitionResults")
+                .getAnnotation(GetMapping::class.java)
+                .value
+                .single(),
+        )
+        assertEquals(
+            "/publish",
+            methods
+                .getValue("publishCompetitionResults")
+                .getAnnotation(PostMapping::class.java)
+                .value
+                .single(),
+        )
     }
 
     private fun authentication(userId: UUID): Authentication {
-        val principal = mockk<SessionUser> {
-            every { this@mockk.userId } returns userId
-        }
+        val principal =
+            mockk<SessionUser> {
+                every { this@mockk.userId } returns userId
+            }
         return mockk {
             every { this@mockk.principal } returns principal
         }

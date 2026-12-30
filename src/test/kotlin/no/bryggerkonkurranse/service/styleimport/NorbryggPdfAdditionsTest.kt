@@ -31,6 +31,6 @@ class NorbryggPdfAdditionsTest {
 
     @Test
     fun `returns no add-on styles when the PDF has no add-on section`() {
-        assertTrue(NorbryggPdfAdditions.parse(listOf("12C Gardsøl", "Eksempler", "Ingen tillegg" )).isEmpty())
+        assertTrue(NorbryggPdfAdditions.parse(listOf("12C Gardsøl", "Eksempler", "Ingen tillegg")).isEmpty())
     }
 }

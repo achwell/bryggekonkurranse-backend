@@ -23,9 +23,10 @@ class CompetitionDownloadsResourceTest {
         val entryId = UUID.randomUUID()
         val actorId = UUID.randomUUID()
         val pdf = byteArrayOf(1, 2, 3)
-        val judgeSheets = mockk<JudgeSheetDownloadService> {
-            every { downloadJudgeSheets(competitionId, entryId, actorId, Locale.ENGLISH, null) } returns pdf
-        }
+        val judgeSheets =
+            mockk<JudgeSheetDownloadService> {
+                every { downloadJudgeSheets(competitionId, entryId, actorId, Locale.ENGLISH, null) } returns pdf
+            }
         val resource = CompetitionDownloadsResource(judgeSheets, mockk())
 
         val response =
@@ -47,9 +48,10 @@ class CompetitionDownloadsResourceTest {
         val competitionId = UUID.randomUUID()
         val actorId = UUID.randomUUID()
         val pdf = byteArrayOf(8, 9, 10)
-        val competitionJudgeSheets = mockk<CompetitionJudgeSheetDownloadService> {
-            every { downloadCompetitionJudgeSheets(competitionId, actorId, Locale.ENGLISH) } returns pdf
-        }
+        val competitionJudgeSheets =
+            mockk<CompetitionJudgeSheetDownloadService> {
+                every { downloadCompetitionJudgeSheets(competitionId, actorId, Locale.ENGLISH) } returns pdf
+            }
         val resource = CompetitionDownloadsResource(mockk(), competitionJudgeSheets)
 
         val response =
@@ -62,15 +64,19 @@ class CompetitionDownloadsResourceTest {
 
         assertArrayEquals(pdf, response.body)
         assertEquals(MediaType.APPLICATION_PDF, response.headers.contentType)
-        assertEquals("attachment; filename=\"dommerskjema-konkurranse-$competitionId.pdf\"", response.headers.getFirst("Content-Disposition"))
+        assertEquals(
+            "attachment; filename=\"dommerskjema-konkurranse-$competitionId.pdf\"",
+            response.headers.getFirst("Content-Disposition"),
+        )
         assertEquals("$COMPETITIONS_API_PATH/{competitionId}/results", route())
         verify { competitionJudgeSheets.downloadCompetitionJudgeSheets(competitionId, actorId, Locale.ENGLISH) }
     }
 
     private fun authentication(userId: UUID): Authentication {
-        val sessionUser = mockk<SessionUser> {
-            every { this@mockk.userId } returns userId
-        }
+        val sessionUser =
+            mockk<SessionUser> {
+                every { this@mockk.userId } returns userId
+            }
         return mockk {
             every { this@mockk.principal } returns sessionUser
         }

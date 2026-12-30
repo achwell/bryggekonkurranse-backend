@@ -21,13 +21,15 @@ class StyleGuidelineImportServiceTest {
         val guidelineId = UUID.randomUUID()
         val body = StyleVersionWrite(label = "2026", categories = emptyList())
         val saved = mockk<StyleVersionDetails>()
-        val versions = mockk<StyleGuidelineVersionService> {
-            every { saveImportedVersion(guidelineId, body, body) } returns saved
-        }
-        val queries = mockk<StyleGuidelineVersionQueryService> {
-            every { summaries(guidelineId) } returns emptyList()
-            every { digest(any()) } returns "revision"
-        }
+        val versions =
+            mockk<StyleGuidelineVersionService> {
+                every { saveImportedVersion(guidelineId, body, body) } returns saved
+            }
+        val queries =
+            mockk<StyleGuidelineVersionQueryService> {
+                every { summaries(guidelineId) } returns emptyList()
+                every { digest(any()) } returns "revision"
+            }
         val service = StyleGuidelineImportService(versions, queries, mockk<StyleVersionSourceRepository>())
 
         assertEquals(saved, service.importVersion(guidelineId, body, positionalCodes = false, resolution = null))
@@ -39,12 +41,14 @@ class StyleGuidelineImportServiceTest {
     fun `requires review choices to match merged conflicts`() {
         val guidelineId = UUID.randomUUID()
         val body = StyleVersionWrite(label = "2026", categories = emptyList())
-        val versions = mockk<StyleGuidelineVersionService> {
-        }
-        val queries = mockk<StyleGuidelineVersionQueryService> {
-            every { summaries(guidelineId) } returns emptyList()
-            every { digest(any()) } returns "revision"
-        }
+        val versions =
+            mockk<StyleGuidelineVersionService> {
+            }
+        val queries =
+            mockk<StyleGuidelineVersionQueryService> {
+                every { summaries(guidelineId) } returns emptyList()
+                every { digest(any()) } returns "revision"
+            }
         val service = StyleGuidelineImportService(versions, queries, mockk<StyleVersionSourceRepository>())
 
         val failure =

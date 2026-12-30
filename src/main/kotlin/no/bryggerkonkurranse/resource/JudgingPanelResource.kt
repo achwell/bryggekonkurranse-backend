@@ -5,16 +5,16 @@ import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Valid
 import no.bryggerkonkurranse.configuration.AUTH_VERSION
 import no.bryggerkonkurranse.configuration.COMPETITIONS_API_PATH
-import no.bryggerkonkurranse.util.userId
 import no.bryggerkonkurranse.model.JudgingPanel
 import no.bryggerkonkurranse.model.JudgingPanelWrite
 import no.bryggerkonkurranse.service.JudgingPanelService
+import no.bryggerkonkurranse.util.userId
 import org.springframework.http.HttpStatus
 import org.springframework.security.core.Authentication
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.PathVariable
-import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseStatus
@@ -53,5 +53,4 @@ class JudgingPanelResource(
         @PathVariable panelId: UUID,
         authentication: Authentication,
     ) = panels.deletePanel(competitionId, authentication.userId, panelId)
-
 }

@@ -19,7 +19,10 @@ internal class StyleImportCategoryMerger(
     private val context: CategoryMergeContext,
 ) {
     fun merge(): StyleCategoryData {
-        val requestedStyleCountsByKey = context.category.styles.groupingBy(context.matchingStyleKey).eachCount()
+        val requestedStyleCountsByKey =
+            context.category.styles
+                .groupingBy(context.matchingStyleKey)
+                .eachCount()
         val styles =
             context.category.styles.map { style ->
                 mergeStyle(style, context.matchingStyleKey(style), requestedStyleCountsByKey)

@@ -12,9 +12,10 @@ class AccountRegistrationResourceTest {
     @Test
     fun `forwards local account registration`() {
         val registration = mockk<Registration>()
-        val registrations = mockk<AccountRegistrationService> {
-            every { create(registration) } returns mockk()
-        }
+        val registrations =
+            mockk<AccountRegistrationService> {
+                every { create(registration) } returns mockk()
+            }
 
         AccountRegistrationResource(registrations).register(registration)
 
@@ -24,9 +25,10 @@ class AccountRegistrationResourceTest {
     @Test
     fun `forwards organization registration`() {
         val registration = mockk<OrganizationRegistration>()
-        val registrations = mockk<AccountRegistrationService> {
-            every { createOrganization(registration) } returns Unit
-        }
+        val registrations =
+            mockk<AccountRegistrationService> {
+                every { createOrganization(registration) } returns Unit
+            }
 
         AccountRegistrationResource(registrations).registerOrganization(registration)
 

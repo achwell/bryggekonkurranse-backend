@@ -22,9 +22,10 @@ class CompetitionQueryResourceTest {
         val organizationId = UUID.randomUUID()
         val result = PagedList<no.bryggerkonkurranse.model.CompetitionDetails>(emptyList(), 2, 10, 0, 0)
         val query = slot<ListPageQuery>()
-        val pages = mockk<CompetitionPageListingService> {
-            every { listPage(actorId, organizationId, capture(query), true) } returns result
-        }
+        val pages =
+            mockk<CompetitionPageListingService> {
+                every { listPage(actorId, organizationId, capture(query), true) } returns result
+            }
         val resource = CompetitionQueryResource(mockk<CompetitionListingService>(), pages, mockk<CompetitionArchiveAccessService>())
         val authentication = authentication(actorId)
 

@@ -25,9 +25,10 @@ class JudgingPanelJudgeValidatorTest {
                     every { judgeActive } returns true
                 }
             }
-        val users = mockk<UserRepository> {
-            every { findAllWithOrganizationRoleAndIdIn(OrganizationRole.JUDGE, organizationId, judgeIds) } returns judges
-        }
+        val users =
+            mockk<UserRepository> {
+                every { findAllWithOrganizationRoleAndIdIn(OrganizationRole.JUDGE, organizationId, judgeIds) } returns judges
+            }
 
         assertEquals(judges, JudgingPanelJudgeValidator(users).requireJudges(judgeIds, organizationId, minimum = 2))
         verify { users.findAllWithOrganizationRoleAndIdIn(OrganizationRole.JUDGE, organizationId, judgeIds) }
@@ -40,13 +41,15 @@ class JudgingPanelJudgeValidatorTest {
         val duplicate = assertThrows(ResponseStatusException::class.java) { validator.distinctIds(listOf(judgeId, judgeId)) }
         assertEquals(HttpStatus.UNPROCESSABLE_CONTENT, duplicate.statusCode)
 
-        val users = mockk<UserRepository> {
-            every { findAllWithOrganizationRoleAndIdIn(any(), any(), any()) } returns
-                listOf(mockk { every { judgeActive } returns false })
-        }
-        val inactive = assertThrows(ResponseStatusException::class.java) {
-            JudgingPanelJudgeValidator(users).requireJudges(setOf(judgeId), UUID.randomUUID(), requireActive = true)
-        }
+        val users =
+            mockk<UserRepository> {
+                every { findAllWithOrganizationRoleAndIdIn(any(), any(), any()) } returns
+                    listOf(mockk { every { judgeActive } returns false })
+            }
+        val inactive =
+            assertThrows(ResponseStatusException::class.java) {
+                JudgingPanelJudgeValidator(users).requireJudges(setOf(judgeId), UUID.randomUUID(), requireActive = true)
+            }
         assertEquals(HttpStatus.UNPROCESSABLE_CONTENT, inactive.statusCode)
     }
 }

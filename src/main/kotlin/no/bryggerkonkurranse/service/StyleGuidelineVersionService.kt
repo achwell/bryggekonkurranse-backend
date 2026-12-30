@@ -1,10 +1,10 @@
 package no.bryggerkonkurranse.service
 
 import no.bryggerkonkurranse.configuration.backendText
-import no.bryggerkonkurranse.mapper.toDetails
-import no.bryggerkonkurranse.mapper.toEntity
 import no.bryggerkonkurranse.entity.StyleGuideline
 import no.bryggerkonkurranse.entity.StyleGuidelineVersion
+import no.bryggerkonkurranse.mapper.toDetails
+import no.bryggerkonkurranse.mapper.toEntity
 import no.bryggerkonkurranse.model.StyleVersionDetails
 import no.bryggerkonkurranse.model.StyleVersionWrite
 import no.bryggerkonkurranse.repository.StyleGuidelineRepository
@@ -101,5 +101,4 @@ class StyleGuidelineVersionService(
     private fun duplicateVersion() = ResponseStatusException(HttpStatus.CONFLICT, backendText("backendVersionExists"))
 
     private fun notFound() = ResponseStatusException(HttpStatus.NOT_FOUND)
-
 }

@@ -23,9 +23,10 @@ class OrganizationMembershipResourceTest {
         val organizationId = UUID.randomUUID()
         val actorId = UUID.randomUUID()
         val memberships = listOf(OrganizationMembershipWrite(UUID.randomUUID(), setOf(OrganizationRole.JUDGE)))
-        val service = mockk<OrganizationMembershipAdminService> {
-            every { memberships(organizationId, actorId) } returns memberships
-        }
+        val service =
+            mockk<OrganizationMembershipAdminService> {
+                every { memberships(organizationId, actorId) } returns memberships
+            }
         val resource = OrganizationMembershipResource(service)
 
         assertSame(memberships, resource.memberships(organizationId, authentication(actorId)))
@@ -38,9 +39,10 @@ class OrganizationMembershipResourceTest {
         val organizationId = UUID.randomUUID()
         val actorId = UUID.randomUUID()
         val body = OrganizationMembershipWrite(UUID.randomUUID(), setOf(OrganizationRole.ADMIN))
-        val service = mockk<OrganizationMembershipAdminService> {
-            every { setMembership(organizationId, body, actorId) } returns Unit
-        }
+        val service =
+            mockk<OrganizationMembershipAdminService> {
+                every { setMembership(organizationId, body, actorId) } returns Unit
+            }
         val resource = OrganizationMembershipResource(service)
 
         resource.setMembership(organizationId, body, authentication(actorId))
@@ -50,19 +52,38 @@ class OrganizationMembershipResourceTest {
 
     @Test
     fun `membership routes retain their existing paths`() {
-        val base = OrganizationMembershipResource::class.java.getAnnotation(RequestMapping::class.java).value.single()
+        val base =
+            OrganizationMembershipResource::class.java
+                .getAnnotation(RequestMapping::class.java)
+                .value
+                .single()
         val methods = OrganizationMembershipResource::class.java.declaredMethods.associateBy { it.name }
         val path = "/organizations/{organizationId}/memberships"
 
         assertEquals(ADMIN_USERS_API_PATH, base)
-        assertEquals(path, methods.getValue("memberships").getAnnotation(GetMapping::class.java).value.single())
-        assertEquals(path, methods.getValue("setMembership").getAnnotation(PutMapping::class.java).value.single())
+        assertEquals(
+            path,
+            methods
+                .getValue("memberships")
+                .getAnnotation(GetMapping::class.java)
+                .value
+                .single(),
+        )
+        assertEquals(
+            path,
+            methods
+                .getValue("setMembership")
+                .getAnnotation(PutMapping::class.java)
+                .value
+                .single(),
+        )
     }
 
     private fun authentication(userId: UUID): Authentication {
-        val sessionUser = mockk<SessionUser> {
-            every { this@mockk.userId } returns userId
-        }
+        val sessionUser =
+            mockk<SessionUser> {
+                every { this@mockk.userId } returns userId
+            }
         return mockk {
             every { this@mockk.principal } returns sessionUser
         }

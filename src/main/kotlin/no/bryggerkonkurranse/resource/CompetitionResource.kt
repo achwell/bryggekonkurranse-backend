@@ -8,9 +8,9 @@ import no.bryggerkonkurranse.model.CompetitionDetails
 import no.bryggerkonkurranse.model.CompetitionOrganizers
 import no.bryggerkonkurranse.model.CompetitionOrganizersWrite
 import no.bryggerkonkurranse.model.CompetitionWrite
-import no.bryggerkonkurranse.service.CompetitionOrganizerService
-import no.bryggerkonkurranse.service.CompetitionDeletionService
 import no.bryggerkonkurranse.service.CompetitionCreationService
+import no.bryggerkonkurranse.service.CompetitionDeletionService
+import no.bryggerkonkurranse.service.CompetitionOrganizerService
 import no.bryggerkonkurranse.service.CompetitionUpdateService
 import no.bryggerkonkurranse.util.userId
 import org.springframework.http.CacheControl
@@ -66,7 +66,10 @@ class CompetitionResource(
         authentication: Authentication,
         @PathVariable id: UUID,
     ): ResponseEntity<CompetitionOrganizers> =
-        ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(competitionOrganizers.organizers(id = id, actorId = authentication.userId))
+        ResponseEntity
+            .ok()
+            .cacheControl(CacheControl.noStore())
+            .body(competitionOrganizers.organizers(id = id, actorId = authentication.userId))
 
     @PutMapping("/{id}/organizers")
     @Operation(summary = "Replace the co-organizers for a competition")
@@ -76,5 +79,4 @@ class CompetitionResource(
         @PathVariable id: UUID,
         @Valid @RequestBody body: CompetitionOrganizersWrite,
     ) = competitionOrganizers.updateOrganizers(id = id, actorId = authentication.userId, body = body)
-
 }

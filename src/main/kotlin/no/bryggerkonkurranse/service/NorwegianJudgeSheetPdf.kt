@@ -93,5 +93,4 @@ class NorwegianJudgeSheetPdf(
             text = ::nb,
         ).render(sections)
     }
-
 }

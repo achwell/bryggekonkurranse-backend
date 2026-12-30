@@ -25,24 +25,30 @@ class EnglishJudgeSheetPdf(
             fun label(key: String) = messages.text(locale, key)
             document.documentInformation.title = "${label("judgingSheet")} – $competition"
             groups.forEach { (entryId, style, reviews, showJudgeNames) ->
-                val code = entryId.toString().replace("-", "").take(12).uppercase()
+                val code =
+                    entryId
+                        .toString()
+                        .replace("-", "")
+                        .take(12)
+                        .uppercase()
                 reviews.forEachIndexed { index, review ->
                     pageRenderer.render(
                         document = document,
                         font = font,
                         title = label("judgingSheet"),
                         code = code,
-                        sections = sections.build(
-                            competition = competition,
-                            entryId = entryId,
-                            style = style,
-                            review = review,
-                            judgeLabel =
-                                review.judgeLabel(showJudgeNames = showJudgeNames, fallbackNumber = index + 1) {
-                                    messages.text(locale, "backendPdfAnonymous", mapOf("number" to it))
-                                },
-                            locale = locale,
-                        ),
+                        sections =
+                            sections.build(
+                                competition = competition,
+                                entryId = entryId,
+                                style = style,
+                                review = review,
+                                judgeLabel =
+                                    review.judgeLabel(showJudgeNames = showJudgeNames, fallbackNumber = index + 1) {
+                                        messages.text(locale, "backendPdfAnonymous", mapOf("number" to it))
+                                    },
+                                locale = locale,
+                            ),
                     )
                 }
             }
@@ -51,5 +57,4 @@ class EnglishJudgeSheetPdf(
                 output.toByteArray()
             }
         }
-
 }

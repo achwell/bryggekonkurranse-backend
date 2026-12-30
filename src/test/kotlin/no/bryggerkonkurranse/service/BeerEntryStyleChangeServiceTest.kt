@@ -33,16 +33,17 @@ class BeerEntryStyleChangeServiceTest {
         val entryId = UUID.randomUUID()
         every { entries.entryIsScheduled(entryId) } returns true
 
-        val error = assertThrows(ResponseStatusException::class.java) {
-            service.changeStyle(
-                entry = mockk(relaxed = true),
-                competition = mockk(),
-                competitionId = UUID.randomUUID(),
-                brewerId = UUID.randomUUID(),
-                entryId = entryId,
-                body = BeerEntryWrite(name = "New name", styleId = UUID.randomUUID()),
-            )
-        }
+        val error =
+            assertThrows(ResponseStatusException::class.java) {
+                service.changeStyle(
+                    entry = mockk(relaxed = true),
+                    competition = mockk(),
+                    competitionId = UUID.randomUUID(),
+                    brewerId = UUID.randomUUID(),
+                    entryId = entryId,
+                    body = BeerEntryWrite(name = "New name", styleId = UUID.randomUUID()),
+                )
+            }
 
         assertEquals(HttpStatus.CONFLICT, error.statusCode)
         verify(exactly = 0) { rounds.rounds(any(), any()) }
@@ -57,16 +58,17 @@ class BeerEntryStyleChangeServiceTest {
         every { entries.entryIsScheduled(entryId) } returns false
         every { rounds.rounds(competitionId, includePanelMembers = false) } returns listOf(round(JudgingStage.CATEGORY_FINAL))
 
-        val error = assertThrows(ResponseStatusException::class.java) {
-            service.changeStyle(
-                entry = entry,
-                competition = competition(JudgingStage.CATEGORY_FINAL, JudgingStage.OVERALL_FINAL),
-                competitionId = competitionId,
-                brewerId = UUID.randomUUID(),
-                entryId = entryId,
-                body = BeerEntryWrite(name = "New name", styleId = UUID.randomUUID()),
-            )
-        }
+        val error =
+            assertThrows(ResponseStatusException::class.java) {
+                service.changeStyle(
+                    entry = entry,
+                    competition = competition(JudgingStage.CATEGORY_FINAL, JudgingStage.OVERALL_FINAL),
+                    competitionId = competitionId,
+                    brewerId = UUID.randomUUID(),
+                    entryId = entryId,
+                    body = BeerEntryWrite(name = "New name", styleId = UUID.randomUUID()),
+                )
+            }
 
         assertEquals(HttpStatus.CONFLICT, error.statusCode)
         verify(exactly = 0) { styles.resolveStyle(any(), any(), any()) }

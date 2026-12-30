@@ -7,8 +7,8 @@ import no.bryggerkonkurranse.entity.BeerStyle
 import no.bryggerkonkurranse.entity.StyleCategory
 import no.bryggerkonkurranse.entity.StyleGuideline
 import no.bryggerkonkurranse.entity.StyleGuidelineVersion
-import no.bryggerkonkurranse.model.BeverageType
 import no.bryggerkonkurranse.model.BeerStyleData
+import no.bryggerkonkurranse.model.BeverageType
 import no.bryggerkonkurranse.model.StyleCategoryData
 import no.bryggerkonkurranse.model.StyleVersionWrite
 import no.bryggerkonkurranse.repository.StyleGuidelineRepository
@@ -41,9 +41,10 @@ class StyleGuidelineSourceServiceTest {
         val [guidelines, versions, sources] = repositories(guidelineId, versionId, hasOriginal = true)
         val service = StyleGuidelineSourceService(guidelines, versions, sources, StyleGuidelineVersionValidator())
 
-        val failure = assertThrows(ResponseStatusException::class.java) {
-            service.attachOriginalSource(guidelineId, versionId, source(), positionalCodes = false)
-        }
+        val failure =
+            assertThrows(ResponseStatusException::class.java) {
+                service.attachOriginalSource(guidelineId, versionId, source(), positionalCodes = false)
+            }
 
         assertEquals(HttpStatus.CONFLICT, failure.statusCode)
         verify(exactly = 0) { sources.save(any(), any(), any()) }
@@ -57,9 +58,10 @@ class StyleGuidelineSourceServiceTest {
         val service = StyleGuidelineSourceService(guidelines, versions, sources, StyleGuidelineVersionValidator())
         val different = source().copy(categories = listOf(StyleCategoryData(2, "Ale", listOf(BeerStyleData("B", "Test Ale")))))
 
-        val failure = assertThrows(ResponseStatusException::class.java) {
-            service.attachOriginalSource(guidelineId, versionId, different, positionalCodes = false)
-        }
+        val failure =
+            assertThrows(ResponseStatusException::class.java) {
+                service.attachOriginalSource(guidelineId, versionId, different, positionalCodes = false)
+            }
 
         assertEquals(HttpStatus.UNPROCESSABLE_CONTENT, failure.statusCode)
         verify(exactly = 0) { sources.save(any(), any(), any()) }
@@ -78,12 +80,14 @@ class StyleGuidelineSourceServiceTest {
         category.styles += BeerStyle(category, "A", "Test Lager", null, null, null, null, null)
         every { version.categories } returns mutableListOf(category)
         val guidelines = mockk<StyleGuidelineRepository> { every { lockById(guidelineId) } returns guideline }
-        val versions = mockk<StyleGuidelineVersionRepository> {
-            every { findByGuidelineIdAndId(guidelineId, versionId) } returns version
-        }
-        val sources = mockk<StyleVersionSourceRepository>(relaxed = true) {
-            every { hasOriginal(versionId) } returns hasOriginal
-        }
+        val versions =
+            mockk<StyleGuidelineVersionRepository> {
+                every { findByGuidelineIdAndId(guidelineId, versionId) } returns version
+            }
+        val sources =
+            mockk<StyleVersionSourceRepository>(relaxed = true) {
+                every { hasOriginal(versionId) } returns hasOriginal
+            }
         return Triple(guidelines, versions, sources)
     }
 

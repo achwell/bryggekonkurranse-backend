@@ -29,10 +29,15 @@ class AdminOrganizationsResource(
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    fun create(@Validated @RequestBody body: OrganizationWrite): OrganizationView = organizations.create(body)
+    fun create(
+        @Validated @RequestBody body: OrganizationWrite,
+    ): OrganizationView = organizations.create(body)
 
     @PutMapping("/{id}")
-    fun update(@PathVariable id: UUID, @Validated @RequestBody body: OrganizationWrite): OrganizationView = organizations.update(id, body)
+    fun update(
+        @PathVariable id: UUID,
+        @Validated @RequestBody body: OrganizationWrite,
+    ): OrganizationView = organizations.update(id, body)
 
     @PutMapping("/{id}/lock")
     fun setLocked(
@@ -42,5 +47,7 @@ class AdminOrganizationsResource(
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    fun delete(@PathVariable id: UUID) = organizations.delete(id)
+    fun delete(
+        @PathVariable id: UUID,
+    ) = organizations.delete(id)
 }

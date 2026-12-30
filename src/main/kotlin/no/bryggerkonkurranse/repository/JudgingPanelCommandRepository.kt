@@ -27,7 +27,13 @@ class JudgingPanelCommandRepository(
     }
 
     fun updatePanel(panel: JudgingPanel) {
-        jdbc.update("UPDATE judging_panels SET site_id = ?, name = ? WHERE id = ?", panel.siteId?.toString(), panel.name, panel.id.toString())
+        jdbc
+            .update(
+                "UPDATE judging_panels SET site_id = ?, name = ? WHERE id = ?",
+                panel.siteId?.toString(),
+                panel.name,
+                panel.id.toString(),
+            )
         jdbc.update("DELETE FROM judging_panel_members WHERE panel_id = ?", panel.id.toString())
         jdbc.batchUpdate(
             "INSERT INTO judging_panel_members (panel_id, judge_id, member_position) VALUES (?, ?, ?)",

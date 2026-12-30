@@ -43,9 +43,16 @@ class StyleImportMatcherTest {
         )
     }
 
-    private fun style(code: String, name: String) = BeerStyleData(code = code, name = name)
+    private fun style(
+        code: String,
+        name: String,
+    ) = BeerStyleData(code = code, name = name)
 
-    private fun category(number: Int, name: String, vararg styles: BeerStyleData) = StyleCategoryData(number, name, styles.toList())
+    private fun category(
+        number: Int,
+        name: String,
+        vararg styles: BeerStyleData,
+    ) = StyleCategoryData(number, name, styles.toList())
 
     private fun version(category: StyleCategoryData) = StyleVersionWrite("source", listOf(category))
 }

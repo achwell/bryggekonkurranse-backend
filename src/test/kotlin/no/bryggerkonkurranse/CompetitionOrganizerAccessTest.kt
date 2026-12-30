@@ -20,15 +20,15 @@ import no.bryggerkonkurranse.repository.CompetitionJudgeNumberRepository
 import no.bryggerkonkurranse.repository.JudgingAssignmentRepository
 import no.bryggerkonkurranse.repository.JudgingPanelRepository
 import no.bryggerkonkurranse.repository.JudgingRoundCommandRepository
-import no.bryggerkonkurranse.repository.JudgingRoundInfoRepository
 import no.bryggerkonkurranse.repository.JudgingRoundDetailsRepository
-import no.bryggerkonkurranse.repository.JudgingSiteRepository
+import no.bryggerkonkurranse.repository.JudgingRoundInfoRepository
 import no.bryggerkonkurranse.repository.JudgingSiteCommandRepository
+import no.bryggerkonkurranse.repository.JudgingSiteRepository
 import no.bryggerkonkurranse.service.CompetitionAccessService
 import no.bryggerkonkurranse.service.CompetitionStatusPolicy
-import no.bryggerkonkurranse.service.JudgingRoundService
 import no.bryggerkonkurranse.service.JudgingRoundClosingService
 import no.bryggerkonkurranse.service.JudgingRoundDeletionService
+import no.bryggerkonkurranse.service.JudgingRoundService
 import org.apache.pdfbox.Loader
 import org.apache.pdfbox.text.PDFTextStripper
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -295,7 +295,9 @@ class CompetitionOrganizerAccessTest {
             assertEquals(false, initialRoundPolicy?.hasScoredAssignments)
 
             val assignmentRepository = context.getBean(JudgingAssignmentRepository::class.java)
-            assertTrue(assignmentRepository.findJudgeIdsAssignedToOpenRounds(UUID.fromString(competitionId), UUID.fromString(siteId)).isEmpty())
+            assertTrue(
+                assignmentRepository.findJudgeIdsAssignedToOpenRounds(UUID.fromString(competitionId), UUID.fromString(siteId)).isEmpty(),
+            )
             val base = "/api/v1/competitions/$competitionId"
 
             fun getStatus(
@@ -708,7 +710,10 @@ class CompetitionOrganizerAccessTest {
                 setOf(otherId),
                 assignmentRepository.findJudgeIdsAssignedToOpenRounds(UUID.fromString(competitionId), UUID.fromString(siteId)),
             )
-            assertEquals(true, roundInfoRepository.roundPolicy(UUID.fromString(competitionId), UUID.fromString(roundId))?.hasScoredAssignments)
+            assertEquals(
+                true,
+                roundInfoRepository.roundPolicy(UUID.fromString(competitionId), UUID.fromString(roundId))?.hasScoredAssignments,
+            )
             jdbc.update("UPDATE judging_rounds SET closed = TRUE WHERE id = ?", roundId)
             transaction.executeWithoutResult {
                 val failure =
@@ -877,7 +882,10 @@ class CompetitionOrganizerAccessTest {
                         panelId.toString(),
                         otherId,
                     )
-                    assertEquals(mapOf(panelJudgeIds.first() to 1, panelJudgeIds.last() to 2), context.getBean(CompetitionJudgeNumberRepository::class.java).judgeNumbers(comp))
+                    assertEquals(
+                        mapOf(panelJudgeIds.first() to 1, panelJudgeIds.last() to 2),
+                        context.getBean(CompetitionJudgeNumberRepository::class.java).judgeNumbers(comp),
+                    )
                     assertEquals(
                         chosen.size * panelJudgeIds.size,
                         jdbc.queryForObject(
@@ -1021,7 +1029,12 @@ class CompetitionOrganizerAccessTest {
             assertEquals(1, mapper.readTree(pagedEntries.contentAsByteArray).required("totalItems").asInt())
             assertEquals(
                 "Entry",
-                mapper.readTree(pagedEntries.contentAsByteArray).required("items").get(0).required("name").asString(),
+                mapper
+                    .readTree(pagedEntries.contentAsByteArray)
+                    .required("items")
+                    .get(0)
+                    .required("name")
+                    .asString(),
             )
             val anotherEntries = mvc.perform(get("$disqualificationBase/entries").session(other)).andReturn().response
             assertEquals(0, mapper.readTree(anotherEntries.contentAsByteArray).size())
@@ -1243,25 +1256,94 @@ class CompetitionOrganizerAccessTest {
                     .response.status,
             )
             val published = resultPayload(brewer)
-            val pagedResults = mapper.readTree(
-                mvc.perform(get("$disqualificationBase/results/page").session(brewer).param("page", "0").param("size", "1").param("search", "Entry")).andReturn().response.contentAsByteArray,
-            )
+            val pagedResults =
+                mapper.readTree(
+                    mvc
+                        .perform(
+                            get("$disqualificationBase/results/page")
+                                .session(brewer)
+                                .param("page", "0")
+                                .param("size", "1")
+                                .param("search", "Entry"),
+                        ).andReturn()
+                        .response.contentAsByteArray,
+                )
             assertEquals(1, pagedResults.required("totalItems").asInt())
-            assertEquals(disqualifiedEntry.toString(), pagedResults.required("items").get(0).required("entryId").asString())
-            val metadataOnly = mapper.readTree(
-                mvc.perform(get("$disqualificationBase/results").session(brewer).param("includeResults", "false")).andReturn().response.contentAsByteArray,
+            assertEquals(
+                disqualifiedEntry.toString(),
+                pagedResults
+                    .required("items")
+                    .get(0)
+                    .required("entryId")
+                    .asString(),
             )
+            val metadataOnly =
+                mapper.readTree(
+                    mvc
+                        .perform(get("$disqualificationBase/results").session(brewer).param("includeResults", "false"))
+                        .andReturn()
+                        .response.contentAsByteArray,
+                )
             assertEquals(0, metadataOnly.required("results").size())
             assertEquals(1, metadataOnly.required("publishedRounds").size())
-            assertEquals(0, metadataOnly.required("publishedRounds").get(0).required("results").size())
-            assertEquals(disqualifiedEntry.toString(), metadataOnly.required("publishedRounds").get(0).required("myResults").get(0).required("result").required("entryId").asString())
-            assertEquals(45.0, metadataOnly.required("publishedRounds").get(0).required("myResults").get(0).required("result").required("averageScore").asDouble())
-            val roundPage = mapper.readTree(
-                mvc.perform(get("$disqualificationBase/results/rounds/$resultsRound/page").session(brewer).param("page", "0").param("size", "1")).andReturn().response.contentAsByteArray,
+            assertEquals(
+                0,
+                metadataOnly
+                    .required("publishedRounds")
+                    .get(0)
+                    .required("results")
+                    .size(),
             )
+            assertEquals(
+                disqualifiedEntry.toString(),
+                metadataOnly
+                    .required("publishedRounds")
+                    .get(0)
+                    .required("myResults")
+                    .get(0)
+                    .required("result")
+                    .required("entryId")
+                    .asString(),
+            )
+            assertEquals(
+                45.0,
+                metadataOnly
+                    .required("publishedRounds")
+                    .get(0)
+                    .required("myResults")
+                    .get(0)
+                    .required("result")
+                    .required("averageScore")
+                    .asDouble(),
+            )
+            val roundPage =
+                mapper.readTree(
+                    mvc
+                        .perform(
+                            get("$disqualificationBase/results/rounds/$resultsRound/page")
+                                .session(brewer)
+                                .param("page", "0")
+                                .param("size", "1"),
+                        ).andReturn()
+                        .response.contentAsByteArray,
+                )
             assertEquals(1, roundPage.required("totalItems").asInt())
-            assertEquals(disqualifiedEntry.toString(), roundPage.required("items").get(0).required("entryId").asString())
-            assertEquals(1, roundPage.required("items").get(0).required("rank").asInt())
+            assertEquals(
+                disqualifiedEntry.toString(),
+                roundPage
+                    .required("items")
+                    .get(0)
+                    .required("entryId")
+                    .asString(),
+            )
+            assertEquals(
+                1,
+                roundPage
+                    .required("items")
+                    .get(0)
+                    .required("rank")
+                    .asInt(),
+            )
             assertEquals(false, published.has("myResults"))
             assertEquals(false, published.has("categoryReviews"))
             assertEquals(listOf(disqualifiedEntry.toString()), published.required("ownEntryIds").toList().map { it.asString() })
@@ -1678,16 +1760,31 @@ class CompetitionOrganizerAccessTest {
             )
             val pagedJudgeAssignments =
                 mvc
-                    .perform(get("$judgeDisqualificationBase/judge-assignments/page?page=0&size=1&sort=name&direction=asc&search=Entry").session(other))
-                    .andReturn()
+                    .perform(
+                        get("$judgeDisqualificationBase/judge-assignments/page?page=0&size=1&sort=name&direction=asc&search=Entry")
+                            .session(other),
+                    ).andReturn()
                     .response
             assertEquals(200, pagedJudgeAssignments.status)
             assertEquals(1, mapper.readTree(pagedJudgeAssignments.contentAsByteArray).required("totalItems").asInt())
-            assertEquals(judgeRound.id.toString(), mapper.readTree(pagedJudgeAssignments.contentAsByteArray).required("items").get(0).required("round").required("id").asString())
-            assertEquals(204, judgeDisqualify(other, "  Damaged seal  "))
-            val emptyJudgePage = mapper.readTree(
-                mvc.perform(get("$judgeDisqualificationBase/judge-assignments/page?page=0&size=1").session(other)).andReturn().response.contentAsByteArray,
+            assertEquals(
+                judgeRound.id.toString(),
+                mapper
+                    .readTree(pagedJudgeAssignments.contentAsByteArray)
+                    .required("items")
+                    .get(0)
+                    .required("round")
+                    .required("id")
+                    .asString(),
             )
+            assertEquals(204, judgeDisqualify(other, "  Damaged seal  "))
+            val emptyJudgePage =
+                mapper.readTree(
+                    mvc
+                        .perform(get("$judgeDisqualificationBase/judge-assignments/page?page=0&size=1").session(other))
+                        .andReturn()
+                        .response.contentAsByteArray,
+                )
             assertEquals(0, emptyJudgePage.required("totalItems").asInt())
             assertEquals(0, emptyJudgePage.required("items").size())
             val judgeAssignments =
@@ -1732,15 +1829,37 @@ class CompetitionOrganizerAccessTest {
                 styleId,
                 versionId,
             )
-            val firstEntryPage = mapper.readTree(
-                mvc.perform(get("$disqualificationBase/entries/page?page=0&size=1&search=Entry").session(brewer)).andReturn().response.contentAsByteArray,
-            )
-            val secondEntryPage = mapper.readTree(
-                mvc.perform(get("$disqualificationBase/entries/page?page=1&size=1&search=Entry").session(brewer)).andReturn().response.contentAsByteArray,
-            )
+            val firstEntryPage =
+                mapper.readTree(
+                    mvc
+                        .perform(get("$disqualificationBase/entries/page?page=0&size=1&search=Entry").session(brewer))
+                        .andReturn()
+                        .response.contentAsByteArray,
+                )
+            val secondEntryPage =
+                mapper.readTree(
+                    mvc
+                        .perform(get("$disqualificationBase/entries/page?page=1&size=1&search=Entry").session(brewer))
+                        .andReturn()
+                        .response.contentAsByteArray,
+                )
             assertEquals(2, firstEntryPage.required("totalItems").asInt())
-            assertEquals(tiedEntryId.toString(), firstEntryPage.required("items").get(0).required("id").asString())
-            assertEquals(disqualifiedEntry.toString(), secondEntryPage.required("items").get(0).required("id").asString())
+            assertEquals(
+                tiedEntryId.toString(),
+                firstEntryPage
+                    .required("items")
+                    .get(0)
+                    .required("id")
+                    .asString(),
+            )
+            assertEquals(
+                disqualifiedEntry.toString(),
+                secondEntryPage
+                    .required("items")
+                    .get(0)
+                    .required("id")
+                    .asString(),
+            )
         }
     }
 }

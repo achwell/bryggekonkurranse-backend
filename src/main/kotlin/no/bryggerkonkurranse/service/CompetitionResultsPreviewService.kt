@@ -1,9 +1,9 @@
 package no.bryggerkonkurranse.service
 
-import no.bryggerkonkurranse.repository.JudgingRoundDetailsRepository
 import no.bryggerkonkurranse.model.CompetitionResultsPreview
 import no.bryggerkonkurranse.model.RoundResultsPreview
 import no.bryggerkonkurranse.repository.BeerEntryRepository
+import no.bryggerkonkurranse.repository.JudgingRoundDetailsRepository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID

@@ -22,33 +22,42 @@ class PublishedCompetitionRoundResultsPageServiceTest {
         val actorId = UUID.randomUUID()
         val rowId = UUID.randomUUID()
         val entryId = UUID.randomUUID()
-        val row = mockk<CompetitionResultRow> {
-            every { id } returns rowId
-            every { this@mockk.entryId } returns entryId
-            every { entryName } returns "Amber"
-            every { placing } returns 1
-            every { averageScore } returns 40.0
-            every { reviewCount } returns 2
-            every { style } returns RegisteredBeerStyle(UUID.randomUUID(), UUID.randomUUID(), "Guide", "2026", 1, "Ale", "A", "Amber ale")
-            every { judgingStage } returns JudgingStage.PRELIMINARY
-            every { breweryName } returns "Brewery"
-        }
-        val projection = mockk<CompetitionResultRowRepository.RoundResultProjection> {
-            every { this@mockk.rowId } returns rowId.toString()
-            every { ranking } returns 3L
-            every { averageScore } returns 42.25
-            every { reviewCount } returns 4L
-        }
+        val row =
+            mockk<CompetitionResultRow> {
+                every { id } returns rowId
+                every { this@mockk.entryId } returns entryId
+                every { entryName } returns "Amber"
+                every { placing } returns 1
+                every { averageScore } returns 40.0
+                every { reviewCount } returns 2
+                every { style } returns
+                    RegisteredBeerStyle(UUID.randomUUID(), UUID.randomUUID(), "Guide", "2026", 1, "Ale", "A", "Amber ale")
+                every { judgingStage } returns JudgingStage.PRELIMINARY
+                every { breweryName } returns "Brewery"
+            }
+        val projection =
+            mockk<CompetitionResultRowRepository.RoundResultProjection> {
+                every { this@mockk.rowId } returns rowId.toString()
+                every { ranking } returns 3L
+                every { averageScore } returns 42.25
+                every { reviewCount } returns 4L
+            }
         val repository = mockk<CompetitionResultRowRepository>()
         val pageable = slot<Pageable>()
         every { repository.findRoundResultPage(competitionId, roundId.toString(), "amber", "score", true, capture(pageable)) } returns
-            PageImpl(listOf(projection), org.springframework.data.domain.PageRequest.of(0, 100), 1)
+            PageImpl(
+                listOf(projection),
+                org.springframework.data.domain.PageRequest
+                    .of(0, 100),
+                1,
+            )
         every { repository.findAllById(listOf(rowId)) } returns listOf(row)
         val service =
             PublishedCompetitionRoundResultsPageService(
-                competitionAccess = mockk {
-                    every { visibleCompetition(competitionId, actorId) } returns VisibleCompetitionContext(mockk(), mockk())
-                },
+                competitionAccess =
+                    mockk {
+                        every { visibleCompetition(competitionId, actorId) } returns VisibleCompetitionContext(mockk(), mockk())
+                    },
                 resultRows = repository,
             )
 

@@ -19,10 +19,12 @@ internal class NorwegianJudgeSheetPageRenderer(
         code: String,
         review: PublishedReview,
         judgeLabel: String,
-    ): List<Pair<String, List<String>>> =
-        fill(PdfPageCanvas(stream, font, translate), competition, style, code, review, judgeLabel)
+    ): List<Pair<String, List<String>>> = fill(PdfPageCanvas(stream, font, translate), competition, style, code, review, judgeLabel)
 
-    private fun tr(key: String, vararg values: Pair<String, String>) = translate(key, values)
+    private fun tr(
+        key: String,
+        vararg values: Pair<String, String>,
+    ) = translate(key, values)
 
     private fun fill(
         page: PdfPageCanvas,
@@ -99,5 +101,4 @@ internal class NorwegianJudgeSheetPageRenderer(
             if (overflow.isNotEmpty()) text(tr("backendPdfOverflow"), 179f, 102f, 8f)
             overflow
         }
-
 }

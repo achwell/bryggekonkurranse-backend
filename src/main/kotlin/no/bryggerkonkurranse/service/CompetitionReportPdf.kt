@@ -65,7 +65,8 @@ class CompetitionReportPdf {
             text(messages.text(locale, "backendReportScore"), 465f, 9f, regular)
             text(messages.text(locale, "backendReportReviews"), 520f, 9f, regular)
             y -= 18f
-            results.results.forEach { (val entryId, val rank, val name1 = name, val style, val averageScore, val reviewCount, val breweryName) ->
+            results.results.forEach { result ->
+                val (entryId, rank, name1, style, averageScore, reviewCount, _, breweryName) = result
                 if (y < 48f) nextPage()
                 text("$rank.", 42f)
                 text(name1 + (breweryName?.let { " / $it" } ?: ""), 90f)

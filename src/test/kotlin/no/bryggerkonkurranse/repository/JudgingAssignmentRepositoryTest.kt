@@ -28,17 +28,34 @@ class JudgingAssignmentRepositoryTest {
             val firstJudgeId = UUID.randomUUID()
             val secondJudgeId = UUID.randomUUID()
 
-            fun insertRound(id: UUID, competition: UUID, site: UUID, closed: Boolean) {
+            fun insertRound(
+                id: UUID,
+                competition: UUID,
+                site: UUID,
+                closed: Boolean,
+            ) {
                 jdbc.update(
                     "INSERT INTO judging_rounds (id, competition_id, site_id, stage, name, closed, panel_managed) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                    id.toString(), competition.toString(), site.toString(), "PRELIMINARY", "Round", closed, false,
+                    id.toString(),
+                    competition.toString(),
+                    site.toString(),
+                    "PRELIMINARY",
+                    "Round",
+                    closed,
+                    false,
                 )
             }
 
-            fun insertAssignment(roundId: UUID, judgeId: UUID) {
+            fun insertAssignment(
+                roundId: UUID,
+                judgeId: UUID,
+            ) {
                 jdbc.update(
                     "INSERT INTO judging_assignments (id, entry_id, judge_id, round_id) VALUES (?, ?, ?, ?)",
-                    UUID.randomUUID().toString(), UUID.randomUUID().toString(), judgeId.toString(), roundId.toString(),
+                    UUID.randomUUID().toString(),
+                    UUID.randomUUID().toString(),
+                    judgeId.toString(),
+                    roundId.toString(),
                 )
             }
 

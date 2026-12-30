@@ -1,13 +1,13 @@
 package no.bryggerkonkurranse.service
 
-import no.bryggerkonkurranse.repository.JudgingRoundInfoRepository
 import no.bryggerkonkurranse.configuration.backendText
 import no.bryggerkonkurranse.model.CompetitionStatus
 import no.bryggerkonkurranse.model.DisqualificationWrite
 import no.bryggerkonkurranse.repository.CompetitionRepository
 import no.bryggerkonkurranse.repository.CompetitionResultRepository
-import no.bryggerkonkurranse.repository.JudgingAssignmentRepository
 import no.bryggerkonkurranse.repository.JudgeConflictOfInterestRepository
+import no.bryggerkonkurranse.repository.JudgingAssignmentRepository
+import no.bryggerkonkurranse.repository.JudgingRoundInfoRepository
 import no.bryggerkonkurranse.repository.UserRepository
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
@@ -29,7 +29,12 @@ class JudgeDisqualificationService(
     private val accessPolicy: JudgeCompetitionAccessPolicy,
 ) {
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun disqualify(competitionId: UUID, judgeId: UUID, assignmentId: UUID, body: DisqualificationWrite) {
+    fun disqualify(
+        competitionId: UUID,
+        judgeId: UUID,
+        assignmentId: UUID,
+        body: DisqualificationWrite,
+    ) {
         val judge = users.lockWithRolesAndOrganizationsById(judgeId) ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
         val competition = competitions.lockByIdWithOrganization(competitionId) ?: notFound()
         accessPolicy.requireJudge(judge, competition)

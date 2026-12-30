@@ -24,19 +24,20 @@ class JudgingWorkspaceService(
     private val siteRepository: JudgingSiteRepository,
     private val judgeNumbers: CompetitionJudgeNumberRepository,
 ) {
-    fun workspace(competitionId: UUID, actorId: UUID) =
-        competitionAccess.manageableCompetition(id = competitionId, actorId = actorId, lock = false).let { competition ->
-            val organizationId = competition.organization?.id
-            JudgingWorkspaceAssembler.assemble(
-                competition = competition,
-                sites = siteRepository.sites(competitionId),
-                rounds = roundDetailRepository.rounds(competitionId),
-                entries = entries.findAllByCompetitionIdOrderByNameAscIdAsc(competitionId),
-                judges = organizationId?.let { users.findAllWithOrganizationRole(OrganizationRole.JUDGE, it) }.orEmpty(),
-                assignments = assignments.findAllByEntryCompetitionId(competitionId),
-                judgeNumbers = judgeNumbers.judgeNumbers(competitionId),
-                panels = panelRepository.panels(competitionId),
-            )
-        }
-
+    fun workspace(
+        competitionId: UUID,
+        actorId: UUID,
+    ) = competitionAccess.manageableCompetition(id = competitionId, actorId = actorId, lock = false).let { competition ->
+        val organizationId = competition.organization?.id
+        JudgingWorkspaceAssembler.assemble(
+            competition = competition,
+            sites = siteRepository.sites(competitionId),
+            rounds = roundDetailRepository.rounds(competitionId),
+            entries = entries.findAllByCompetitionIdOrderByNameAscIdAsc(competitionId),
+            judges = organizationId?.let { users.findAllWithOrganizationRole(OrganizationRole.JUDGE, it) }.orEmpty(),
+            assignments = assignments.findAllByEntryCompetitionId(competitionId),
+            judgeNumbers = judgeNumbers.judgeNumbers(competitionId),
+            panels = panelRepository.panels(competitionId),
+        )
+    }
 }

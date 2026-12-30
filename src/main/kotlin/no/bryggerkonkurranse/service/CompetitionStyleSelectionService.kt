@@ -38,16 +38,21 @@ class CompetitionStyleSelectionService(
     ): Set<CompetitionStyleCategory> {
         if (selections.distinctBy { it.versionId }.size != selections.size) invalidCategories()
         val versionsById = versions.associateBy { it.id }
-        return selections.flatMap { (val versionId, val categoryNumbers) ->
-            val version = versionsById[versionId] ?: invalidCategories()
-            val numbers = categoryNumbers.toSet()
-            if (numbers.isEmpty() || numbers.size != categoryNumbers.size ||
-                !version.categories.map { it.number }.containsAll(numbers)
-            ) invalidCategories()
-            numbers.map { number -> CompetitionStyleCategory(versionId = versionId, categoryNumber = number) }
-        }.toSet()
+        return selections
+            .flatMap { (val versionId, val categoryNumbers) ->
+                val version = versionsById[versionId] ?: invalidCategories()
+                val numbers = categoryNumbers.toSet()
+                if (numbers.isEmpty() || numbers.size != categoryNumbers.size ||
+                    !version.categories.map { it.number }.containsAll(numbers)
+                ) {
+                    invalidCategories()
+                }
+                numbers.map { number -> CompetitionStyleCategory(versionId = versionId, categoryNumber = number) }
+            }.toSet()
     }
 
     private fun badRequest(key: String): Nothing = throw ResponseStatusException(HttpStatus.BAD_REQUEST, backendText(key))
-    private fun invalidCategories(): Nothing = throw ResponseStatusException(HttpStatus.BAD_REQUEST, backendText("backendInvalidCompetitionCategories"))
+
+    private fun invalidCategories(): Nothing =
+        throw ResponseStatusException(HttpStatus.BAD_REQUEST, backendText("backendInvalidCompetitionCategories"))
 }

@@ -32,9 +32,10 @@ class BeerEntryRegistrationPolicyTest {
         val competition = competition()
         val laterRound = round(JudgingStage.CATEGORY_FINAL)
 
-        val failure = assertThrows(ResponseStatusException::class.java) {
-            policy.requireEntriesCanBeCreated(competition, listOf(laterRound))
-        }
+        val failure =
+            assertThrows(ResponseStatusException::class.java) {
+                policy.requireEntriesCanBeCreated(competition, listOf(laterRound))
+            }
 
         assertEquals(HttpStatus.CONFLICT, failure.statusCode)
     }
@@ -43,24 +44,27 @@ class BeerEntryRegistrationPolicyTest {
     fun `rejects registration when competition is outside registration status`() {
         val competition = competition().apply { status = CompetitionStatus.PLANNING }
 
-        val failure = assertThrows(ResponseStatusException::class.java) {
-            policy.requireRegistrationOpen(competition)
-        }
+        val failure =
+            assertThrows(ResponseStatusException::class.java) {
+                policy.requireRegistrationOpen(competition)
+            }
 
         assertEquals(HttpStatus.CONFLICT, failure.statusCode)
     }
 
-    private fun competition() = Competition(organizer = null, name = "Test", eventDate = null, description = null).apply {
-        status = CompetitionStatus.REGISTRATION
-        configureStages(listOf(JudgingStage.PRELIMINARY, JudgingStage.CATEGORY_FINAL), 5, 3)
-    }
+    private fun competition() =
+        Competition(organizer = null, name = "Test", eventDate = null, description = null).apply {
+            status = CompetitionStatus.REGISTRATION
+            configureStages(listOf(JudgingStage.PRELIMINARY, JudgingStage.CATEGORY_FINAL), 5, 3)
+        }
 
-    private fun round(stage: JudgingStage) = JudgingRound(
-        id = UUID.randomUUID(),
-        siteId = UUID.randomUUID(),
-        stage = stage,
-        name = "Round",
-        closed = false,
-        entryIds = emptyList(),
-    )
+    private fun round(stage: JudgingStage) =
+        JudgingRound(
+            id = UUID.randomUUID(),
+            siteId = UUID.randomUUID(),
+            stage = stage,
+            name = "Round",
+            closed = false,
+            entryIds = emptyList(),
+        )
 }

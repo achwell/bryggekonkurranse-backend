@@ -34,7 +34,12 @@ class AccountRegistrationServiceTest {
             service.create(
                 Registration(
                     password = "secret-password",
-                    profile = ProfileFields(firstName = "Ada", lastName = "Lovelace", judgeQualifications = listOf(JudgeQualification.BJCP)),
+                    profile =
+                        ProfileFields(
+                            firstName = "Ada",
+                            lastName = "Lovelace",
+                            judgeQualifications = listOf(JudgeQualification.BJCP),
+                        ),
                 ),
             )
 

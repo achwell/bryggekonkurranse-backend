@@ -22,12 +22,14 @@ class JudgeAssignmentAccessServiceTest {
         val judgeId = UUID.randomUUID()
         val judge = mockk<User>()
         val competition = mockk<Competition>()
-        val users = mockk<UserRepository> {
-            every { findForJudgingAssignmentsById(judgeId) } returns judge
-        }
-        val competitions = mockk<CompetitionRepository> {
-            every { findWithOrganization(competitionId) } returns competition
-        }
+        val users =
+            mockk<UserRepository> {
+                every { findForJudgingAssignmentsById(judgeId) } returns judge
+            }
+        val competitions =
+            mockk<CompetitionRepository> {
+                every { findWithOrganization(competitionId) } returns competition
+            }
         val policy = mockk<JudgeCompetitionAccessPolicy>(relaxed = true)
         val service = JudgeAssignmentAccessService(users, competitions, policy)
 
@@ -41,15 +43,17 @@ class JudgeAssignmentAccessServiceTest {
     fun `returns unauthorized when the judge does not exist`() {
         val judgeId = UUID.randomUUID()
         val competitions = mockk<CompetitionRepository>()
-        val service = JudgeAssignmentAccessService(
-            users = mockk { every { findForJudgingAssignmentsById(judgeId) } returns null },
-            competitions = competitions,
-            accessPolicy = mockk(),
-        )
+        val service =
+            JudgeAssignmentAccessService(
+                users = mockk { every { findForJudgingAssignmentsById(judgeId) } returns null },
+                competitions = competitions,
+                accessPolicy = mockk(),
+            )
 
-        val exception = assertThrows(ResponseStatusException::class.java) {
-            service.requireJudge(UUID.randomUUID(), judgeId)
-        }
+        val exception =
+            assertThrows(ResponseStatusException::class.java) {
+                service.requireJudge(UUID.randomUUID(), judgeId)
+            }
 
         assertEquals(HttpStatus.UNAUTHORIZED, HttpStatus.valueOf(exception.statusCode.value()))
         verify(exactly = 0) { competitions.findWithOrganization(any()) }

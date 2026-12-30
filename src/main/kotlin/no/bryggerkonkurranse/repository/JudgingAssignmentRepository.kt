@@ -52,10 +52,15 @@ interface JudgingAssignmentRepository : JpaRepository<JudgingAssignment, UUID> {
         ],
     )
     @Query("select distinct a from JudgingAssignment a where a.id in :ids")
-    fun findAllWithDetailsByIdIn(@Param("ids") ids: Collection<UUID>): List<JudgingAssignment>
+    fun findAllWithDetailsByIdIn(
+        @Param("ids") ids: Collection<UUID>,
+    ): List<JudgingAssignment>
 
     @EntityGraph(attributePaths = ["judge"])
-    fun findAllByEntryIdAndRoundIdOrderByIdAsc(entryId: UUID, roundId: UUID): List<JudgingAssignment>
+    fun findAllByEntryIdAndRoundIdOrderByIdAsc(
+        entryId: UUID,
+        roundId: UUID,
+    ): List<JudgingAssignment>
 
     @EntityGraph(attributePaths = ["entry.catalogStyle.category.version.guideline", "entry.competition", "judge"])
     fun findAllByEntryCompetitionIdAndJudgeIdOrderByEntryIdAsc(

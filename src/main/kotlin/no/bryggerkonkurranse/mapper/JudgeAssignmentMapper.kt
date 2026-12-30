@@ -19,14 +19,15 @@ class JudgeAssignmentMapper {
     private fun JudgingAssignment.review() =
         score?.let { JudgeReview(score = it, feedback = feedback, sheet = sheet, date = sheet?.date ?: reviewDate) }
 
-    fun judgingProfileStyle(entry: BeerEntry): BeerStyle? = with(entry) {
-        if (beverageType != BeverageType.BEER) return null
-        val baseField =
-            catalogStyle.entryFields.firstOrNull { (val label, val type) ->
-                type == StyleEntryFieldType.BASE_STYLE && label.trim().equals("Grunnleggende stil", ignoreCase = true)
-            }
-        return fieldValues.firstOrNull { it.fieldId == baseField?.id }?.baseStyle ?: catalogStyle
-    }
+    fun judgingProfileStyle(entry: BeerEntry): BeerStyle? =
+        with(entry) {
+            if (beverageType != BeverageType.BEER) return null
+            val baseField =
+                catalogStyle.entryFields.firstOrNull { (val label, val type) ->
+                    type == StyleEntryFieldType.BASE_STYLE && label.trim().equals("Grunnleggende stil", ignoreCase = true)
+                }
+            return fieldValues.firstOrNull { it.fieldId == baseField?.id }?.baseStyle ?: catalogStyle
+        }
 
     fun JudgingAssignment.toJudgeAssignment(
         round: JudgingRoundInfo?,
@@ -64,5 +65,4 @@ class JudgeAssignmentMapper {
         customFields = entry.submittedFields(),
         disqualificationComment = entry.disqualificationComment,
     )
-
 }

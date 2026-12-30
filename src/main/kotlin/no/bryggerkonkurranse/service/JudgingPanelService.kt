@@ -5,10 +5,10 @@ import no.bryggerkonkurranse.entity.Competition
 import no.bryggerkonkurranse.model.CompetitionStatus
 import no.bryggerkonkurranse.model.JudgingPanel
 import no.bryggerkonkurranse.model.JudgingPanelWrite
-import no.bryggerkonkurranse.repository.JudgingPanelRepository
 import no.bryggerkonkurranse.repository.JudgingPanelCommandRepository
-import no.bryggerkonkurranse.repository.JudgingSiteRepository
+import no.bryggerkonkurranse.repository.JudgingPanelRepository
 import no.bryggerkonkurranse.repository.JudgingSiteCommandRepository
+import no.bryggerkonkurranse.repository.JudgingSiteRepository
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
@@ -38,13 +38,18 @@ class JudgingPanelService(
         val name = body.name.trim()
         judgeValidator.requireJudges(ids = judgeIds, organizationId = competition.organization?.id, minimum = 2)
         val existingSites = if (body.siteId == null) siteRepository.sites(competitionId) else emptyList()
-        (val siteId = id, val name1 = name) = if (body.siteId != null) {
-            siteRepository.site(competitionId = competitionId, siteId = body.siteId) ?: throw notFound()
-        } else {
-            existingSites.firstOrNull() ?: siteCommands.ensureSiteForPanel(competitionId)
-            ?: throw invalid(backendText("backendSelectSiteCategory"))
+        (val siteId = id, val name1 = name) =
+            if (body.siteId != null) {
+                siteRepository.site(competitionId = competitionId, siteId = body.siteId) ?: throw notFound()
+            } else {
+                existingSites.firstOrNull() ?: siteCommands.ensureSiteForPanel(competitionId)
+                    ?: throw invalid(backendText("backendSelectSiteCategory"))
+            }
+        if (body.siteId == null &&
+            existingSites.isEmpty()
+        ) {
+            siteCommands.updateSite(siteId = siteId, name = name1, judges = judgeIds.toSet())
         }
-        if (body.siteId == null && existingSites.isEmpty()) siteCommands.updateSite(siteId = siteId, name = name1, judges = judgeIds.toSet())
         if (panelRepository.panelNameTaken(competitionId = competitionId, name = name)) {
             throw conflict(backendText("backendPanelNameTaken"))
         }
@@ -61,11 +66,14 @@ class JudgingPanelService(
         val competition = manageableCompetition(competitionId = competitionId, actorId = actorId)
         requireNotArchived(competition)
         val name = body.name.trim()
-        (val current = panel, val nameTaken) = panelRepository.panelForUpdate(competitionId = competitionId, panelId = panelId, requestedName = name) ?: throw notFound()
+        (val current = panel, val nameTaken) =
+            panelRepository.panelForUpdate(competitionId = competitionId, panelId = panelId, requestedName = name)
+                ?: throw notFound()
         val requestedSiteId = body.siteId ?: current.siteId
         val site = requestedSiteId?.let { id -> siteRepository.site(competitionId = competitionId, siteId = id) ?: throw notFound() }
         val judgeIds = judgeValidator.distinctIds(body.judgeIds)
-        val judges = judgeValidator.requireJudges(ids = judgeIds, organizationId = competition.organization?.id, minimum = 2, requireActive = false)
+        val judges =
+            judgeValidator.requireJudges(ids = judgeIds, organizationId = competition.organization?.id, minimum = 2, requireActive = false)
         if (judges.any { it.id !in current.judgeIds && !it.judgeActive }) {
             throw invalid(backendText("backendPanelNeedsTwoSiteJudges"))
         }

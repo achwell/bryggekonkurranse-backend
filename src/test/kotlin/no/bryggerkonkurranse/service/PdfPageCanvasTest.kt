@@ -22,8 +22,18 @@ class PdfPageCanvasTest {
 
                 canvas.field(label = "Description", value = "one two three four", x = 48f, y = 700f, width = 25f, rows = 1)
 
-                assertTrue(canvas.overflow.single().first.endsWith(":Description"))
-                assertTrue(canvas.overflow.single().second.any { "four" in it })
+                assertTrue(
+                    canvas.overflow
+                        .single()
+                        .first
+                        .endsWith(":Description"),
+                )
+                assertTrue(
+                    canvas.overflow
+                        .single()
+                        .second
+                        .any { "four" in it },
+                )
             }
         }
     }

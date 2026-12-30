@@ -22,13 +22,15 @@ class JudgeAssignmentQueryServiceTest {
     fun `returns an empty assignment page without loading assignment details`() {
         val competitionId = UUID.randomUUID()
         val judgeId = UUID.randomUUID()
-        val judge = mockk<User> {
-            every { roles } returns mutableSetOf(Role.MASTER)
-            every { isMaster() } returns true
-        }
-        val eligibility = mockk<JudgingAssignmentEligibilityRepository> {
-            every { findEligibleAssignmentIds(competitionId, judgeId, "", false, any()) } returns PageImpl(emptyList())
-        }
+        val judge =
+            mockk<User> {
+                every { roles } returns mutableSetOf(Role.MASTER)
+                every { isMaster() } returns true
+            }
+        val eligibility =
+            mockk<JudgingAssignmentEligibilityRepository> {
+                every { findEligibleAssignmentIds(competitionId, judgeId, "", false, any()) } returns PageImpl(emptyList())
+            }
         val assignments = mockk<JudgingAssignmentRepository>(relaxed = true)
         val service =
             JudgeAssignmentQueryService(

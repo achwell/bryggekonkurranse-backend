@@ -6,10 +6,10 @@ import no.bryggerkonkurranse.model.CompetitionStatus
 import no.bryggerkonkurranse.model.JudgingRound
 import no.bryggerkonkurranse.model.JudgingRoundWrite
 import no.bryggerkonkurranse.repository.BeerEntryRepository
-import no.bryggerkonkurranse.repository.JudgingRoundDetailsRepository
 import no.bryggerkonkurranse.repository.JudgingRoundCommandRepository
-import no.bryggerkonkurranse.repository.JudgingSiteRepository
+import no.bryggerkonkurranse.repository.JudgingRoundDetailsRepository
 import no.bryggerkonkurranse.repository.JudgingSiteCommandRepository
+import no.bryggerkonkurranse.repository.JudgingSiteRepository
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
@@ -42,7 +42,10 @@ class JudgingRoundService(
         val chosen = distinctIds(body.entryIds)
         val allEntries = entries.findAllByCompetitionIdOrderByNameAscIdAsc(competitionId)
         val competitionEntries =
-            allEntries.filter { it.disqualificationComment == null }.associateBy { entry -> checkNotNull(entry.id) { "Persisted competition entry must have an ID" } }
+            allEntries
+                .filter {
+                    it.disqualificationComment == null
+                }.associateBy { entry -> checkNotNull(entry.id) { "Persisted competition entry must have an ID" } }
         val rounds = roundDetailRepository.rounds(competitionId, includePanelMembers = false)
         val context =
             JudgingRoundValidator.Context(
@@ -91,5 +94,4 @@ class JudgingRoundService(
     private fun invalid(message: String) = ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, message)
 
     private fun notFound() = ResponseStatusException(HttpStatus.NOT_FOUND)
-
 }

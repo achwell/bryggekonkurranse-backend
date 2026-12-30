@@ -64,5 +64,4 @@ internal object StyleImport {
     }
 
     private fun ByteArray.startsWithPdf() = size >= 5 && decodeToString(0, 5) == "%PDF-"
-
 }

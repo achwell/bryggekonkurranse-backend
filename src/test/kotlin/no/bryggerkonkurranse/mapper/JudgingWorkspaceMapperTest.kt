@@ -19,25 +19,30 @@ class JudgingWorkspaceMapperTest {
         val assignmentId = UUID.randomUUID()
         val roundId = UUID.randomUUID()
         val siteId = UUID.randomUUID()
-        val user = mockk<User> {
-            every { id } returns userId
-            every { displayName } returns "Judge One"
-        }
-        val assignment = mockk<JudgingAssignment> {
-            every { id } returns assignmentId
-            every { judge } returns user
-            every { score } returns 82
-            every { feedback } returns "Balanced"
-            every { sheet } returns null
-            every { reviewDate } returns LocalDate.of(2026, 12, 10)
-        }
+        val user =
+            mockk<User> {
+                every { id } returns userId
+                every { displayName } returns "Judge One"
+            }
+        val assignment =
+            mockk<JudgingAssignment> {
+                every { id } returns assignmentId
+                every { judge } returns user
+                every { score } returns 82
+                every { feedback } returns "Balanced"
+                every { sheet } returns null
+                every { reviewDate } returns LocalDate.of(2026, 12, 10)
+            }
         val roundInfo =
-            JudgingWorkspaceMapper.roundInfo(
-                sites = listOf(JudgingSite(siteId, UUID.randomUUID(), 1, "Room A", listOf(userId))),
-                rounds = listOf(JudgingRound(roundId, siteId, JudgingStage.CATEGORY_FINAL, "Final", true, emptyList())),
-            ).getValue(roundId)
+            JudgingWorkspaceMapper
+                .roundInfo(
+                    sites = listOf(JudgingSite(siteId, UUID.randomUUID(), 1, "Room A", listOf(userId))),
+                    rounds = listOf(JudgingRound(roundId, siteId, JudgingStage.CATEGORY_FINAL, "Final", true, emptyList())),
+                ).getValue(roundId)
 
-        (val id, val judge, val ineligible, val review, val round) = JudgingWorkspaceMapper.organizerAssignment(assignment, roundInfo, ineligible = true, judgeNumber = 7)
+        (val id, val judge, val ineligible, val review, val round) =
+            JudgingWorkspaceMapper
+                .organizerAssignment(assignment, roundInfo, ineligible = true, judgeNumber = 7)
 
         assertEquals(assignmentId, id)
         assertEquals("Judge One", judge.name)

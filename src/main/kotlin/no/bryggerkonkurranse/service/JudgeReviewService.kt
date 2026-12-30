@@ -1,9 +1,16 @@
 package no.bryggerkonkurranse.service
 
-import no.bryggerkonkurranse.repository.JudgingRoundInfoRepository
-import no.bryggerkonkurranse.mapper.JudgeAssignmentMapper
-
 import no.bryggerkonkurranse.configuration.backendText
+import no.bryggerkonkurranse.mapper.JudgeAssignmentMapper
+import no.bryggerkonkurranse.model.CompetitionStatus
+import no.bryggerkonkurranse.model.JudgeAssignment
+import no.bryggerkonkurranse.model.JudgeReviewWrite
+import no.bryggerkonkurranse.repository.CompetitionJudgeNumberRepository
+import no.bryggerkonkurranse.repository.CompetitionRepository
+import no.bryggerkonkurranse.repository.JudgeConflictOfInterestRepository
+import no.bryggerkonkurranse.repository.JudgingAssignmentRepository
+import no.bryggerkonkurranse.repository.JudgingRoundInfoRepository
+import no.bryggerkonkurranse.repository.UserRepository
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
@@ -12,14 +19,6 @@ import org.springframework.web.server.ResponseStatusException
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
-import no.bryggerkonkurranse.model.CompetitionStatus
-import no.bryggerkonkurranse.model.JudgeAssignment
-import no.bryggerkonkurranse.model.JudgeReviewWrite
-import no.bryggerkonkurranse.repository.CompetitionJudgeNumberRepository
-import no.bryggerkonkurranse.repository.CompetitionRepository
-import no.bryggerkonkurranse.repository.JudgingAssignmentRepository
-import no.bryggerkonkurranse.repository.JudgeConflictOfInterestRepository
-import no.bryggerkonkurranse.repository.UserRepository
 
 @Service
 class JudgeReviewService(
@@ -66,15 +65,19 @@ class JudgeReviewService(
         val date = body.date ?: assignment.sheet?.date ?: assignment.reviewDate ?: LocalDate.now(ZoneId.of("Europe/Oslo"))
         val qualifications = scoring.apply(assignment = assignment, judge = judge, body = body, date = date)
         val profile = assignmentMapper.judgingProfileStyle(assignment.entry)
-        return assignmentMapper.run { assignment.toJudgeAssignment(
-            round,
-            profile,
-            qualifications,
-            judgeNumbers.judgeNumber(competitionId = competitionId, judgeId = judgeId),
-        ) }
+        return assignmentMapper.run {
+            assignment.toJudgeAssignment(
+                round,
+                profile,
+                qualifications,
+                judgeNumbers.judgeNumber(competitionId = competitionId, judgeId = judgeId),
+            )
+        }
     }
 
     private fun closed() = ResponseStatusException(HttpStatus.CONFLICT, backendText("backendRoundClosed"))
+
     private fun conflictOfInterest() = ResponseStatusException(HttpStatus.CONFLICT, backendText("backendJudgeConflict"))
+
     private fun notFound(): Nothing = throw ResponseStatusException(HttpStatus.NOT_FOUND)
 }

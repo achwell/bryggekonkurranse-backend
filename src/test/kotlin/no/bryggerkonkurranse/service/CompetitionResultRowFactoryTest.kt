@@ -20,16 +20,18 @@ class CompetitionResultRowFactoryTest {
         val entryId = UUID.randomUUID()
         val brewerId = UUID.randomUUID()
         val style = mockk<RegisteredBeerStyle>()
-        val brewer = mockk<User> {
-            every { id } returns brewerId
-            every { breweryDisplayName() } returns "Example brewery"
-        }
-        val entry = mockk<BeerEntry> {
-            every { id } returns entryId
-            every { name } returns "Amber"
-            every { this@mockk.style } returns style
-            every { this@mockk.brewer } returns brewer
-        }
+        val brewer =
+            mockk<User> {
+                every { id } returns brewerId
+                every { breweryDisplayName() } returns "Example brewery"
+            }
+        val entry =
+            mockk<BeerEntry> {
+                every { id } returns entryId
+                every { name } returns "Amber"
+                every { this@mockk.style } returns style
+                every { this@mockk.brewer } returns brewer
+            }
         val reviews = listOf(PublishedReview(40, "Clean"), PublishedReview(42, "Balanced"))
         val scored = ScoredBeer(entry, JudgingStage.CATEGORY_FINAL, reviews, reviews)
 

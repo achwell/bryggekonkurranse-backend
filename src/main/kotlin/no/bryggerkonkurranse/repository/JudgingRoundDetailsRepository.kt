@@ -95,5 +95,4 @@ class JudgingRoundDetailsRepository(
                 )
             }.sortedBy { it.round.stage }
     }
-
 }

@@ -6,9 +6,9 @@ import jakarta.validation.constraints.Email
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Size
+import no.bryggerkonkurranse.util.normalizeEmail
 import tools.jackson.databind.PropertyNamingStrategies.SnakeCaseStrategy
 import tools.jackson.databind.annotation.JsonNaming
-import no.bryggerkonkurranse.util.normalizeEmail
 
 @JsonNaming(SnakeCaseStrategy::class)
 @Schema(description = "Personopplysninger. Obligatoriske felt må fylles inn ved registrering og oppdatering.")

@@ -33,15 +33,74 @@ internal object StyleThreeWayStructuredFields {
         originalImport: BeerStyleData,
         previous: BeerStyleData,
         incoming: BeerStyleData,
-        range:
-            (String, Pair<Double?, Double?>, Pair<Double?, Double?>, Pair<Double?, Double?>, Pair<Double?, Double?>) -> Pair<Double?, Double?>,
+        range: (
+            String,
+            Pair<Double?, Double?>,
+            Pair<Double?, Double?>,
+            Pair<Double?, Double?>,
+            Pair<Double?, Double?>,
+        ) -> Pair<Double?, Double?>,
     ): StyleVitalsData? {
-        (val ogMin4 = ogMin, val ogMax4 = ogMax, val fgMin4 = fgMin, val fgMax4 = fgMax, val abvMin4 = abvMin, val abvMax4 = abvMax, val ibuMin4 = ibuMin, val ibuMax4 = ibuMax, val ebcMin4 = ebcMin, val ebcMax4 = ebcMax) = original.vitals ?: StyleVitalsData()
-        (val ogMin3 = ogMin, val ogMax3 = ogMax, val fgMin3 = fgMin, val fgMax3 = fgMax, val abvMin3 = abvMin, val abvMax3 = abvMax, val ibuMin3 = ibuMin, val ibuMax3 = ibuMax, val ebcMin3 = ebcMin, val ebcMax3 = ebcMax) = originalImport.vitals ?: StyleVitalsData()
-        (val ogMin2 = ogMin, val ogMax2 = ogMax, val fgMin2 = fgMin, val fgMax2 = fgMax, val abvMin2 = abvMin, val abvMax2 = abvMax, val ibuMin2 = ibuMin, val ibuMax2 = ibuMax, val ebcMin2 = ebcMin, val ebcMax2 = ebcMax) = previous.vitals ?: StyleVitalsData()
-        (val ogMin1 = ogMin, val ogMax1 = ogMax, val fgMin1 = fgMin, val fgMax1 = fgMax, val abvMin1 = abvMin, val abvMax1 = abvMax, val ibuMin1 = ibuMin, val ibuMax1 = ibuMax, val ebcMin1 = ebcMin, val ebcMax1 = ebcMax) = incoming.vitals ?: StyleVitalsData()
-        fun mergeRange(field: String, sourceMin: Double?, sourceMax: Double?, importedMin: Double?, importedMax: Double?, localMin: Double?, localMax: Double?, freshMin: Double?, freshMax: Double?) =
-            range(field, sourceMin to sourceMax, importedMin to importedMax, localMin to localMax, freshMin to freshMax)
+        (
+            val ogMin4 = ogMin,
+            val ogMax4 = ogMax,
+            val fgMin4 = fgMin,
+            val fgMax4 = fgMax,
+            val abvMin4 = abvMin,
+            val abvMax4 = abvMax,
+            val ibuMin4 = ibuMin,
+            val ibuMax4 = ibuMax,
+            val ebcMin4 = ebcMin,
+            val ebcMax4 = ebcMax,
+        ) = original.vitals ?: StyleVitalsData()
+        (
+            val ogMin3 = ogMin,
+            val ogMax3 = ogMax,
+            val fgMin3 = fgMin,
+            val fgMax3 = fgMax,
+            val abvMin3 = abvMin,
+            val abvMax3 = abvMax,
+            val ibuMin3 = ibuMin,
+            val ibuMax3 = ibuMax,
+            val ebcMin3 = ebcMin,
+            val ebcMax3 = ebcMax,
+        ) = originalImport.vitals ?: StyleVitalsData()
+        (
+            val ogMin2 = ogMin,
+            val ogMax2 = ogMax,
+            val fgMin2 = fgMin,
+            val fgMax2 = fgMax,
+            val abvMin2 = abvMin,
+            val abvMax2 = abvMax,
+            val ibuMin2 = ibuMin,
+            val ibuMax2 = ibuMax,
+            val ebcMin2 = ebcMin,
+            val ebcMax2 = ebcMax,
+        ) = previous.vitals ?: StyleVitalsData()
+        (
+            val ogMin1 = ogMin,
+            val ogMax1 = ogMax,
+            val fgMin1 = fgMin,
+            val fgMax1 = fgMax,
+            val abvMin1 = abvMin,
+            val abvMax1 = abvMax,
+            val ibuMin1 = ibuMin,
+            val ibuMax1 = ibuMax,
+            val ebcMin1 = ebcMin,
+            val ebcMax1 = ebcMax,
+        ) = incoming.vitals ?: StyleVitalsData()
+
+        fun mergeRange(
+            field: String,
+            sourceMin: Double?,
+            sourceMax: Double?,
+            importedMin: Double?,
+            importedMax: Double?,
+            localMin: Double?,
+            localMax: Double?,
+            freshMin: Double?,
+            freshMax: Double?,
+        ) = range(field, sourceMin to sourceMax, importedMin to importedMax, localMin to localMax, freshMin to freshMax)
 
         val [ogMin, ogMax] = mergeRange("og", ogMin4, ogMax4, ogMin3, ogMax3, ogMin2, ogMax2, ogMin1, ogMax1)
         val [fgMin, fgMax] = mergeRange("fg", fgMin4, fgMax4, fgMin3, fgMax3, fgMin2, fgMax2, fgMin1, fgMax1)

@@ -85,7 +85,10 @@ class JudgingPanelAssignmentService(
         rounds.assignPanel(roundId = roundId, panel = panel)
     }
 
-    private fun requireJudges(ids: Set<UUID>, organizationId: UUID?): List<User> {
+    private fun requireJudges(
+        ids: Set<UUID>,
+        organizationId: UUID?,
+    ): List<User> {
         if (ids.isEmpty() || organizationId == null) throw invalid(backendText("backendPanelNeedsTwoSiteJudges"))
         val judges = users.findAllWithOrganizationRoleAndIdIn(OrganizationRole.JUDGE, organizationId, ids)
         if (ids.size < 2 || judges.size != ids.size || judges.any { !it.judgeActive }) {

@@ -82,17 +82,20 @@ class PublishedRoundResultsMapper {
         }
     }
 
-    private fun PublishedReview.toModel(showNames: Boolean, fallback: Int) =
-        PublishedJudgeReview(
-            score = score,
-            feedback = feedback,
-            roundName = roundName,
-            sheet = sheet,
-            date = sheet?.date ?: reviewDate,
-            judgeLabel = judgeLabel(showJudgeNames = showNames, fallbackNumber = fallback) {
+    private fun PublishedReview.toModel(
+        showNames: Boolean,
+        fallback: Int,
+    ) = PublishedJudgeReview(
+        score = score,
+        feedback = feedback,
+        roundName = roundName,
+        sheet = sheet,
+        date = sheet?.date ?: reviewDate,
+        judgeLabel =
+            judgeLabel(showJudgeNames = showNames, fallbackNumber = fallback) {
                 backendText("backendPdfAnonymous", "number" to it)
             },
-        )
+    )
 
     private fun CompetitionResultRow.category() = JudgingCategory(versionId = style.versionId, number = style.categoryNumber)
 
@@ -101,5 +104,4 @@ class PublishedRoundResultsMapper {
         val name: String,
         val stage: JudgingStage?,
     )
-
 }

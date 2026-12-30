@@ -19,7 +19,10 @@ class CompetitionDeletionService(
     private val entries: BeerEntryRepository,
 ) {
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun delete(id: UUID, actorId: UUID) {
+    fun delete(
+        id: UUID,
+        actorId: UUID,
+    ) {
         val competition = competitionAccess.manageableCompetition(id = id, actorId = actorId)
         if (competition.status != CompetitionStatus.PLANNING) {
             throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendCompetitionReadOnly"))

@@ -34,7 +34,12 @@ class BeerEntryMeasurementService {
         if (body.abv == null || body.productionDate == null || body.sweetness == null || body.carbonation == null) {
             throw invalidFields(backendText("backendMeadMeasurementsRequired"))
         }
-        return EntryMeasurements(abv = body.abv, productionDate = body.productionDate, sweetness = body.sweetness, carbonation = body.carbonation)
+        return EntryMeasurements(
+            abv = body.abv,
+            productionDate = body.productionDate,
+            sweetness = body.sweetness,
+            carbonation = body.carbonation,
+        )
     }
 
     private fun invalidFields(message: String) = ResponseStatusException(HttpStatus.BAD_REQUEST, message)

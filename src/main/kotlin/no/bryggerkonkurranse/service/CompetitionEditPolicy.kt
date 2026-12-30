@@ -50,16 +50,24 @@ class CompetitionEditPolicy {
         oldCategoryFinal: Int,
     ) {
         val currentVersionIds = competition.styleVersions.mapNotNull { it.id }.toSet()
-        val unchangedCore = body.name == competition.name && body.eventDate == competition.eventDate &&
-            body.description == competition.description && body.registrationDeadline == competition.registrationDeadline
+        val unchangedCore =
+            body.name == competition.name && body.eventDate == competition.eventDate &&
+                body.description == competition.description && body.registrationDeadline == competition.registrationDeadline
         when (competition.status) {
-            CompetitionStatus.PLANNING -> Unit
-            CompetitionStatus.REGISTRATION -> if (!unchangedCore || selectedIds != currentVersionIds || restrictions != competition.styleCategories) readOnly()
+            CompetitionStatus.PLANNING -> {
+                Unit
+            }
+
+            CompetitionStatus.REGISTRATION -> {
+                if (!unchangedCore || selectedIds != currentVersionIds || restrictions != competition.styleCategories) readOnly()
+            }
+
             CompetitionStatus.JUDGING, CompetitionStatus.COMPLETED, CompetitionStatus.ARCHIVED -> {
-                val unchanged = unchangedCore && selectedIds == currentVersionIds && restrictions == competition.styleCategories &&
-                    stages == oldStages && preliminary == oldPreliminary && categoryFinal == oldCategoryFinal &&
-                    (body.shareCategoryReviews == null || body.shareCategoryReviews == competition.shareCategoryReviews) &&
-                    (body.showJudgeNames == null || body.showJudgeNames == competition.showJudgeNames)
+                val unchanged =
+                    unchangedCore && selectedIds == currentVersionIds && restrictions == competition.styleCategories &&
+                        stages == oldStages && preliminary == oldPreliminary && categoryFinal == oldCategoryFinal &&
+                        (body.shareCategoryReviews == null || body.shareCategoryReviews == competition.shareCategoryReviews) &&
+                        (body.showJudgeNames == null || body.showJudgeNames == competition.showJudgeNames)
                 if (!unchanged) readOnly()
             }
         }

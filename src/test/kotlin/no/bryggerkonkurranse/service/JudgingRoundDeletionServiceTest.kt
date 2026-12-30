@@ -22,11 +22,12 @@ class JudgingRoundDeletionServiceTest {
         val roundId = UUID.randomUUID()
         val commands = mockk<JudgingRoundCommandRepository>(relaxed = true)
         val siteCommands = mockk<JudgingSiteCommandRepository>(relaxed = true)
-        val service = service(
-            policy = JudgingRoundInfoRepository.RoundPolicy(closed = false, panelManaged = true, hasScoredAssignments = false),
-            commands = commands,
-            siteCommands = siteCommands,
-        )
+        val service =
+            service(
+                policy = JudgingRoundInfoRepository.RoundPolicy(closed = false, panelManaged = true, hasScoredAssignments = false),
+                commands = commands,
+                siteCommands = siteCommands,
+            )
 
         service.deleteRound(competitionId, actorId, roundId)
 
@@ -40,10 +41,11 @@ class JudgingRoundDeletionServiceTest {
         val actorId = UUID.randomUUID()
         val roundId = UUID.randomUUID()
         val commands = mockk<JudgingRoundCommandRepository>(relaxed = true)
-        val service = service(
-            policy = JudgingRoundInfoRepository.RoundPolicy(closed = false, panelManaged = false, hasScoredAssignments = true),
-            commands = commands,
-        )
+        val service =
+            service(
+                policy = JudgingRoundInfoRepository.RoundPolicy(closed = false, panelManaged = false, hasScoredAssignments = true),
+                commands = commands,
+            )
 
         val failure = assertThrows(ResponseStatusException::class.java) { service.deleteRound(competitionId, actorId, roundId) }
 
@@ -55,12 +57,11 @@ class JudgingRoundDeletionServiceTest {
         policy: JudgingRoundInfoRepository.RoundPolicy,
         commands: JudgingRoundCommandRepository,
         siteCommands: JudgingSiteCommandRepository = mockk(relaxed = true),
-    ) =
-        JudgingRoundDeletionService(
-            competitionAccess = mockk { every { manageableCompetition(any(), any()) } returns mockk<Competition>() },
-            statusPolicy = mockk(relaxed = true),
-            roundCommands = commands,
-            roundInfo = mockk { every { roundPolicy(any(), any()) } returns policy },
-            siteCommands = siteCommands,
-        )
+    ) = JudgingRoundDeletionService(
+        competitionAccess = mockk { every { manageableCompetition(any(), any()) } returns mockk<Competition>() },
+        statusPolicy = mockk(relaxed = true),
+        roundCommands = commands,
+        roundInfo = mockk { every { roundPolicy(any(), any()) } returns policy },
+        siteCommands = siteCommands,
+    )
 }
