@@ -27,25 +27,26 @@ class AdminUserQueryResourceTest {
                         emptyList(),
                     )
             }
-        val queries = mockk<AdminUserQueryService> { every { listUsers(true) } returns emptyList() }
+        val queries = mockk<AdminUserQueryService> { every { listUsers(any()) } returns emptyList() }
 
         val response = AdminUserQueryResource(queries).listUsers(authentication)
 
         assertEquals(emptyList<no.bryggerkonkurranse.model.AdminUser>(), response.body)
-        verify { queries.listUsers(true) }
+        verify { queries.listUsers(java.util.UUID.fromString("e1000000-0000-4000-8000-000000000017")) }
     }
 
     @Test
     fun `paged user query forwards all filters and ordering`() {
         val result = PagedList<no.bryggerkonkurranse.model.AdminUser>(emptyList(), 2, 10, 0, 0)
+        val actorId = java.util.UUID.randomUUID()
         val authentication =
             mockk<Authentication> {
                 every { authorities } returns emptyList()
-                every { principal } returns "regular-admin"
+                every { principal } returns SessionUser(actorId, "regular-admin", "", "", emptyList())
             }
         val queries =
             mockk<AdminUserQueryService> {
-                every { listUsersPage(2, 10, "Maja", "JUDGE", "email", "desc", false) } returns result
+                every { listUsersPage(2, 10, "Maja", "JUDGE", "email", "desc", actorId) } returns result
             }
 
         val response = AdminUserQueryResource(queries).listUsersPage(authentication, 2, 10, "Maja", "JUDGE", "email", "desc")
@@ -58,6 +59,6 @@ class AdminUserQueryResourceTest {
                 .value
                 .single(),
         )
-        verify { queries.listUsersPage(2, 10, "Maja", "JUDGE", "email", "desc", false) }
+        verify { queries.listUsersPage(2, 10, "Maja", "JUDGE", "email", "desc", actorId) }
     }
 }

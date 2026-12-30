@@ -400,6 +400,65 @@ class AdminUsersAccessTest {
                         organizationAdminId,
                     ),
             )
+            val organizationAdmin = login("org-admin@example.test")
+            val organizationAdminUsers = mvc.perform(get(users).session(organizationAdmin)).andReturn().response
+            assertEquals(200, organizationAdminUsers.status)
+            val organizationAdminListed = mapper.readTree(organizationAdminUsers.contentAsByteArray).toList()
+            assertEquals(
+                listOf("org-admin@example.test"),
+                organizationAdminListed.map { it.required("profile").required("email").asString() },
+            )
+            val organizationAdminOrganizationId =
+                jdbc.queryForObject(
+                    "SELECT id FROM organizations WHERE organization_number = '765432109'",
+                    String::class.java,
+                )!!
+            assertEquals(
+                403,
+                mvc
+                    .perform(
+                        post(users)
+                            .session(organizationAdmin)
+                            .header("X-CSRF-TOKEN", csrf(organizationAdmin))
+                            .param("organizationId", organizationId)
+                            .contentType("application/json")
+                            .content(registration("outside-org@example.test")),
+                    ).andReturn()
+                    .response.status,
+            )
+            assertEquals(
+                201,
+                mvc
+                    .perform(
+                        post(users)
+                            .session(organizationAdmin)
+                            .header("X-CSRF-TOKEN", csrf(organizationAdmin))
+                            .param("organizationId", organizationAdminOrganizationId)
+                            .contentType("application/json")
+                            .content(registration("inside-org@example.test")),
+                    ).andReturn()
+                    .response.status,
+            )
+            assertEquals(
+                1,
+                jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM app_users u JOIN organization_memberships m ON m.user_id = u.id WHERE u.email = 'inside-org@example.test' AND m.organization_id = ?",
+                    Int::class.java,
+                    organizationAdminOrganizationId,
+                ),
+            )
+            assertEquals(
+                403,
+                mvc
+                    .perform(
+                        post(guidelines)
+                            .session(organizationAdmin)
+                            .header("X-CSRF-TOKEN", csrf(organizationAdmin))
+                            .contentType("application/json")
+                            .content("{\"name\":\"Organization admin guideline\"}"),
+                    ).andReturn()
+                    .response.status,
+            )
             assertEquals(
                 200,
                 mvc
@@ -520,6 +579,18 @@ class AdminUsersAccessTest {
                     organizationId,
                     id.toString(),
                 )
+            assertEquals(
+                403,
+                mvc
+                    .perform(
+                        put("$users/$id")
+                            .session(organizationAdmin)
+                            .header("X-CSRF-TOKEN", csrf(organizationAdmin))
+                            .contentType("application/json")
+                            .content("""{"profile":${profile("admin-created-brewer@example.test")},"roles":["BREWER"]}"""),
+                    ).andReturn()
+                    .response.status,
+            )
             assertEquals(
                 403,
                 mvc

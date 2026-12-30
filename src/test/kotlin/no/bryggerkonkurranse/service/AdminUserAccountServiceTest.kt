@@ -29,15 +29,17 @@ class AdminUserAccountServiceTest {
     fun `rejects unsupported roles before updating an account`() {
         val userId = UUID.randomUUID()
         val user = mockk<User>()
-        val users = mockk<UserRepository> { every { lockById(userId) } returns user }
+        val users = mockk<UserRepository> { every { lockWithRolesAndOrganizationsById(userId) } returns user }
         val accountProfiles = mockk<AccountProfileUpdateService>(relaxed = true)
 
-        val failure = assertThrows(ResponseStatusException::class.java) {
-            service(users = users, accountProfiles = accountProfiles).updateUser(
-                userId,
-                AdminUserUpdate(ProfileFields(), setOf(Role.MASTER)),
-            )
-        }
+        val failure =
+            assertThrows(ResponseStatusException::class.java) {
+                service(users = users, accountProfiles = accountProfiles).updateUser(
+                    userId,
+                    AdminUserUpdate(ProfileFields(), setOf(Role.MASTER)),
+                    UUID.randomUUID(),
+                )
+            }
 
         assertEquals(HttpStatus.BAD_REQUEST, failure.statusCode)
         verify(exactly = 0) { accountProfiles.updateProfile(any(), any()) }
@@ -48,9 +50,9 @@ class AdminUserAccountServiceTest {
         val userId = UUID.randomUUID()
         val user = spyk(User("Judge"))
         user.organizations += mockk<OrganizationMembership> { every { role } returns OrganizationRole.JUDGE }
-        val users = mockk<UserRepository> { every { lockById(userId) } returns user }
+        val users = mockk<UserRepository> { every { lockWithRolesAndOrganizationsById(userId) } returns user }
 
-        service(users = users).setJudgeActive(userId, false)
+        service(users = users).setJudgeActive(userId, false, UUID.randomUUID())
 
         assertEquals(false, user.judgeActive)
     }
@@ -59,14 +61,15 @@ class AdminUserAccountServiceTest {
     fun `rejects activation updates for a non-judge`() {
         val userId = UUID.randomUUID()
         val user = mockk<User> { every { organizations } returns mutableSetOf() }
-        val users = mockk<UserRepository> { every { lockById(userId) } returns user }
+        val users = mockk<UserRepository> { every { lockWithRolesAndOrganizationsById(userId) } returns user }
 
         mockkStatic("no.bryggerkonkurranse.configuration.BackendTextKt")
         try {
             every { no.bryggerkonkurranse.configuration.backendText("backendUserIsNotJudge") } returns "Not a judge"
-            val failure = assertThrows(ResponseStatusException::class.java) {
-                service(users = users).setJudgeActive(userId, false)
-            }
+            val failure =
+                assertThrows(ResponseStatusException::class.java) {
+                    service(users = users).setJudgeActive(userId, false, UUID.randomUUID())
+                }
             assertEquals(HttpStatus.CONFLICT, failure.statusCode)
         } finally {
             unmockkStatic("no.bryggerkonkurranse.configuration.BackendTextKt")
@@ -80,9 +83,10 @@ class AdminUserAccountServiceTest {
         val actor = mockk<User> { every { isMaster() } returns false }
         val users = mockk<UserRepository> { every { findById(actorId) } returns Optional.of(actor) }
 
-        val failure = assertThrows(ResponseStatusException::class.java) {
-            service(users = users).setLocked(targetId, true, actorId)
-        }
+        val failure =
+            assertThrows(ResponseStatusException::class.java) {
+                service(users = users).setLocked(targetId, true, actorId)
+            }
 
         assertEquals(HttpStatus.FORBIDDEN, failure.statusCode)
         verify(exactly = 0) { users.lockById(targetId) }
@@ -94,9 +98,10 @@ class AdminUserAccountServiceTest {
         val actor = mockk<User> { every { isMaster() } returns true }
         val users = mockk<UserRepository> { every { findById(actorId) } returns Optional.of(actor) }
 
-        val failure = assertThrows(ResponseStatusException::class.java) {
-            service(users = users).setLocked(actorId, true, actorId)
-        }
+        val failure =
+            assertThrows(ResponseStatusException::class.java) {
+                service(users = users).setLocked(actorId, true, actorId)
+            }
 
         assertEquals(HttpStatus.CONFLICT, failure.statusCode)
         verify(exactly = 0) { users.lockById(actorId) }
@@ -108,10 +113,11 @@ class AdminUserAccountServiceTest {
         val targetId = UUID.randomUUID()
         val target = mockk<User>()
         val account = mockk<LocalAccount>()
-        val users = mockk<UserRepository>(relaxed = true) { every { lockById(targetId) } returns target }
-        val accounts = mockk<LocalAccountRepository>(relaxed = true) {
-            every { findByUserId(targetId) } returns account
-        }
+        val users = mockk<UserRepository>(relaxed = true) { every { lockWithRolesAndOrganizationsById(targetId) } returns target }
+        val accounts =
+            mockk<LocalAccountRepository>(relaxed = true) {
+                every { findByUserId(targetId) } returns account
+            }
 
         service(accounts, users).delete(targetId, actorId)
 
@@ -136,5 +142,5 @@ class AdminUserAccountServiceTest {
         accounts: LocalAccountRepository = mockk(relaxed = true),
         users: UserRepository = mockk(relaxed = true),
         accountProfiles: AccountProfileUpdateService = mockk(relaxed = true),
-    ) = AdminUserAccountService(accounts, users, accountProfiles)
+    ) = AdminUserAccountService(accounts, users, accountProfiles, mockk(relaxed = true))
 }

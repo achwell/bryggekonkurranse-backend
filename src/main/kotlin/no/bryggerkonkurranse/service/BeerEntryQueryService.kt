@@ -6,7 +6,6 @@ import no.bryggerkonkurranse.model.EntryFieldOptions
 import no.bryggerkonkurranse.model.EntryStyleOption
 import no.bryggerkonkurranse.model.PagedList
 import no.bryggerkonkurranse.repository.BeerEntryRepository
-import no.bryggerkonkurranse.repository.CompetitionRepository
 import no.bryggerkonkurranse.repository.UserRepository
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
@@ -20,7 +19,7 @@ import java.util.UUID
 @Transactional(readOnly = true)
 class BeerEntryQueryService(
     private val entries: BeerEntryRepository,
-    private val competitions: CompetitionRepository,
+    private val competitionAccess: CompetitionAccessService,
     private val users: UserRepository,
     private val entryStyles: BeerEntryStyleService,
 ) {
@@ -29,7 +28,7 @@ class BeerEntryQueryService(
         brewerId: UUID,
     ): List<BeerEntryDetails> {
         requireBrewer(users.findById(brewerId).orElse(null))
-        if (!competitions.existsById(competitionId)) throw notFound()
+        competitionAccess.visibleCompetition(competitionId, brewerId)
         return entries
             .findAllByCompetitionIdAndBrewerIdOrderByNameAscIdAsc(competitionId, brewerId)
             .map { it.toDetails() }
@@ -41,7 +40,7 @@ class BeerEntryQueryService(
         query: ListPageQuery,
     ): PagedList<BeerEntryDetails> {
         requireBrewer(users.findById(brewerId).orElse(null))
-        if (!competitions.existsById(competitionId)) throw notFound()
+        competitionAccess.visibleCompetition(competitionId, brewerId)
         val fields = mapOf("name" to "name", "style" to "catalogStyle.name")
         val requestedPageable = query.pageable(fields, "name")
         val page =
@@ -71,8 +70,8 @@ class BeerEntryQueryService(
         brewerId: UUID,
     ): List<EntryStyleOption> {
         requireBrewer(users.findById(brewerId).orElse(null))
-        val competition = competitions.findDetailsById(competitionId) ?: throw notFound()
-        return entryStyles.listStyles(competition)
+        val context = competitionAccess.visibleCompetition(competitionId, brewerId)
+        return entryStyles.listStyles(context.competition)
     }
 
     fun fieldOptions(
@@ -82,7 +81,7 @@ class BeerEntryQueryService(
         entryId: UUID?,
     ): EntryFieldOptions {
         requireBrewer(users.findById(brewerId).orElse(null))
-        val competition = competitions.findDetailsById(competitionId) ?: throw notFound()
+        val competition = competitionAccess.visibleCompetition(competitionId, brewerId).competition
         val entry = entryId?.let { entries.findOwnEntry(competitionId, brewerId, it) }
         return entryStyles.fieldOptions(competition = competition, styleId = styleId, existingStyle = entry?.catalogStyle)
     }
