@@ -30,14 +30,24 @@ internal object NorbryggStyleBlockParser {
                     updatedNotes = update.groupValues[2].trim().ifEmpty { null }
                     current = "notes"
                 }
-                line == "OG FG Alk. % IBU EBC" -> statsNext = true
+
+                line == "OG FG Alk. % IBU EBC" -> {
+                    statsNext = true
+                }
+
                 statsNext -> {
                     vitals = NorbryggVitalsParser.parse(line)
                     statsNext = false
                     current = "notes"
                 }
-                section != null -> current = section
-                current != null -> sections.getOrPut(current) { mutableListOf() } += line
+
+                section != null -> {
+                    current = section
+                }
+
+                current != null -> {
+                    sections.getOrPut(current) { mutableListOf() } += line
+                }
             }
         }
 

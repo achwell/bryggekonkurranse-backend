@@ -23,18 +23,19 @@ class JudgingPlanCopyRepository(
         targetCompetitionId: UUID,
     ): Map<UUID, UUID> {
         val sourceSites =
-            jdbc.query(
-                "SELECT id, version_id, category_number, name FROM judging_sites WHERE competition_id = ? ORDER BY id",
-                { row, _ ->
-                    SourceSite(
-                        id = UUID.fromString(row.getString("id")),
-                        versionId = row.getString("version_id"),
-                        categoryNumber = row.getInt("category_number"),
-                        name = row.getString("name"),
-                    )
-                },
-                sourceCompetitionId.toString(),
-            ).toList()
+            jdbc
+                .query(
+                    "SELECT id, version_id, category_number, name FROM judging_sites WHERE competition_id = ? ORDER BY id",
+                    { row, _ ->
+                        SourceSite(
+                            id = UUID.fromString(row.getString("id")),
+                            versionId = row.getString("version_id"),
+                            categoryNumber = row.getInt("category_number"),
+                            name = row.getString("name"),
+                        )
+                    },
+                    sourceCompetitionId.toString(),
+                ).toList()
         return sourceSites.associate { (val id, val versionId, val categoryNumber, val name) ->
             val targetId = UUID.randomUUID()
             jdbc.update(
@@ -65,17 +66,18 @@ class JudgingPlanCopyRepository(
         siteIds: Map<UUID, UUID>,
     ): Map<UUID, UUID> {
         val sourcePanels =
-            jdbc.query(
-                "SELECT id, site_id, name FROM judging_panels WHERE competition_id = ? ORDER BY id",
-                { row, _ ->
-                    SourcePanel(
-                        id = UUID.fromString(row.getString("id")),
-                        siteId = row.getString("site_id")?.let(UUID::fromString),
-                        name = row.getString("name"),
-                    )
-                },
-                sourceCompetitionId.toString(),
-            ).toList()
+            jdbc
+                .query(
+                    "SELECT id, site_id, name FROM judging_panels WHERE competition_id = ? ORDER BY id",
+                    { row, _ ->
+                        SourcePanel(
+                            id = UUID.fromString(row.getString("id")),
+                            siteId = row.getString("site_id")?.let(UUID::fromString),
+                            name = row.getString("name"),
+                        )
+                    },
+                    sourceCompetitionId.toString(),
+                ).toList()
         return sourcePanels.associate { (val id, val siteId, val name) ->
             val targetId = UUID.randomUUID()
             val targetSiteId = siteId?.let(siteIds::get)

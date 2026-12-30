@@ -5,7 +5,6 @@ import io.mockk.mockk
 import no.bryggerkonkurranse.entity.LocalAccount
 import no.bryggerkonkurranse.entity.Organization
 import no.bryggerkonkurranse.entity.OrganizationMembership
-import no.bryggerkonkurranse.entity.ProfileFields as EntityProfileFields
 import no.bryggerkonkurranse.entity.User
 import no.bryggerkonkurranse.model.JudgeQualification
 import no.bryggerkonkurranse.model.OrganizationRole
@@ -15,6 +14,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.util.UUID
+import no.bryggerkonkurranse.entity.ProfileFields as EntityProfileFields
 
 class AdminUserMapperTest {
     @Test
@@ -44,7 +44,11 @@ class AdminUserMapperTest {
                 OrganizationMembership(organization, user, OrganizationRole.ADMIN),
             )
 
-        (val id, val displayName, val roles, val organizations, val judgeQualifications, val judgeActive, val locked) = LocalAccount(passwordHash = "hash", user = user).toAdminUser()
+        (val id, val displayName, val roles, val organizations, val judgeQualifications, val judgeActive, val locked) =
+            LocalAccount(
+                passwordHash = "hash",
+                user = user,
+            ).toAdminUser()
 
         assertEquals(userId, id)
         assertEquals("Ada Lovelace", displayName)
@@ -73,7 +77,9 @@ class AdminUserMapperTest {
                 every { locked } returns false
             }
 
-        (val displayName, val profile, val organizations, val judgeQualifications) = LocalAccount(passwordHash = "hash", user = user).toAdminUser()
+        (val displayName, val profile, val organizations, val judgeQualifications) =
+            LocalAccount(passwordHash = "hash", user = user)
+                .toAdminUser()
 
         assertEquals("Fallback name", displayName)
         assertEquals(no.bryggerkonkurranse.model.ProfileFields(), profile)

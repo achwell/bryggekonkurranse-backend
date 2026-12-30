@@ -34,9 +34,10 @@ class AuthenticatedUserServiceTest {
         val noSession = assertThrows(ResponseStatusException::class.java) { service.requireUser(authentication("anonymous")) }
         assertEquals(HttpStatus.UNAUTHORIZED, noSession.statusCode)
 
-        val missingAccount = assertThrows(ResponseStatusException::class.java) {
-            service.requireUser(authentication(mockk<SessionUser> { every { userId } returns UUID.randomUUID() }))
-        }
+        val missingAccount =
+            assertThrows(ResponseStatusException::class.java) {
+                service.requireUser(authentication(mockk<SessionUser> { every { userId } returns UUID.randomUUID() }))
+            }
         assertEquals(HttpStatus.UNAUTHORIZED, missingAccount.statusCode)
     }
 

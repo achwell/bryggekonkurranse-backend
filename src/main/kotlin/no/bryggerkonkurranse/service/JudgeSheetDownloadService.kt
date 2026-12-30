@@ -30,7 +30,8 @@ class JudgeSheetDownloadService(
     ): ByteArray {
         val actor = users.findWithRolesById(actorId) ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
         if (!actor.isMaster() && Role.BREWER !in actor.roles) throw ResponseStatusException(HttpStatus.NOT_FOUND)
-        val publication = publications.findWithRowsAndCompetitionByCompetitionId(competitionId) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        val publication =
+            publications.findWithRowsAndCompetitionByCompetitionId(competitionId) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
         val row =
             publication.rows.firstOrNull { it.entryId == entryId && !it.disqualified }
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)

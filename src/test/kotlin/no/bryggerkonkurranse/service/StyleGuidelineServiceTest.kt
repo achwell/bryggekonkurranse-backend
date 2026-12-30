@@ -19,16 +19,19 @@ class StyleGuidelineServiceTest {
     @Test
     fun `rejects guideline changes while entries use one of its versions`() {
         val guidelineId = UUID.randomUUID()
-        val guideline = mockk<StyleGuideline> {
-            every { name } returns "Existing"
-            every { beverageType } returns BeverageType.BEER
-        }
-        val guidelines = mockk<StyleGuidelineRepository> {
-            every { lockById(guidelineId) } returns guideline
-        }
-        val entries = mockk<BeerEntryRepository> {
-            every { existsByStyleVersionGuidelineId(guidelineId) } returns true
-        }
+        val guideline =
+            mockk<StyleGuideline> {
+                every { name } returns "Existing"
+                every { beverageType } returns BeverageType.BEER
+            }
+        val guidelines =
+            mockk<StyleGuidelineRepository> {
+                every { lockById(guidelineId) } returns guideline
+            }
+        val entries =
+            mockk<BeerEntryRepository> {
+                every { existsByStyleVersionGuidelineId(guidelineId) } returns true
+            }
         val service =
             StyleGuidelineService(
                 entries = entries,

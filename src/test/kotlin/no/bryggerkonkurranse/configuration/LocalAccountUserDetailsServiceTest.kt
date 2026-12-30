@@ -19,13 +19,14 @@ class LocalAccountUserDetailsServiceTest {
     @Test
     fun `normalizes email and builds a session principal for an available account`() {
         val userId = UUID.randomUUID()
-        val user = mockk<User> {
-            every { id } returns userId
-            every { locked } returns false
-            every { isMaster() } returns false
-            every { organizations } returns mutableSetOf()
-            every { roleAuthorities() } returns listOf(SimpleGrantedAuthority("ROLE_BREWER"))
-        }
+        val user =
+            mockk<User> {
+                every { id } returns userId
+                every { locked } returns false
+                every { isMaster() } returns false
+                every { organizations } returns mutableSetOf()
+                every { roleAuthorities() } returns listOf(SimpleGrantedAuthority("ROLE_BREWER"))
+            }
         val account = mockk<LocalAccount>()
         every { account.user } returns user
         every { account.passwordHash } returns "encoded-password"
@@ -47,10 +48,11 @@ class LocalAccountUserDetailsServiceTest {
         assertThrows(UsernameNotFoundException::class.java) { missing.loadUserByUsername("missing@example.test") }
 
         val lockedUser = mockk<User> { every { locked } returns true }
-        val lockedAccount = mockk<LocalAccount> {
-            every { user } returns lockedUser
-            every { passwordHash } returns "hash"
-        }
+        val lockedAccount =
+            mockk<LocalAccount> {
+                every { user } returns lockedUser
+                every { passwordHash } returns "hash"
+            }
         val locked = LocalAccountUserDetailsService(mockk { every { findByEmail(any()) } returns lockedAccount })
         assertThrows(DisabledException::class.java) { locked.loadUserByUsername("locked@example.test") }
     }
@@ -58,13 +60,14 @@ class LocalAccountUserDetailsServiceTest {
     @Test
     fun `recognizes masters through locked organizations`() {
         val userId = UUID.randomUUID()
-        val user = mockk<User> {
-            every { id } returns userId
-            every { locked } returns false
-            every { isMaster() } returns true
-            every { organizations } returns mutableSetOf(mockk { every { organization.locked } returns true })
-            every { roleAuthorities() } returns listOf(SimpleGrantedAuthority("ROLE_MASTER"))
-        }
+        val user =
+            mockk<User> {
+                every { id } returns userId
+                every { locked } returns false
+                every { isMaster() } returns true
+                every { organizations } returns mutableSetOf(mockk { every { organization.locked } returns true })
+                every { roleAuthorities() } returns listOf(SimpleGrantedAuthority("ROLE_MASTER"))
+            }
         val account = mockk<LocalAccount>()
         every { account.user } returns user
         every { account.passwordHash } returns "hash"

@@ -14,7 +14,12 @@ internal class PdfPageCanvas(
     val overflow: List<Pair<String, List<String>>>
         get() = pendingOverflow.toList()
 
-    fun text(value: String, x: Float, y: Float, size: Float = 9f) {
+    fun text(
+        value: String,
+        x: Float,
+        y: Float,
+        size: Float = 9f,
+    ) {
         stream.beginText()
         stream.setFont(font, size)
         stream.newLineAtOffset(x, y)
@@ -22,7 +27,10 @@ internal class PdfPageCanvas(
         stream.endText()
     }
 
-    fun mark(x: Float, y: Float) {
+    fun mark(
+        x: Float,
+        y: Float,
+    ) {
         stream.setLineWidth(1f)
         stream.moveTo(x + 1, y + 3)
         stream.lineTo(x + 3, y + 1)
@@ -30,16 +38,31 @@ internal class PdfPageCanvas(
         stream.stroke()
     }
 
-    fun field(label: String, value: String?, x: Float, y: Float, width: Float, rows: Int, spacing: Float = 11f) {
+    fun field(
+        label: String,
+        value: String?,
+        x: Float,
+        y: Float,
+        width: Float,
+        rows: Int,
+        spacing: Float = 11f,
+    ) {
         if (value.isNullOrBlank()) return
         val wrapped = lines(value, width, 9f)
         wrapped.take(rows).forEachIndexed { index, line -> text(line, x, y - spacing * index) }
         if (wrapped.size > rows) extra(translate("backendPdfContinued", arrayOf("label" to label)), wrapped.drop(rows).joinToString("\n"))
     }
 
-    fun extra(label: String, value: String?) {
+    fun extra(
+        label: String,
+        value: String?,
+    ) {
         if (!value.isNullOrBlank()) pendingOverflow.add(label to lines(value, 498f, 10f))
     }
 
-    fun lines(value: String, width: Float, size: Float): List<String> = wrapper.lines(value, width, size)
+    fun lines(
+        value: String,
+        width: Float,
+        size: Float,
+    ): List<String> = wrapper.lines(value, width, size)
 }

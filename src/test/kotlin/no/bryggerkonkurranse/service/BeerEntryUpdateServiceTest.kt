@@ -61,11 +61,13 @@ class BeerEntryUpdateServiceTest {
         brewerId: UUID,
     ): BeerEntryUpdateService {
         val competition = mockk<no.bryggerkonkurranse.entity.Competition>()
-        val access = mockk<BeerEntryCommandAccessService> {
-            every { requireWritableContext(competitionId, brewerId) } returns mockk {
-                every { this@mockk.competition } returns competition
+        val context = mockk<BeerEntryCommandContext>()
+        every { context.competition } returns competition
+        val access =
+            mockk<BeerEntryCommandAccessService> {
+                every { requireWritableContext(competitionId, brewerId) } returns
+                    context
             }
-        }
         return BeerEntryUpdateService(entries, access, fieldUpdates, styleChanges)
     }
 
@@ -74,19 +76,19 @@ class BeerEntryUpdateServiceTest {
         brewerId: UUID,
         entryId: UUID,
         entry: BeerEntry,
-    ) =
-        mockk<BeerEntryRepository> {
-            every { findByIdAndCompetitionIdAndBrewerId(entryId, competitionId, brewerId) } returns entry
-        }
+    ) = mockk<BeerEntryRepository> {
+        every { findByIdAndCompetitionIdAndBrewerId(entryId, competitionId, brewerId) } returns entry
+    }
 
     private fun entry(
         entryId: UUID,
         styleId: UUID,
     ): BeerEntry {
-        val style = mockk<BeerStyle>(relaxed = true) {
-            every { id } returns styleId
-            every { entryFields } returns mutableListOf()
-        }
+        val style =
+            mockk<BeerStyle>(relaxed = true) {
+                every { id } returns styleId
+                every { entryFields } returns mutableListOf()
+            }
         return mockk<BeerEntry>(relaxed = true) {
             every { id } returns entryId
             every { name } returns "Updated name"

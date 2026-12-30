@@ -14,7 +14,10 @@ class JudgingPanelCommandRepositoryTest {
         val database = EmbeddedDatabaseBuilder().setType(EmbeddedDatabaseType.H2).build()
         try {
             val jdbc = JdbcTemplate(database)
-            jdbc.execute("CREATE TABLE judging_panels (id CHAR(36) PRIMARY KEY, competition_id CHAR(36), site_id CHAR(36), name VARCHAR(160))")
+            jdbc
+                .execute(
+                    "CREATE TABLE judging_panels (id CHAR(36) PRIMARY KEY, competition_id CHAR(36), site_id CHAR(36), name VARCHAR(160))",
+                )
             jdbc.execute("CREATE TABLE judging_panel_members (panel_id CHAR(36), judge_id CHAR(36), member_position INT)")
 
             val competitionId = UUID.randomUUID()
@@ -40,8 +43,14 @@ class JudgingPanelCommandRepositoryTest {
 
             repository.updatePanel(panel.copy(siteId = secondSiteId, name = "Panel B", judgeIds = listOf(secondJudgeId, firstJudgeId)))
 
-            assertEquals("Panel B", jdbc.queryForObject("SELECT name FROM judging_panels WHERE id = ?", String::class.java, panelId.toString()))
-            assertEquals(secondSiteId.toString(), jdbc.queryForObject("SELECT site_id FROM judging_panels WHERE id = ?", String::class.java, panelId.toString())?.trim())
+            assertEquals(
+                "Panel B",
+                jdbc.queryForObject("SELECT name FROM judging_panels WHERE id = ?", String::class.java, panelId.toString()),
+            )
+            assertEquals(
+                secondSiteId.toString(),
+                jdbc.queryForObject("SELECT site_id FROM judging_panels WHERE id = ?", String::class.java, panelId.toString())?.trim(),
+            )
             assertEquals(
                 listOf(secondJudgeId.toString(), firstJudgeId.toString()),
                 jdbc.queryForList(
@@ -52,7 +61,10 @@ class JudgingPanelCommandRepositoryTest {
             )
 
             assertEquals(1, repository.deletePanel(competitionId, panelId))
-            assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM judging_panel_members WHERE panel_id = ?", Int::class.java, panelId.toString()))
+            assertEquals(
+                0,
+                jdbc.queryForObject("SELECT COUNT(*) FROM judging_panel_members WHERE panel_id = ?", Int::class.java, panelId.toString()),
+            )
         } finally {
             database.shutdown()
         }

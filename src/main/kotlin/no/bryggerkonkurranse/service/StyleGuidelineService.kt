@@ -1,8 +1,8 @@
 package no.bryggerkonkurranse.service
 
-import no.bryggerkonkurranse.mapper.toSummary
 import no.bryggerkonkurranse.configuration.backendText
 import no.bryggerkonkurranse.entity.StyleGuideline
+import no.bryggerkonkurranse.mapper.toSummary
 import no.bryggerkonkurranse.model.BeverageType
 import no.bryggerkonkurranse.model.StyleGuidelineDetails
 import no.bryggerkonkurranse.model.StyleGuidelineSummary

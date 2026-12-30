@@ -28,7 +28,10 @@ class AdminOrganizationService(
         )
 
     @Transactional
-    fun update(id: UUID, body: OrganizationWrite): OrganizationView {
+    fun update(
+        id: UUID,
+        body: OrganizationWrite,
+    ): OrganizationView {
         val organization = findOrganization(id)
         organization.name = body.name.trim()
         organization.organizationNumber = body.organizationNumber
@@ -37,8 +40,10 @@ class AdminOrganizationService(
     }
 
     @Transactional
-    fun setLocked(id: UUID, body: LockedWrite): OrganizationView =
-        findOrganization(id).apply { locked = body.locked }.toAdminOrganizationView()
+    fun setLocked(
+        id: UUID,
+        body: LockedWrite,
+    ): OrganizationView = findOrganization(id).apply { locked = body.locked }.toAdminOrganizationView()
 
     @Transactional
     fun delete(id: UUID) {

@@ -94,8 +94,7 @@ private fun StyleVitals.toData() =
 private fun StyleProfileData.toEntity() =
     StyleProfile(aroma = aroma, look = look, flavor = flavor, mouthfeel = mouthfeel, examples = examples)
 
-fun StyleProfile.toData() =
-    StyleProfileData(aroma = aroma, look = look, flavor = flavor, mouthfeel = mouthfeel, examples = examples)
+fun StyleProfile.toData() = StyleProfileData(aroma = aroma, look = look, flavor = flavor, mouthfeel = mouthfeel, examples = examples)
 
 fun StyleFieldDefinition.toModel() = StyleEntryField(id = id, label = label, type = type, required = required)
 

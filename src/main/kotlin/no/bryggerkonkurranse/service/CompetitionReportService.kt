@@ -1,8 +1,7 @@
 package no.bryggerkonkurranse.service
 
-import no.bryggerkonkurranse.mapper.PublishedResultsMapper
-
 import no.bryggerkonkurranse.configuration.backendText
+import no.bryggerkonkurranse.mapper.PublishedResultsMapper
 import no.bryggerkonkurranse.repository.CompetitionResultRepository
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service

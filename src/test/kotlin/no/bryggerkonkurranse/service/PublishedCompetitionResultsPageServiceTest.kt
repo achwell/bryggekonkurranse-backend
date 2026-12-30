@@ -22,26 +22,33 @@ class PublishedCompetitionResultsPageServiceTest {
         val competitionId = UUID.randomUUID()
         val actorId = UUID.randomUUID()
         val rowId = UUID.randomUUID()
-        val row = mockk<CompetitionResultRow> {
-            every { id } returns rowId
-            every { entryId } returns UUID.randomUUID()
-            every { entryName } returns "Hop beer"
-            every { placing } returns 2
-            every { averageScore } returns 41.5
-            every { reviewCount } returns 3
-            every { judgingStage } returns JudgingStage.CATEGORY_FINAL
-            every { breweryName } returns "Example brewery"
-            every { style } returns
-                RegisteredBeerStyle(UUID.randomUUID(), UUID.randomUUID(), "Guide", "2026", 1, "Lager", "A", "Pale lager")
-        }
+        val row =
+            mockk<CompetitionResultRow> {
+                every { id } returns rowId
+                every { entryId } returns UUID.randomUUID()
+                every { entryName } returns "Hop beer"
+                every { placing } returns 2
+                every { averageScore } returns 41.5
+                every { reviewCount } returns 3
+                every { judgingStage } returns JudgingStage.CATEGORY_FINAL
+                every { breweryName } returns "Example brewery"
+                every { style } returns
+                    RegisteredBeerStyle(UUID.randomUUID(), UUID.randomUUID(), "Guide", "2026", 1, "Lager", "A", "Pale lager")
+            }
         val rows = mockk<CompetitionResultRowRepository>()
         val pageable = slot<Pageable>()
         every { rows.findResultIdsPage(competitionId, "hop", "rank", true, capture(pageable)) } returns
-            PageImpl(listOf(rowId), org.springframework.data.domain.PageRequest.of(0, 100), 121)
+            PageImpl(
+                listOf(rowId),
+                org.springframework.data.domain.PageRequest
+                    .of(0, 100),
+                121,
+            )
         every { rows.findAllById(listOf(rowId)) } returns listOf(row)
-        val publications = mockk<CompetitionResultRepository> {
-            every { findByCompetitionId(competitionId) } returns mockk<CompetitionResultPublication>()
-        }
+        val publications =
+            mockk<CompetitionResultRepository> {
+                every { findByCompetitionId(competitionId) } returns mockk<CompetitionResultPublication>()
+            }
         val service = service(competitionId, actorId, publications, rows)
 
         (val items, val totalItems) = service.getPublishedPage(competitionId, actorId, -2, 200, " hop ", "unsupported", "DESC")
@@ -62,12 +69,15 @@ class PublishedCompetitionResultsPageServiceTest {
         val competitionId = UUID.randomUUID()
         val actorId = UUID.randomUUID()
         val rows = mockk<CompetitionResultRowRepository>()
-        val publications = mockk<CompetitionResultRepository> {
-            every { findByCompetitionId(competitionId) } returns null
-        }
+        val publications =
+            mockk<CompetitionResultRepository> {
+                every { findByCompetitionId(competitionId) } returns null
+            }
         val service = service(competitionId, actorId, publications, rows)
 
-        (val items, val page, val size, val totalItems, val totalPages) = service.getPublishedPage(competitionId, actorId, -1, 0, "", "rank", "asc")
+        (val items, val page, val size, val totalItems, val totalPages) =
+            service
+                .getPublishedPage(competitionId, actorId, -1, 0, "", "rank", "asc")
 
         assertEquals(0, page)
         assertEquals(1, size)
@@ -82,12 +92,12 @@ class PublishedCompetitionResultsPageServiceTest {
         actorId: UUID,
         publications: CompetitionResultRepository,
         rows: CompetitionResultRowRepository,
-    ) =
-        PublishedCompetitionResultsPageService(
-            competitionAccess = mockk {
+    ) = PublishedCompetitionResultsPageService(
+        competitionAccess =
+            mockk {
                 every { visibleCompetition(competitionId, actorId) } returns VisibleCompetitionContext(mockk(), mockk())
             },
-            publications = publications,
-            resultRows = rows,
-        )
+        publications = publications,
+        resultRows = rows,
+    )
 }

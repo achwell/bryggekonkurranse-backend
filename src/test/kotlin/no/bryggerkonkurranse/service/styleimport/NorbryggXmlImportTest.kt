@@ -29,8 +29,19 @@ class NorbryggXmlImportTest {
         assertEquals("2026-12-02", version.label)
         assertEquals(1, version.categories.single().number)
         assertEquals("Lager", version.categories.single().name)
-        assertEquals("Testlager", version.categories.single().styles.single().name)
-        (val updated, val updatedNotes, val notes, val vitals, val profile) = version.categories.single().styles.single()
+        assertEquals(
+            "Testlager",
+            version.categories
+                .single()
+                .styles
+                .single()
+                .name,
+        )
+        (val updated, val updatedNotes, val notes, val vitals, val profile) =
+            version.categories
+                .single()
+                .styles
+                .single()
         assertEquals(1044.0, vitals?.ogMin)
         assertEquals(5.5, vitals?.abvMax)
         assertEquals(java.time.LocalDate.parse("2026-12-03"), updated)

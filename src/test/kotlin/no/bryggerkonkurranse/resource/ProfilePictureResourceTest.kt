@@ -15,8 +15,8 @@ import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.springframework.http.MediaType
-import org.springframework.security.core.Authentication
 import org.springframework.mock.web.MockMultipartFile
+import org.springframework.security.core.Authentication
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
@@ -28,12 +28,14 @@ class ProfilePictureResourceTest {
     fun `selected picture is returned as a private png response`() {
         val user = mockk<User>()
         val content = byteArrayOf(1, 2, 3)
-        val authenticatedUser = mockk<AuthenticatedUserService> {
-            every { requireUser(any()) } returns user
-        }
-        val pictures = mockk<ProfilePictureService> {
-            every { customPicture(user) } returns content
-        }
+        val authenticatedUser =
+            mockk<AuthenticatedUserService> {
+                every { requireUser(any()) } returns user
+            }
+        val pictures =
+            mockk<ProfilePictureService> {
+                every { customPicture(user) } returns content
+            }
         val response = ProfilePictureResource(authenticatedUser, pictures).customPicture(authentication())
 
         assertArrayEquals(content, response.body)
@@ -46,9 +48,10 @@ class ProfilePictureResourceTest {
         val userId = UUID.randomUUID()
         val user = mockk<User> { every { id } returns userId }
         val authentication = authentication(userId)
-        val authenticatedUser = mockk<AuthenticatedUserService> {
-            every { requireUser(authentication) } returns user
-        }
+        val authenticatedUser =
+            mockk<AuthenticatedUserService> {
+                every { requireUser(authentication) } returns user
+            }
         val pictures = mockk<ProfilePictureService>(relaxed = true)
         val resource = ProfilePictureResource(authenticatedUser, pictures)
         val file = MockMultipartFile("file", "picture.png", MediaType.IMAGE_PNG_VALUE, byteArrayOf(5))

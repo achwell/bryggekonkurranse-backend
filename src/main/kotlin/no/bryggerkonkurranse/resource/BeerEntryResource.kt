@@ -5,8 +5,8 @@ import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Valid
 import no.bryggerkonkurranse.configuration.AUTH_VERSION
 import no.bryggerkonkurranse.configuration.COMPETITIONS_API_PATH
-import no.bryggerkonkurranse.model.BeerEntryDetails
 import no.bryggerkonkurranse.configuration.SessionUser
+import no.bryggerkonkurranse.model.BeerEntryDetails
 import no.bryggerkonkurranse.model.BeerEntryWrite
 import no.bryggerkonkurranse.service.BeerEntryCreationService
 import no.bryggerkonkurranse.service.BeerEntryDeletionService
@@ -47,7 +47,8 @@ class BeerEntryResource(
         @PathVariable entryId: UUID,
         authentication: Authentication,
         @Valid @RequestBody body: BeerEntryWrite,
-    ): BeerEntryDetails = entryUpdates.update(competitionId = competitionId, brewerId = authentication.userId, entryId = entryId, body = body)
+    ): BeerEntryDetails =
+        entryUpdates.update(competitionId = competitionId, brewerId = authentication.userId, entryId = entryId, body = body)
 
     @DeleteMapping("/{entryId}")
     @Operation(summary = "Delete a beer entry")

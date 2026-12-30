@@ -11,8 +11,8 @@ import no.bryggerkonkurranse.model.OrganizationRole
 import no.bryggerkonkurranse.model.Profile
 import no.bryggerkonkurranse.model.ProfileFields
 import no.bryggerkonkurranse.repository.UserRepository
-import no.bryggerkonkurranse.service.AuthenticatedUserService
 import no.bryggerkonkurranse.service.AccountProfileUpdateService
+import no.bryggerkonkurranse.service.AuthenticatedUserService
 import no.bryggerkonkurranse.service.CurrentUserProfileService
 import org.springframework.http.HttpStatus
 import org.springframework.security.core.Authentication
@@ -45,8 +45,7 @@ class AuthResource(
     @Operation(summary = "Hent profilen til den innloggede brukeren")
     @GetMapping("/me")
     @Transactional(readOnly = true)
-    fun profile(authentication: Authentication): Profile =
-        currentUserProfile.profile(authenticatedUser.requireUser(authentication))
+    fun profile(authentication: Authentication): Profile = currentUserProfile.profile(authenticatedUser.requireUser(authentication))
 
     @Operation(summary = "Lagre en komplett brukerprofil for den innloggede brukeren")
     @PutMapping("/me")

@@ -1,8 +1,8 @@
 package no.bryggerkonkurranse.service
 
-import no.bryggerkonkurranse.mapper.toEntity
 import no.bryggerkonkurranse.entity.StyleGuideline
 import no.bryggerkonkurranse.entity.StyleGuidelineVersion
+import no.bryggerkonkurranse.mapper.toEntity
 import no.bryggerkonkurranse.model.BeerStyleData
 import no.bryggerkonkurranse.model.StyleCategoryData
 import no.bryggerkonkurranse.model.StyleEntryField

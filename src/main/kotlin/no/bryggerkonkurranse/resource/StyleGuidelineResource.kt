@@ -64,6 +64,4 @@ class StyleGuidelineResource(
     fun deleteStyleGuideline(
         @PathVariable guidelineId: UUID,
     ) = guidelines.deleteGuideline(guidelineId)
-
-
 }

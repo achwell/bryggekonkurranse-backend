@@ -17,9 +17,10 @@ class CompetitionStatusPolicyTest {
     fun `does not allow returning to planning after entries exist`() {
         val competitionId = UUID.randomUUID()
         val competition = competition(competitionId, CompetitionStatus.REGISTRATION)
-        val entries = mockk<BeerEntryRepository> {
-            every { existsByCompetitionId(competitionId) } returns true
-        }
+        val entries =
+            mockk<BeerEntryRepository> {
+                every { existsByCompetitionId(competitionId) } returns true
+            }
         val policy = CompetitionStatusPolicy(entries, mockk())
 
         assertFalse(policy.canTransition(competition, CompetitionStatus.PLANNING))
@@ -42,9 +43,10 @@ class CompetitionStatusPolicyTest {
     fun `does not start judging before flights are ready`() {
         val competitionId = UUID.randomUUID()
         val competition = competition(competitionId, CompetitionStatus.REGISTRATION)
-        val progress = mockk<JudgingProgressRepository> {
-            every { readyForJudging(competitionId) } returns false
-        }
+        val progress =
+            mockk<JudgingProgressRepository> {
+                every { readyForJudging(competitionId) } returns false
+            }
         val policy = CompetitionStatusPolicy(mockk(), progress)
 
         assertFalse(policy.canTransition(competition, CompetitionStatus.JUDGING))
@@ -54,18 +56,21 @@ class CompetitionStatusPolicyTest {
     fun `starts judging when flights exist and every entry is placed`() {
         val competitionId = UUID.randomUUID()
         val competition = competition(competitionId, CompetitionStatus.REGISTRATION)
-        val progress = mockk<JudgingProgressRepository> {
-            every { readyForJudging(competitionId) } returns true
-        }
+        val progress =
+            mockk<JudgingProgressRepository> {
+                every { readyForJudging(competitionId) } returns true
+            }
         val policy = CompetitionStatusPolicy(mockk(), progress)
 
         assertTrue(policy.canTransition(competition, CompetitionStatus.JUDGING))
     }
 
-    private fun competition(id: UUID, status: CompetitionStatus) =
-        mockk<Competition> {
-            every { this@mockk.id } returns id
-            every { this@mockk.status } returns status
-            every { registrationDeadline } returns null
-        }
+    private fun competition(
+        id: UUID,
+        status: CompetitionStatus,
+    ) = mockk<Competition> {
+        every { this@mockk.id } returns id
+        every { this@mockk.status } returns status
+        every { registrationDeadline } returns null
+    }
 }

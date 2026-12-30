@@ -4,8 +4,8 @@ import no.bryggerkonkurranse.repository.LocalAccountRepository
 import no.bryggerkonkurranse.util.credentialDigest
 import no.bryggerkonkurranse.util.normalizeEmail
 import org.springframework.security.authentication.DisabledException
-import org.springframework.security.core.userdetails.UserDetailsService
 import org.springframework.security.core.userdetails.UserDetails
+import org.springframework.security.core.userdetails.UserDetailsService
 import org.springframework.security.core.userdetails.UsernameNotFoundException
 import org.springframework.stereotype.Service
 

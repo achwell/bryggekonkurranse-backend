@@ -6,8 +6,8 @@ import io.mockk.verify
 import no.bryggerkonkurranse.configuration.STYLE_GUIDELINES_API_PATH
 import no.bryggerkonkurranse.model.StyleVersionDetails
 import no.bryggerkonkurranse.model.StyleVersionWrite
-import no.bryggerkonkurranse.service.StyleGuidelineVersionService
 import no.bryggerkonkurranse.service.StyleGuidelineVersionQueryService
+import no.bryggerkonkurranse.service.StyleGuidelineVersionService
 import no.bryggerkonkurranse.service.StyleGuidelineVersionUpdateService
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -22,9 +22,10 @@ class StyleGuidelineVersionResourceTest {
         val versionId = UUID.randomUUID()
         val body = StyleVersionWrite(label = "2026", categories = emptyList())
         val saved = mockk<StyleVersionDetails>()
-        val updates = mockk<StyleGuidelineVersionUpdateService> {
-            every { update(guidelineId, versionId, body, "\"tag\"") } returns saved
-        }
+        val updates =
+            mockk<StyleGuidelineVersionUpdateService> {
+                every { update(guidelineId, versionId, body, "\"tag\"") } returns saved
+            }
         val resource =
             StyleGuidelineVersionResource(
                 versions = mockk(),
@@ -42,9 +43,10 @@ class StyleGuidelineVersionResourceTest {
         val guidelineId = UUID.randomUUID()
         val body = StyleVersionWrite(label = "2026", categories = emptyList())
         val saved = mockk<StyleVersionDetails>()
-        val versions = mockk<StyleGuidelineVersionService> {
-            every { createVersion(guidelineId, body) } returns saved
-        }
+        val versions =
+            mockk<StyleGuidelineVersionService> {
+                every { createVersion(guidelineId, body) } returns saved
+            }
         val resource =
             StyleGuidelineVersionResource(
                 versions = versions,
@@ -62,10 +64,11 @@ class StyleGuidelineVersionResourceTest {
         val guidelineId = UUID.randomUUID()
         val versionId = UUID.randomUUID()
         val version = mockk<StyleVersionDetails>()
-        val queries = mockk<StyleGuidelineVersionQueryService> {
-            every { getVersion(guidelineId, versionId) } returns version
-            every { versionTag(version) } returns "\"version-tag\""
-        }
+        val queries =
+            mockk<StyleGuidelineVersionQueryService> {
+                every { getVersion(guidelineId, versionId) } returns version
+                every { versionTag(version) } returns "\"version-tag\""
+            }
         val resource =
             StyleGuidelineVersionResource(
                 versions = mockk(),

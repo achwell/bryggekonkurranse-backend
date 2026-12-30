@@ -14,9 +14,10 @@ class StyleGuidelineVersionQueryServiceTest {
     @Test
     fun `checks whether a version label is already used by the requested guideline`() {
         val guidelineId = UUID.randomUUID()
-        val versions = mockk<StyleGuidelineVersionRepository> {
-            every { existsByGuidelineIdAndLabel(guidelineId, "2026") } returns true
-        }
+        val versions =
+            mockk<StyleGuidelineVersionRepository> {
+                every { existsByGuidelineIdAndLabel(guidelineId, "2026") } returns true
+            }
         val service =
             StyleGuidelineVersionQueryService(
                 versions,

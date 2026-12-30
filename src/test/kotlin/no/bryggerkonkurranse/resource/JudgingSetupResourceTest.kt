@@ -20,15 +20,17 @@ class JudgingSetupResourceTest {
         val siteId = UUID.randomUUID()
         val request = JudgingSiteWrite("Room 1", listOf(UUID.randomUUID()))
         val expected = JudgingSite(siteId, UUID.randomUUID(), 1, request.name, request.judgeIds)
-        val sites = mockk<JudgingSiteService> {
-            every { updateSite(competitionId, actorId, siteId, request) } returns expected
-        }
+        val sites =
+            mockk<JudgingSiteService> {
+                every { updateSite(competitionId, actorId, siteId, request) } returns expected
+            }
         val resource = JudgingSetupResource(sites)
-        val authentication = UsernamePasswordAuthenticationToken(
-            SessionUser(actorId, "judge@example.test", "password", "stamp", emptyList()),
-            null,
-            emptyList(),
-        )
+        val authentication =
+            UsernamePasswordAuthenticationToken(
+                SessionUser(actorId, "judge@example.test", "password", "stamp", emptyList()),
+                null,
+                emptyList(),
+            )
 
         val result = resource.updateJudgingSite(competitionId, siteId, authentication, request)
 

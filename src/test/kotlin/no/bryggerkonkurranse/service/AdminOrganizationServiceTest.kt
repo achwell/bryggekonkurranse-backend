@@ -22,9 +22,10 @@ class AdminOrganizationServiceTest {
         val id = UUID.randomUUID()
         val saved = organization(id = id, name = "Example")
         val input = slot<Organization>()
-        val repository = mockk<OrganizationRepository> {
-            every { saveAndFlush(capture(input)) } returns saved
-        }
+        val repository =
+            mockk<OrganizationRepository> {
+                every { saveAndFlush(capture(input)) } returns saved
+            }
         val service = AdminOrganizationService(repository)
 
         (val id1 = id, val name) = service.create(OrganizationWrite(" Example ", "123456789", "logo"))
@@ -38,14 +39,16 @@ class AdminOrganizationServiceTest {
 
     @Test
     fun `converts duplicate organization data into conflict`() {
-        val repository = mockk<OrganizationRepository> {
-            every { saveAndFlush(any<Organization>()) } throws DataIntegrityViolationException("duplicate")
-        }
+        val repository =
+            mockk<OrganizationRepository> {
+                every { saveAndFlush(any<Organization>()) } throws DataIntegrityViolationException("duplicate")
+            }
         val service = AdminOrganizationService(repository)
 
-        val exception = assertThrows(ResponseStatusException::class.java) {
-            service.create(OrganizationWrite("Example", "123456789"))
-        }
+        val exception =
+            assertThrows(ResponseStatusException::class.java) {
+                service.create(OrganizationWrite("Example", "123456789"))
+            }
 
         assertEquals(HttpStatus.CONFLICT, HttpStatus.valueOf(exception.statusCode.value()))
     }
@@ -54,10 +57,11 @@ class AdminOrganizationServiceTest {
     fun `converts deletion constraint into conflict`() {
         val id = UUID.randomUUID()
         val organization = organization(id = id, name = "Used")
-        val repository = mockk<OrganizationRepository> {
-            every { findById(id) } returns Optional.of(organization)
-            every { delete(organization) } throws DataIntegrityViolationException("in use")
-        }
+        val repository =
+            mockk<OrganizationRepository> {
+                every { findById(id) } returns Optional.of(organization)
+                every { delete(organization) } throws DataIntegrityViolationException("in use")
+            }
         val service = AdminOrganizationService(repository)
 
         val exception = assertThrows(ResponseStatusException::class.java) { service.delete(id) }
@@ -66,7 +70,10 @@ class AdminOrganizationServiceTest {
         verify(exactly = 0) { repository.flush() }
     }
 
-    private fun organization(id: UUID, name: String): Organization =
+    private fun organization(
+        id: UUID,
+        name: String,
+    ): Organization =
         mockk {
             every { this@mockk.id } returns id
             every { this@mockk.name } returns name

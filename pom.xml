@@ -239,6 +239,9 @@
     <profiles>
         <profile>
             <id>ktlint</id>
+            <activation>
+                <activeByDefault>true</activeByDefault>
+            </activation>
             <build>
                 <plugins>
                     <plugin>

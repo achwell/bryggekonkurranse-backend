@@ -85,7 +85,9 @@ internal object BjcpStyleCatalogParser {
                     current = SourceStyle(code, name).also(category.styles::add)
                 }
 
-                else -> current?.text?.add(line)
+                else -> {
+                    current?.text?.add(line)
+                }
             }
         }
         require(categories.firstOrNull()?.number == 1 && categories.all { it.styles.isNotEmpty() })
@@ -97,7 +99,10 @@ internal object BjcpStyleCatalogParser {
                     StyleCategoryData(
                         number = number,
                         name = name,
-                        styles = styles.map { (val code, val name1 = name, val text1 = text) -> BjcpStyleBlockParser.parse(code, name1, text1) },
+                        styles =
+                            styles.map { (val code, val name1 = name, val text1 = text) ->
+                                BjcpStyleBlockParser.parse(code, name1, text1)
+                            },
                     )
                 },
         )

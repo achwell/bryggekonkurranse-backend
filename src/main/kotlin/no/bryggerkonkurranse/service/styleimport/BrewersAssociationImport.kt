@@ -5,6 +5,7 @@ import no.bryggerkonkurranse.model.StyleCategoryData
 import no.bryggerkonkurranse.model.StyleVersionWrite
 
 private val contentsEntry = Regex("""^(.+?)\s*\.{3,}\s*\d+$""")
+
 private data class BaCategory(
     val name: String,
     val styles: MutableList<BeerStyleData> = mutableListOf(),
@@ -44,7 +45,12 @@ internal fun brewersAssociation(text: String): StyleVersionWrite {
         } else if (name !in setOf("Ale Styles", "Lager Styles", "Hybrid/Mixed Lagers or Ales")) {
             val styles = requireNotNull(groups.lastOrNull()).styles
             val stop = located.getOrNull(index + 1)?.second ?: body.size
-            styles += BrewersAssociationStyleParser.parse("S" + (styles.size + 1).toString().padStart(2, '0'), name, body.subList(start + count, stop))
+            styles +=
+                BrewersAssociationStyleParser.parse(
+                    "S" + (styles.size + 1).toString().padStart(2, '0'),
+                    name,
+                    body.subList(start + count, stop),
+                )
         }
     }
     require(groups.isNotEmpty() && groups.all { it.styles.isNotEmpty() })

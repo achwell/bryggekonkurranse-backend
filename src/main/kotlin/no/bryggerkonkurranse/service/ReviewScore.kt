@@ -1,6 +1,8 @@
 package no.bryggerkonkurranse.service
 
-internal class ReviewScore(scores: List<Int>) : Comparable<ReviewScore> {
+internal class ReviewScore(
+    scores: List<Int>,
+) : Comparable<ReviewScore> {
     val count: Int = scores.size
     private val total: Long = scores.sumOf(Int::toLong)
 

@@ -9,8 +9,7 @@ import java.util.HexFormat
 class StyleVersionFingerprint(
     private val json: ObjectMapper,
 ) {
-    fun digest(value: Any): String =
-        HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(json.writeValueAsBytes(value)))
+    fun digest(value: Any): String = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(json.writeValueAsBytes(value)))
 
     fun entityTag(value: Any): String = "\"${digest(value)}\""
 }

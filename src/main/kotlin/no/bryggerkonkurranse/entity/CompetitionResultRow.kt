@@ -16,8 +16,8 @@ import jakarta.persistence.ManyToOne
 import jakarta.persistence.OrderColumn
 import jakarta.persistence.Table
 import no.bryggerkonkurranse.model.JudgingStage
-import org.hibernate.annotations.JdbcTypeCode
 import org.hibernate.annotations.BatchSize
+import org.hibernate.annotations.JdbcTypeCode
 import org.hibernate.annotations.OnDelete
 import org.hibernate.annotations.OnDeleteAction
 import org.hibernate.type.SqlTypes

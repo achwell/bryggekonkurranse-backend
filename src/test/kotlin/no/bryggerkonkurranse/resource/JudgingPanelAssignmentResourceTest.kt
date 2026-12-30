@@ -17,9 +17,10 @@ class JudgingPanelAssignmentResourceTest {
         val roundId = UUID.randomUUID()
         val panelId = UUID.randomUUID()
         val actorId = UUID.randomUUID()
-        val assignments = mockk<JudgingPanelAssignmentService> {
-            every { assignPanel(competitionId, actorId, roundId, panelId) } returns Unit
-        }
+        val assignments =
+            mockk<JudgingPanelAssignmentService> {
+                every { assignPanel(competitionId, actorId, roundId, panelId) } returns Unit
+            }
         val resource = JudgingPanelAssignmentResource(assignments)
         val authentication =
             UsernamePasswordAuthenticationToken(

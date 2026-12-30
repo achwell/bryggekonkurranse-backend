@@ -29,12 +29,13 @@ class StyleGuidelineImportService(
         positionalCodes: Boolean,
         resolution: StyleImportResolution?,
     ): StyleVersionDetails {
-        (val merged, val revision) = reviewImport(
-            guidelineId = guidelineId,
-            body = body,
-            positionalCodes = positionalCodes,
-            choices = resolution?.choices.orEmpty(),
-        )
+        (val merged, val revision) =
+            reviewImport(
+                guidelineId = guidelineId,
+                body = body,
+                positionalCodes = positionalCodes,
+                choices = resolution?.choices.orEmpty(),
+            )
         val conflictKeys = merged.conflicts.map { it.key }.toSet()
         if (resolution?.choices.orEmpty().keys != conflictKeys || (resolution != null && resolution.revision != revision)) {
             throw ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, backendText("backendStyleImportReviewRequired"))

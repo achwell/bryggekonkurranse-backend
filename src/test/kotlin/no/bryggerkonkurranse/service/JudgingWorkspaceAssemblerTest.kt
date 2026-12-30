@@ -31,9 +31,10 @@ class JudgingWorkspaceAssemblerTest {
     fun `filters inactive judges and disables disqualification once judging has started`() {
         val activeJudge = judge(active = true)
         val inactiveJudge = judge(active = false)
-        val competition = Competition(organizer = null, name = "Competition", eventDate = null, description = null).apply {
-            judgingStarted = true
-        }
+        val competition =
+            Competition(organizer = null, name = "Competition", eventDate = null, description = null).apply {
+                judgingStarted = true
+            }
 
         (val judges, val disqualificationAllowed) = assemble(competition = competition, judges = listOf(activeJudge, inactiveJudge))
 
@@ -46,17 +47,16 @@ class JudgingWorkspaceAssemblerTest {
         sites: List<JudgingSite> = emptyList(),
         rounds: List<JudgingRound> = emptyList(),
         judges: List<User> = emptyList(),
-    ) =
-        JudgingWorkspaceAssembler.assemble(
-            competition = competition,
-            sites = sites,
-            rounds = rounds,
-            entries = emptyList(),
-            judges = judges,
-            assignments = emptyList(),
-            judgeNumbers = emptyMap(),
-            panels = emptyList(),
-        )
+    ) = JudgingWorkspaceAssembler.assemble(
+        competition = competition,
+        sites = sites,
+        rounds = rounds,
+        entries = emptyList(),
+        judges = judges,
+        assignments = emptyList(),
+        judgeNumbers = emptyMap(),
+        panels = emptyList(),
+    )
 
     private fun site(name: String) = JudgingSite(UUID.randomUUID(), UUID.randomUUID(), 1, name, emptyList())
 

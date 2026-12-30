@@ -25,12 +25,14 @@ class StyleGuidelineVersionServiceTest {
         val versionId = UUID.randomUUID()
         val guideline = mockk<StyleGuideline>()
         val version = mockk<StyleGuidelineVersion>()
-        val guidelines = mockk<StyleGuidelineRepository> {
-            every { lockById(guidelineId) } returns guideline
-        }
-        val versions = mockk<StyleGuidelineVersionRepository> {
-            every { findByGuidelineIdAndId(guidelineId, versionId) } returns version
-        }
+        val guidelines =
+            mockk<StyleGuidelineRepository> {
+                every { lockById(guidelineId) } returns guideline
+            }
+        val versions =
+            mockk<StyleGuidelineVersionRepository> {
+                every { findByGuidelineIdAndId(guidelineId, versionId) } returns version
+            }
         val settings = mockk<StyleGuidelineSettingsRepository>(relaxed = true)
         val service = service(guidelines, versions, settings)
 
@@ -42,21 +44,24 @@ class StyleGuidelineVersionServiceTest {
     @Test
     fun `rejects duplicate category numbers before saving a version`() {
         val guidelineId = UUID.randomUUID()
-        val guideline = mockk<StyleGuideline> {
-            every { id } returns guidelineId
-        }
-        val guidelines = mockk<StyleGuidelineRepository> {
-            every { lockById(guidelineId) } returns guideline
-        }
+        val guideline =
+            mockk<StyleGuideline> {
+                every { id } returns guidelineId
+            }
+        val guidelines =
+            mockk<StyleGuidelineRepository> {
+                every { lockById(guidelineId) } returns guideline
+            }
         val versions = mockk<StyleGuidelineVersionRepository>(relaxed = true)
         val service = service(guidelines, versions, mockk(relaxed = true))
         val body =
             StyleVersionWrite(
                 label = "2026",
-                categories = listOf(
-                    StyleCategoryData(number = 1, name = "First", styles = emptyList()),
-                    StyleCategoryData(number = 1, name = "Duplicate", styles = emptyList()),
-                ),
+                categories =
+                    listOf(
+                        StyleCategoryData(number = 1, name = "First", styles = emptyList()),
+                        StyleCategoryData(number = 1, name = "Duplicate", styles = emptyList()),
+                    ),
             )
 
         val failure = assertThrows(ResponseStatusException::class.java) { service.createVersion(guidelineId, body) }
@@ -69,12 +74,11 @@ class StyleGuidelineVersionServiceTest {
         guidelines: StyleGuidelineRepository,
         versions: StyleGuidelineVersionRepository,
         settings: StyleGuidelineSettingsRepository,
-    ) =
-        StyleGuidelineVersionService(
-            guidelines = guidelines,
-            versions = versions,
-            settings = settings,
-            sources = mockk<StyleVersionSourceRepository>(relaxed = true),
-            validator = StyleGuidelineVersionValidator(),
-        )
+    ) = StyleGuidelineVersionService(
+        guidelines = guidelines,
+        versions = versions,
+        settings = settings,
+        sources = mockk<StyleVersionSourceRepository>(relaxed = true),
+        validator = StyleGuidelineVersionValidator(),
+    )
 }

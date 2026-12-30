@@ -10,7 +10,8 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource
 import java.util.UUID
 
 class JudgingProgressRepositoryTest {
-    private val jdbc = JdbcTemplate(DriverManagerDataSource("jdbc:h2:mem:judging-progress-${UUID.randomUUID()};DB_CLOSE_DELAY=-1", "sa", ""))
+    private val jdbc =
+        JdbcTemplate(DriverManagerDataSource("jdbc:h2:mem:judging-progress-${UUID.randomUUID()};DB_CLOSE_DELAY=-1", "sa", ""))
     private val repository = JudgingProgressRepository(jdbc)
 
     @BeforeEach
@@ -34,13 +35,30 @@ class JudgingProgressRepositoryTest {
         jdbc.update("INSERT INTO judging_rounds (id, site_id) VALUES (?, ?)", UUID.randomUUID().toString(), siteId.toString())
         val placedEntryId = UUID.randomUUID()
         val unplacedEntryId = UUID.randomUUID()
-        jdbc.update("INSERT INTO beer_entries (id, competition_id) VALUES (?, ?), (?, ?)", placedEntryId.toString(), ready.toString(), unplacedEntryId.toString(), ready.toString())
-        jdbc.update("INSERT INTO judging_round_entries (competition_id, entry_id) VALUES (?, ?)", ready.toString(), placedEntryId.toString())
+        jdbc
+            .update(
+                "INSERT INTO beer_entries (id, competition_id) VALUES (?, ?), (?, ?)",
+                placedEntryId.toString(),
+                ready.toString(),
+                unplacedEntryId.toString(),
+                ready.toString(),
+            )
+        jdbc
+            .update(
+                "INSERT INTO judging_round_entries (competition_id, entry_id) VALUES (?, ?)",
+                ready.toString(),
+                placedEntryId.toString(),
+            )
 
         assertFalse(repository.readyForJudging(ready))
         assertEquals(emptySet<UUID>(), repository.competitionsReadyForJudging(setOf(withoutFlights)))
 
-        jdbc.update("INSERT INTO judging_round_entries (competition_id, entry_id) VALUES (?, ?)", ready.toString(), unplacedEntryId.toString())
+        jdbc
+            .update(
+                "INSERT INTO judging_round_entries (competition_id, entry_id) VALUES (?, ?)",
+                ready.toString(),
+                unplacedEntryId.toString(),
+            )
 
         assertTrue(repository.readyForJudging(ready))
         assertEquals(setOf(ready), repository.competitionsReadyForJudging(setOf(withoutFlights, ready)))

@@ -13,8 +13,9 @@ internal object JudgeSheetScoring {
         requiresDeduction: Boolean = true,
     ): Int {
         val label = backendText(labelKey).lowercase(java.util.Locale.ROOT)
-        val score = criterion.score?.let(::wholeScore)
-            ?: throw invalidSheet(backendText("backendCriterionScoreRequired", "criterion" to label))
+        val score =
+            criterion.score?.let(::wholeScore)
+                ?: throw invalidSheet(backendText("backendCriterionScoreRequired", "criterion" to label))
         if (score !in 0..maximum) {
             throw invalidSheet(backendText("backendCriterionScoreRange", "maximum" to maximum.toString(), "criterion" to label))
         }

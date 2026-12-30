@@ -30,9 +30,10 @@ class JudgeAssignmentResourceTest {
         val competitionId = UUID.randomUUID()
         val judgeId = UUID.randomUUID()
         val assignments = listOf(mockk<JudgeAssignment>())
-        val queries = mockk<JudgeAssignmentQueryService> {
-            every { assignedBeers(competitionId, judgeId) } returns assignments
-        }
+        val queries =
+            mockk<JudgeAssignmentQueryService> {
+                every { assignedBeers(competitionId, judgeId) } returns assignments
+            }
         val resource = resource(queries = queries)
 
         val response = resource.listJudgeAssignments(competitionId, authentication(judgeId))
@@ -48,20 +49,22 @@ class JudgeAssignmentResourceTest {
         val judgeId = UUID.randomUUID()
         val page = PagedList<JudgeAssignment>(emptyList(), page = 2, size = 10, totalItems = 0, totalPages = 0)
         val querySlot = slot<ListPageQuery>()
-        val queries = mockk<JudgeAssignmentQueryService> {
-            every { assignedBeersPage(competitionId, judgeId, capture(querySlot)) } returns page
-        }
+        val queries =
+            mockk<JudgeAssignmentQueryService> {
+                every { assignedBeersPage(competitionId, judgeId, capture(querySlot)) } returns page
+            }
         val resource = resource(queries = queries)
 
-        val response = resource.listJudgeAssignmentsPage(
-            competitionId = competitionId,
-            authentication = authentication(judgeId),
-            page = 2,
-            size = 10,
-            sort = "score",
-            direction = "desc",
-            search = "IPA",
-        )
+        val response =
+            resource.listJudgeAssignmentsPage(
+                competitionId = competitionId,
+                authentication = authentication(judgeId),
+                page = 2,
+                size = 10,
+                sort = "score",
+                direction = "desc",
+                search = "IPA",
+            )
 
         assertSame(page, response.body)
         assertEquals(ListPageQuery(2, 10, "score", "desc", "IPA"), querySlot.captured)
@@ -75,9 +78,10 @@ class JudgeAssignmentResourceTest {
         val judgeId = UUID.randomUUID()
         val body = JudgeReviewWrite(score = 42.0)
         val updated = mockk<JudgeAssignment>()
-        val reviews = mockk<JudgeReviewService> {
-            every { review(competitionId, judgeId, assignmentId, body) } returns updated
-        }
+        val reviews =
+            mockk<JudgeReviewService> {
+                every { review(competitionId, judgeId, assignmentId, body) } returns updated
+            }
         val resource = resource(reviews = reviews)
 
         val response = resource.saveJudgeReview(competitionId, assignmentId, authentication(judgeId), body)
@@ -92,9 +96,10 @@ class JudgeAssignmentResourceTest {
         val assignmentId = UUID.randomUUID()
         val judgeId = UUID.randomUUID()
         val body = DisqualificationWrite("reason")
-        val disqualifications = mockk<JudgeDisqualificationService> {
-            every { disqualify(competitionId, judgeId, assignmentId, body) } returns Unit
-        }
+        val disqualifications =
+            mockk<JudgeDisqualificationService> {
+                every { disqualify(competitionId, judgeId, assignmentId, body) } returns Unit
+            }
         val resource = resource(disqualifications = disqualifications)
 
         resource.disqualifyAssignedEntry(competitionId, assignmentId, authentication(judgeId), body)
@@ -104,16 +109,45 @@ class JudgeAssignmentResourceTest {
 
     @Test
     fun `resource keeps existing base and endpoint routes`() {
-        val base = JudgeAssignmentResource::class.java.getAnnotation(RequestMapping::class.java).value.single()
+        val base =
+            JudgeAssignmentResource::class.java
+                .getAnnotation(RequestMapping::class.java)
+                .value
+                .single()
         val methods = JudgeAssignmentResource::class.java.declaredMethods.associateBy { it.name }
 
         assertEquals("$COMPETITIONS_API_PATH/{competitionId}", base)
-        assertEquals("/judge-assignments", methods.getValue("listJudgeAssignments").getAnnotation(GetMapping::class.java).value.single())
-        assertEquals("/judge-assignments/page", methods.getValue("listJudgeAssignmentsPage").getAnnotation(GetMapping::class.java).value.single())
-        assertEquals("/judge-assignments/{assignmentId}", methods.getValue("saveJudgeReview").getAnnotation(PutMapping::class.java).value.single())
+        assertEquals(
+            "/judge-assignments",
+            methods
+                .getValue("listJudgeAssignments")
+                .getAnnotation(GetMapping::class.java)
+                .value
+                .single(),
+        )
+        assertEquals(
+            "/judge-assignments/page",
+            methods
+                .getValue("listJudgeAssignmentsPage")
+                .getAnnotation(GetMapping::class.java)
+                .value
+                .single(),
+        )
+        assertEquals(
+            "/judge-assignments/{assignmentId}",
+            methods
+                .getValue("saveJudgeReview")
+                .getAnnotation(PutMapping::class.java)
+                .value
+                .single(),
+        )
         assertEquals(
             "/judge-assignments/{assignmentId}/disqualification",
-            methods.getValue("disqualifyAssignedEntry").getAnnotation(PutMapping::class.java).value.single(),
+            methods
+                .getValue("disqualifyAssignedEntry")
+                .getAnnotation(PutMapping::class.java)
+                .value
+                .single(),
         )
     }
 
@@ -124,9 +158,10 @@ class JudgeAssignmentResourceTest {
     ) = JudgeAssignmentResource(reviews, queries, disqualifications)
 
     private fun authentication(judgeId: UUID): Authentication {
-        val sessionUser = mockk<SessionUser> {
-            every { this@mockk.userId } returns judgeId
-        }
+        val sessionUser =
+            mockk<SessionUser> {
+                every { this@mockk.userId } returns judgeId
+            }
         return mockk {
             every { this@mockk.principal } returns sessionUser
         }

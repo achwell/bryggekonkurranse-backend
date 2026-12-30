@@ -5,11 +5,11 @@ import io.swagger.v3.oas.annotations.tags.Tag
 import no.bryggerkonkurranse.configuration.AUTH_VERSION
 import no.bryggerkonkurranse.configuration.COMPETITIONS_API_PATH
 import no.bryggerkonkurranse.configuration.SessionUser
-import no.bryggerkonkurranse.model.PublishedCompetitionResults
 import no.bryggerkonkurranse.model.PagedList
+import no.bryggerkonkurranse.model.PublishedCompetitionResults
 import no.bryggerkonkurranse.model.RankedBeerResult
-import no.bryggerkonkurranse.service.PublishedCompetitionResultsService
 import no.bryggerkonkurranse.service.PublishedCompetitionResultsPageService
+import no.bryggerkonkurranse.service.PublishedCompetitionResultsService
 import no.bryggerkonkurranse.service.PublishedCompetitionRoundResultsPageService
 import org.springframework.http.CacheControl
 import org.springframework.http.ResponseEntity
@@ -39,7 +39,10 @@ class CompetitionResultsResource(
         ResponseEntity
             .ok()
             .cacheControl(CacheControl.noStore())
-            .body(publishedResults.getPublished(competitionId = competitionId, actorId = authentication.userId, includeResults = includeResults))
+            .body(
+                publishedResults
+                    .getPublished(competitionId = competitionId, actorId = authentication.userId, includeResults = includeResults),
+            )
 
     @GetMapping("/page")
     @Operation(summary = "Get a database page of published competition results")
@@ -69,7 +72,8 @@ class CompetitionResultsResource(
         @RequestParam(defaultValue = "asc") direction: String,
     ): ResponseEntity<PagedList<RankedBeerResult>> =
         ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(
-            publishedRoundResultPages.getPublishedRoundPage(competitionId, roundId, authentication.userId, page, size, search, sort, direction),
+            publishedRoundResultPages
+                .getPublishedRoundPage(competitionId, roundId, authentication.userId, page, size, search, sort, direction),
         )
 
     private val Authentication.userId: UUID

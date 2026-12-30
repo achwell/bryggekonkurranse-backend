@@ -23,20 +23,23 @@ class BeerEntryCreationServiceTest {
         val brewerId = UUID.randomUUID()
         val competition = mockk<Competition>()
         val brewer = mockk<User>()
-        val rounds = mockk<JudgingRoundDetailsRepository> {
-            every { rounds(competitionId, includePanelMembers = false) } returns emptyList()
-        }
-        val registration = mockk<BeerEntryRegistrationPolicy> {
-            every { requireEntriesCanBeCreated(competition, emptyList()) } throws ResponseStatusException(HttpStatus.CONFLICT)
-        }
+        val rounds =
+            mockk<JudgingRoundDetailsRepository> {
+                every { rounds(competitionId, includePanelMembers = false) } returns emptyList()
+            }
+        val registration =
+            mockk<BeerEntryRegistrationPolicy> {
+                every { requireEntriesCanBeCreated(competition, emptyList()) } throws ResponseStatusException(HttpStatus.CONFLICT)
+            }
         val styles = mockk<BeerEntryStyleService>()
         val entries = mockk<BeerEntryRepository>(relaxed = true)
         val service =
             BeerEntryCreationService(
                 entries = entries,
-                commandAccess = mockk {
-                    every { requireWritableContext(competitionId, brewerId) } returns BeerEntryCommandContext(brewer, competition)
-                },
+                commandAccess =
+                    mockk {
+                        every { requireWritableContext(competitionId, brewerId) } returns BeerEntryCommandContext(brewer, competition)
+                    },
                 entryStyles = styles,
                 submissions = mockk(),
                 measurements = mockk(),

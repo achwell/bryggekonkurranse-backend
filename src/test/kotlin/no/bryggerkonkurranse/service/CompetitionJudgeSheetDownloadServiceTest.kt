@@ -20,27 +20,32 @@ class CompetitionJudgeSheetDownloadServiceTest {
     fun `includes only non disqualified rows with sheets ordered by placing`() {
         val competitionId = UUID.randomUUID()
         val actorId = UUID.randomUUID()
-        val competition = mockk<Competition> {
-            every { name } returns "Competition"
-            every { showJudgeNames } returns true
-        }
+        val competition =
+            mockk<Competition> {
+                every { name } returns "Competition"
+                every { showJudgeNames } returns true
+            }
         val first = row(placing = 1, hasSheet = true)
         val second = row(placing = 2, hasSheet = true)
         val withoutSheet = row(placing = 3, hasSheet = false)
         val disqualified = row(placing = 4, hasSheet = true, disqualified = true)
-        val publication = mockk<CompetitionResultPublication> {
-            every { rows } returns mutableListOf(second, disqualified, withoutSheet, first)
-        }
-        val access = mockk<CompetitionAccessService> {
-            every { manageableCompetition(competitionId, actorId, false) } returns competition
-        }
-        val publications = mockk<CompetitionResultRepository> {
-            every { findWithRowsByCompetitionId(competitionId) } returns publication
-        }
+        val publication =
+            mockk<CompetitionResultPublication> {
+                every { rows } returns mutableListOf(second, disqualified, withoutSheet, first)
+            }
+        val access =
+            mockk<CompetitionAccessService> {
+                every { manageableCompetition(competitionId, actorId, false) } returns competition
+            }
+        val publications =
+            mockk<CompetitionResultRepository> {
+                every { findWithRowsByCompetitionId(competitionId) } returns publication
+            }
         val groups = slot<List<JudgeSheetGroup>>()
-        val pdf = mockk<JudgeSheetPdf> {
-            every { render("Competition", capture(groups), Locale.ENGLISH) } returns byteArrayOf(1, 2, 3)
-        }
+        val pdf =
+            mockk<JudgeSheetPdf> {
+                every { render("Competition", capture(groups), Locale.ENGLISH) } returns byteArrayOf(1, 2, 3)
+            }
         val service = CompetitionJudgeSheetDownloadService(access, publications, pdf)
 
         val result = service.downloadCompetitionJudgeSheets(competitionId, actorId, Locale.ENGLISH)
@@ -51,7 +56,11 @@ class CompetitionJudgeSheetDownloadServiceTest {
         verify { access.manageableCompetition(competitionId, actorId, false) }
     }
 
-    private fun row(placing: Int, hasSheet: Boolean, disqualified: Boolean = false): CompetitionResultRow {
+    private fun row(
+        placing: Int,
+        hasSheet: Boolean,
+        disqualified: Boolean = false,
+    ): CompetitionResultRow {
         val row = mockk<CompetitionResultRow>()
         every { row.entryId } returns UUID.randomUUID()
         every { row.placing } returns placing

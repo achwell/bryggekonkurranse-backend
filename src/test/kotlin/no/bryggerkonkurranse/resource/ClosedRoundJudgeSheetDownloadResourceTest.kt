@@ -23,12 +23,14 @@ class ClosedRoundJudgeSheetDownloadResourceTest {
         val entryId = UUID.randomUUID()
         val actorId = UUID.randomUUID()
         val pdf = byteArrayOf(4, 5, 6)
-        val service = mockk<ClosedRoundJudgeSheetDownloadService> {
-            every { download(competitionId, roundId, entryId, actorId, Locale.ENGLISH) } returns pdf
-        }
+        val service =
+            mockk<ClosedRoundJudgeSheetDownloadService> {
+                every { download(competitionId, roundId, entryId, actorId, Locale.ENGLISH) } returns pdf
+            }
         val resource = ClosedRoundJudgeSheetDownloadResource(service)
 
-        val response = resource.downloadClosedRoundJudgeSheets(competitionId, roundId, entryId, authentication(actorId), "en", Locale.FRENCH)
+        val response =
+            resource.downloadClosedRoundJudgeSheets(competitionId, roundId, entryId, authentication(actorId), "en", Locale.FRENCH)
 
         assertArrayEquals(pdf, response.body)
         assertEquals(MediaType.APPLICATION_PDF, response.headers.contentType)
@@ -38,9 +40,10 @@ class ClosedRoundJudgeSheetDownloadResourceTest {
     }
 
     private fun authentication(userId: UUID): Authentication {
-        val sessionUser = mockk<SessionUser> {
-            every { this@mockk.userId } returns userId
-        }
+        val sessionUser =
+            mockk<SessionUser> {
+                every { this@mockk.userId } returns userId
+            }
         return mockk {
             every { this@mockk.principal } returns sessionUser
         }

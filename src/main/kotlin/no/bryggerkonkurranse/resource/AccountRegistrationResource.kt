@@ -25,14 +25,18 @@ class AccountRegistrationResource(
     @Operation(summary = "Opprett lokal konto med komplett brukerprofil")
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
-    fun register(@Validated(CompleteProfile::class) @RequestBody registration: Registration) {
+    fun register(
+        @Validated(CompleteProfile::class) @RequestBody registration: Registration,
+    ) {
         registrations.create(registration)
     }
 
     @Operation(summary = "Opprett organisasjon og administrator-konto")
     @PostMapping("/register-organization")
     @ResponseStatus(HttpStatus.CREATED)
-    fun registerOrganization(@Validated(CompleteProfile::class) @RequestBody registration: OrganizationRegistration) {
+    fun registerOrganization(
+        @Validated(CompleteProfile::class) @RequestBody registration: OrganizationRegistration,
+    ) {
         registrations.createOrganization(registration)
     }
 }

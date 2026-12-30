@@ -24,15 +24,21 @@ class StyleGuidelineVersionQueryService(
     fun summaries(guidelineId: UUID): List<StyleVersionSummary> {
         val defaultVersionId = settings.defaultVersionId(guidelineId)
         val originals = sources.originalVersionIds(guidelineId)
-        return versions.findAllByGuidelineIdOrderByLabelDesc(guidelineId)
+        return versions
+            .findAllByGuidelineIdOrderByLabelDesc(guidelineId)
             .map { it.toSummary(defaultVersionId, originals) }
             .sortedByDescending { it.isDefault }
     }
 
-    fun getVersion(guidelineId: UUID, versionId: UUID): StyleVersionDetails =
-        (versions.findByGuidelineIdAndId(guidelineId, versionId) ?: throw notFound()).toDetails()
+    fun getVersion(
+        guidelineId: UUID,
+        versionId: UUID,
+    ): StyleVersionDetails = (versions.findByGuidelineIdAndId(guidelineId, versionId) ?: throw notFound()).toDetails()
 
-    fun versionLabelExists(guidelineId: UUID, label: String): Boolean = versions.existsByGuidelineIdAndLabel(guidelineId, label)
+    fun versionLabelExists(
+        guidelineId: UUID,
+        label: String,
+    ): Boolean = versions.existsByGuidelineIdAndLabel(guidelineId, label)
 
     fun versionTag(version: StyleVersionDetails): String = fingerprint.entityTag(version)
 

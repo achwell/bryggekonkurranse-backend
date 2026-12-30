@@ -21,17 +21,21 @@ internal object JudgingWorkspaceMapper {
         round: JudgingRoundInfo?,
         ineligible: Boolean,
         judgeNumber: Int?,
-    ) =
-        OrganizerAssignment(
-            id = checkNotNull(assignment.id),
-            judge = judge(assignment.judge, judgeNumber),
-            ineligible = ineligible,
-            review =
-                assignment.score?.let {
-                    JudgeReview(score = it, feedback = assignment.feedback, sheet = assignment.sheet, date = assignment.sheet?.date ?: assignment.reviewDate)
-                },
-            round = round,
-        )
+    ) = OrganizerAssignment(
+        id = checkNotNull(assignment.id),
+        judge = judge(assignment.judge, judgeNumber),
+        ineligible = ineligible,
+        review =
+            assignment.score?.let {
+                JudgeReview(
+                    score = it,
+                    feedback = assignment.feedback,
+                    sheet = assignment.sheet,
+                    date = assignment.sheet?.date ?: assignment.reviewDate,
+                )
+            },
+        round = round,
+    )
 
     fun roundInfo(
         sites: List<JudgingSite>,

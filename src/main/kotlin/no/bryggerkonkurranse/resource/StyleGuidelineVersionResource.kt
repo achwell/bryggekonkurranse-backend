@@ -7,8 +7,8 @@ import no.bryggerkonkurranse.configuration.AUTH_VERSION
 import no.bryggerkonkurranse.configuration.STYLE_GUIDELINES_API_PATH
 import no.bryggerkonkurranse.model.StyleVersionDetails
 import no.bryggerkonkurranse.model.StyleVersionWrite
-import no.bryggerkonkurranse.service.StyleGuidelineVersionService
 import no.bryggerkonkurranse.service.StyleGuidelineVersionQueryService
+import no.bryggerkonkurranse.service.StyleGuidelineVersionService
 import no.bryggerkonkurranse.service.StyleGuidelineVersionUpdateService
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus

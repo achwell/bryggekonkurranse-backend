@@ -15,7 +15,13 @@ class CompetitionEditPolicyTest {
     fun `rejects judging stages that are not in canonical order`() {
         val failure =
             assertThrows(ResponseStatusException::class.java) {
-                policy.requestedStages(CompetitionWrite(name = "Competition", judgingStages = listOf(JudgingStage.OVERALL_FINAL, JudgingStage.PRELIMINARY)))
+                policy
+                    .requestedStages(
+                        CompetitionWrite(
+                            name = "Competition",
+                            judgingStages = listOf(JudgingStage.OVERALL_FINAL, JudgingStage.PRELIMINARY),
+                        ),
+                    )
             }
 
         assertEquals(HttpStatus.BAD_REQUEST, failure.statusCode)

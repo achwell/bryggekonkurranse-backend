@@ -15,7 +15,10 @@ import java.util.UUID
 val Authentication.userId: UUID
     get() = (principal as SessionUser).userId
 
-fun pdfLocale(lang: String?, locale: Locale): Locale =
+fun pdfLocale(
+    lang: String?,
+    locale: Locale,
+): Locale =
     when (lang) {
         null -> locale
         "nb" -> Locale.forLanguageTag("nb")
@@ -23,12 +26,19 @@ fun pdfLocale(lang: String?, locale: Locale): Locale =
         else -> throw ResponseStatusException(HttpStatus.BAD_REQUEST)
     }
 
-fun pdfAttachment(pdf: ByteArray, filename: String): ResponseEntity<ByteArray> =
+fun pdfAttachment(
+    pdf: ByteArray,
+    filename: String,
+): ResponseEntity<ByteArray> =
     ResponseEntity
         .ok()
         .contentType(MediaType.APPLICATION_PDF)
         .cacheControl(CacheControl.noStore())
         .header(
             HttpHeaders.CONTENT_DISPOSITION,
-            ContentDisposition.attachment().filename(filename).build().toString(),
+            ContentDisposition
+                .attachment()
+                .filename(filename)
+                .build()
+                .toString(),
         ).body(pdf)

@@ -84,7 +84,8 @@ class JudgeAssignmentResource(
         @PathVariable assignmentId: UUID,
         authentication: Authentication,
         @Valid @RequestBody body: DisqualificationWrite,
-    ) = judgeDisqualification.disqualify(competitionId = competitionId, judgeId = authentication.userId, assignmentId = assignmentId, body = body)
+    ) = judgeDisqualification
+        .disqualify(competitionId = competitionId, judgeId = authentication.userId, assignmentId = assignmentId, body = body)
 
     private val Authentication.userId: UUID
         get() = (principal as SessionUser).userId

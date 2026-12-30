@@ -42,19 +42,18 @@ class PublishedRoundResultsMapperTest {
         firstScore: Int,
         secondScore: Int,
         roundId: UUID,
-    ) =
-        CompetitionResultRow(
-            publication = publication,
-            entryId = UUID.randomUUID(),
-            brewerId = brewerId,
-            placing = 1,
-            entryName = "Entry",
-            averageScore = 41.0,
-            reviewCount = 2,
-            style = RegisteredBeerStyle(UUID.randomUUID(), versionId, "Guide", "v1", 1, "Lager", "A", "Ale"),
-            judgingStage = JudgingStage.CATEGORY_FINAL,
-        ).apply {
-            reviews += PublishedReview(firstScore, null, "Final", roundId = roundId, roundStage = JudgingStage.CATEGORY_FINAL)
-            reviews += PublishedReview(secondScore, null, "Final", roundId = roundId, roundStage = JudgingStage.CATEGORY_FINAL)
-        }
+    ) = CompetitionResultRow(
+        publication = publication,
+        entryId = UUID.randomUUID(),
+        brewerId = brewerId,
+        placing = 1,
+        entryName = "Entry",
+        averageScore = 41.0,
+        reviewCount = 2,
+        style = RegisteredBeerStyle(UUID.randomUUID(), versionId, "Guide", "v1", 1, "Lager", "A", "Ale"),
+        judgingStage = JudgingStage.CATEGORY_FINAL,
+    ).apply {
+        reviews += PublishedReview(firstScore, null, "Final", roundId = roundId, roundStage = JudgingStage.CATEGORY_FINAL)
+        reviews += PublishedReview(secondScore, null, "Final", roundId = roundId, roundStage = JudgingStage.CATEGORY_FINAL)
+    }
 }

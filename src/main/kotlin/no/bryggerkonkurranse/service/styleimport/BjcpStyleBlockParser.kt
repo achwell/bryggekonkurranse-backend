@@ -9,7 +9,11 @@ internal object BjcpStyleBlockParser {
             """(?m)^(Overall Impression|Aroma/Flavor|Aroma and Flavor|Aroma|Appearance|Flavor|Mouthfeel|Comments|History|Characteristic Ingredients|Ingredients|Style Comparison|Entry Instructions|Varieties|Vital Statistics|Commercial Examples|Tags):?[ \t]*$""",
         )
 
-    fun parse(code: String, name: String, lines: List<String>): BeerStyleData {
+    fun parse(
+        code: String,
+        name: String,
+        lines: List<String>,
+    ): BeerStyleData {
         val text = lines.joinToString("\n")
         val headers = sectionHeading.findAll(text).toList()
         require(headers.isNotEmpty()) { "Missing BJCP style sections for $code" }

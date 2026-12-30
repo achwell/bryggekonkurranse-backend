@@ -24,24 +24,29 @@ class JudgingRoundClosingServiceTest {
         val actorId = UUID.randomUUID()
         val roundId = UUID.randomUUID()
         val entryId = UUID.randomUUID()
-        val entry = mockk<BeerEntry> {
-            every { id } returns entryId
-            every { disqualificationComment } returns null
-        }
+        val entry =
+            mockk<BeerEntry> {
+                every { id } returns entryId
+                every { disqualificationComment } returns null
+            }
         val round = judgingRound(roundId, listOf(entryId))
-        val assignment = mockk<JudgingAssignment> {
-            every { this@mockk.entry } returns entry
-            every { score } returns null
-        }
-        val details = mockk<JudgingRoundDetailsRepository> {
-            every { round(competitionId, roundId, includePanelMembers = true) } returns round
-        }
-        val assignments = mockk<JudgingAssignmentRepository> {
-            every { findAllByRoundId(roundId) } returns listOf(assignment)
-        }
-        val entries = mockk<BeerEntryRepository> {
-            every { findAllByCompetitionIdOrderByNameAscIdAsc(competitionId) } returns listOf(entry)
-        }
+        val assignment =
+            mockk<JudgingAssignment> {
+                every { this@mockk.entry } returns entry
+                every { score } returns null
+            }
+        val details =
+            mockk<JudgingRoundDetailsRepository> {
+                every { round(competitionId, roundId, includePanelMembers = true) } returns round
+            }
+        val assignments =
+            mockk<JudgingAssignmentRepository> {
+                every { findAllByRoundId(roundId) } returns listOf(assignment)
+            }
+        val entries =
+            mockk<BeerEntryRepository> {
+                every { findAllByCompetitionIdOrderByNameAscIdAsc(competitionId) } returns listOf(entry)
+            }
         val commands = mockk<JudgingRoundCommandRepository>(relaxed = true)
         val service = service(details, entries, assignments, commands)
 
@@ -56,9 +61,11 @@ class JudgingRoundClosingServiceTest {
         val competitionId = UUID.randomUUID()
         val actorId = UUID.randomUUID()
         val roundId = UUID.randomUUID()
-        val details = mockk<JudgingRoundDetailsRepository> {
-            every { round(competitionId, roundId, includePanelMembers = true) } returns judgingRound(roundId, emptyList(), closed = true)
-        }
+        val details =
+            mockk<JudgingRoundDetailsRepository> {
+                every { round(competitionId, roundId, includePanelMembers = true) } returns
+                    judgingRound(roundId, emptyList(), closed = true)
+            }
         val assignments = mockk<JudgingAssignmentRepository>(relaxed = true)
         val commands = mockk<JudgingRoundCommandRepository>(relaxed = true)
         val service = service(details, mockk(relaxed = true), assignments, commands)
@@ -74,29 +81,28 @@ class JudgingRoundClosingServiceTest {
         entries: BeerEntryRepository,
         assignments: JudgingAssignmentRepository,
         commands: JudgingRoundCommandRepository,
-    ) =
-        JudgingRoundClosingService(
-            competitionAccess = mockk {
+    ) = JudgingRoundClosingService(
+        competitionAccess =
+            mockk {
                 every { manageableCompetition(any(), any()) } returns mockk<Competition>()
             },
-            statusPolicy = mockk(relaxed = true),
-            roundCommands = commands,
-            roundDetails = details,
-            entries = entries,
-            assignments = assignments,
-        )
+        statusPolicy = mockk(relaxed = true),
+        roundCommands = commands,
+        roundDetails = details,
+        entries = entries,
+        assignments = assignments,
+    )
 
     private fun judgingRound(
         roundId: UUID,
         entryIds: List<UUID>,
         closed: Boolean = false,
-    ) =
-        no.bryggerkonkurranse.model.JudgingRound(
-            id = roundId,
-            siteId = UUID.randomUUID(),
-            stage = no.bryggerkonkurranse.model.JudgingStage.PRELIMINARY,
-            name = "Round",
-            closed = closed,
-            entryIds = entryIds,
-        )
+    ) = no.bryggerkonkurranse.model.JudgingRound(
+        id = roundId,
+        siteId = UUID.randomUUID(),
+        stage = no.bryggerkonkurranse.model.JudgingStage.PRELIMINARY,
+        name = "Round",
+        closed = closed,
+        entryIds = entryIds,
+    )
 }

@@ -20,16 +20,18 @@ class BeerEntryDeletionServiceTest {
         val brewerId = UUID.randomUUID()
         val entryId = UUID.randomUUID()
         val entry = mockk<BeerEntry>()
-        val entries = mockk<BeerEntryRepository>(relaxed = true) {
-            every { findByIdAndCompetitionIdAndBrewerId(entryId, competitionId, brewerId) } returns entry
-        }
+        val entries =
+            mockk<BeerEntryRepository>(relaxed = true) {
+                every { findByIdAndCompetitionIdAndBrewerId(entryId, competitionId, brewerId) } returns entry
+            }
         val sites = mockk<JudgingSiteCommandRepository>(relaxed = true)
         val service =
             BeerEntryDeletionService(
                 entries = entries,
-                commandAccess = mockk {
-                    every { requireWritableContext(competitionId, brewerId) } returns mockk()
-                },
+                commandAccess =
+                    mockk {
+                        every { requireWritableContext(competitionId, brewerId) } returns mockk()
+                    },
                 judgingSites = sites,
             )
 
@@ -46,9 +48,10 @@ class BeerEntryDeletionServiceTest {
         val brewerId = UUID.randomUUID()
         val entryId = UUID.randomUUID()
         val entries = mockk<BeerEntryRepository>(relaxed = true)
-        val access = mockk<BeerEntryCommandAccessService> {
-            every { requireWritableContext(competitionId, brewerId) } throws ResponseStatusException(HttpStatus.CONFLICT)
-        }
+        val access =
+            mockk<BeerEntryCommandAccessService> {
+                every { requireWritableContext(competitionId, brewerId) } throws ResponseStatusException(HttpStatus.CONFLICT)
+            }
         val service = BeerEntryDeletionService(entries, access, mockk<JudgingSiteCommandRepository>(relaxed = true))
 
         val failure =

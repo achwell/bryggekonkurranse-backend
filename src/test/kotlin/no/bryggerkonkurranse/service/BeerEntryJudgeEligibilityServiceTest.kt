@@ -7,8 +7,8 @@ import no.bryggerkonkurranse.entity.BeerEntry
 import no.bryggerkonkurranse.entity.JudgingAssignment
 import no.bryggerkonkurranse.repository.BeerEntryRepository
 import no.bryggerkonkurranse.repository.JudgingAssignmentRepository
-import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertDoesNotThrow
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import org.springframework.web.server.ResponseStatusException
@@ -48,9 +48,10 @@ class BeerEntryJudgeEligibilityServiceTest {
         every { assignments.findAllByEntryCompetitionIdAndJudgeIdOrderByEntryIdAsc(competitionId, brewerId) } returns listOf(assignment)
         every { entries.findAllByCompetitionIdOrderByNameAscIdAsc(competitionId) } returns listOf(entry)
 
-        val error = assertThrows(ResponseStatusException::class.java) {
-            service.requireNoConflict(competitionId, brewerId, JudgingCategory(versionId, 3), emptyList())
-        }
+        val error =
+            assertThrows(ResponseStatusException::class.java) {
+                service.requireNoConflict(competitionId, brewerId, JudgingCategory(versionId, 3), emptyList())
+            }
 
         assertEquals(409, error.statusCode.value())
     }

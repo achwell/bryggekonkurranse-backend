@@ -17,7 +17,10 @@ class JudgingRoundInfoRepositoryTest {
         try {
             val jdbc = JdbcTemplate(database)
             jdbc.execute("CREATE TABLE judging_sites (id CHAR(36) PRIMARY KEY, competition_id CHAR(36), name VARCHAR(160))")
-            jdbc.execute("CREATE TABLE judging_rounds (id CHAR(36) PRIMARY KEY, competition_id CHAR(36), site_id CHAR(36), stage VARCHAR(32), name VARCHAR(160), closed BOOLEAN, panel_managed BOOLEAN)")
+            jdbc
+                .execute(
+                    "CREATE TABLE judging_rounds (id CHAR(36) PRIMARY KEY, competition_id CHAR(36), site_id CHAR(36), stage VARCHAR(32), name VARCHAR(160), closed BOOLEAN, panel_managed BOOLEAN)",
+                )
             jdbc.execute("CREATE TABLE judging_assignments (id CHAR(36) PRIMARY KEY, round_id CHAR(36), score INT)")
 
             val competitionId = UUID.randomUUID()
@@ -30,11 +33,23 @@ class JudgingRoundInfoRepositoryTest {
             jdbc.update("INSERT INTO judging_sites VALUES (?, ?, ?)", otherSiteId.toString(), otherCompetitionId.toString(), "Other site")
             jdbc.update(
                 "INSERT INTO judging_rounds VALUES (?, ?, ?, ?, ?, ?, ?)",
-                roundId.toString(), competitionId.toString(), siteId.toString(), JudgingStage.CATEGORY_FINAL.name, "Final", false, true,
+                roundId.toString(),
+                competitionId.toString(),
+                siteId.toString(),
+                JudgingStage.CATEGORY_FINAL.name,
+                "Final",
+                false,
+                true,
             )
             jdbc.update(
                 "INSERT INTO judging_rounds VALUES (?, ?, ?, ?, ?, ?, ?)",
-                otherRoundId.toString(), otherCompetitionId.toString(), otherSiteId.toString(), JudgingStage.PRELIMINARY.name, "Other", false, false,
+                otherRoundId.toString(),
+                otherCompetitionId.toString(),
+                otherSiteId.toString(),
+                JudgingStage.PRELIMINARY.name,
+                "Other",
+                false,
+                false,
             )
             jdbc.update("INSERT INTO judging_assignments VALUES (?, ?, ?)", UUID.randomUUID().toString(), roundId.toString(), 42)
 

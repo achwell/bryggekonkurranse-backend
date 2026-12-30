@@ -16,7 +16,10 @@ class JudgingRoundInfoRepository(
         val hasScoredAssignments: Boolean,
     )
 
-    fun roundPolicy(competitionId: UUID, roundId: UUID): RoundPolicy? =
+    fun roundPolicy(
+        competitionId: UUID,
+        roundId: UUID,
+    ): RoundPolicy? =
         jdbc
             .query(
                 """

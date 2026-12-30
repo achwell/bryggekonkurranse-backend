@@ -39,31 +39,39 @@ class JudgingPanelAssignmentServiceTest {
         val judgeIds = listOf(UUID.randomUUID(), UUID.randomUUID())
         val brewerId = UUID.randomUUID()
         val entryId = UUID.randomUUID()
-        val competition = mockk<Competition> {
-            every { organization } returns mockk<Organization> { every { id } returns UUID.randomUUID() }
-        }
+        val competition =
+            mockk<Competition> {
+                every { organization } returns mockk<Organization> { every { id } returns UUID.randomUUID() }
+            }
         val round = JudgingRound(roundId, siteId, JudgingStage.OVERALL_FINAL, "Final", false, listOf(entryId))
         val panel = JudgingPanel(panelId, siteId, "Panel", judgeIds)
-        val judges = judgeIds.map { judgeId ->
-            mockk<User>().also { judge ->
-                every { judge.id } returns judgeId
-                every { judge.judgeActive } returns true
+        val judges =
+            judgeIds.map { judgeId ->
+                mockk<User>().also { judge ->
+                    every { judge.id } returns judgeId
+                    every { judge.judgeActive } returns true
+                }
             }
-        }
-        val entry = mockk<BeerEntry> {
-            every { id } returns entryId
-            every { brewer } returns mockk<User> { every { id } returns brewerId }
-            every { disqualificationComment } returns null
-            every { catalogStyle } returns mockk(relaxed = true)
-        }
+        val entry =
+            mockk<BeerEntry> {
+                every { id } returns entryId
+                every { brewer } returns mockk<User> { every { id } returns brewerId }
+                every { disqualificationComment } returns null
+                every { catalogStyle } returns mockk(relaxed = true)
+            }
         val rounds = mockk<JudgingRoundDetailsRepository> { every { round(competitionId, roundId) } returns round }
-        val sites = mockk<JudgingSiteRepository> {
-            every { site(competitionId, siteId) } returns JudgingSite(siteId, UUID.randomUUID(), 1, "Site", judgeIds)
-        }
+        val sites =
+            mockk<JudgingSiteRepository> {
+                every { site(competitionId, siteId) } returns JudgingSite(siteId, UUID.randomUUID(), 1, "Site", judgeIds)
+            }
         val panels = mockk<JudgingPanelRepository> { every { panel(competitionId, panelId) } returns panel }
-        val entries = mockk<BeerEntryRepository> { every { findAllByCompetitionIdOrderByNameAscIdAsc(competitionId) } returns listOf(entry) }
+        val entries =
+            mockk<BeerEntryRepository> { every { findAllByCompetitionIdOrderByNameAscIdAsc(competitionId) } returns listOf(entry) }
         val assignments = mockk<JudgingAssignmentRepository>(relaxed = true) { every { findAllByRoundId(roundId) } returns emptyList() }
-        val users = mockk<UserRepository> { every { findAllWithOrganizationRoleAndIdIn(OrganizationRole.JUDGE, any(), judgeIds.toSet()) } returns judges }
+        val users =
+            mockk<UserRepository> {
+                every { findAllWithOrganizationRoleAndIdIn(OrganizationRole.JUDGE, any(), judgeIds.toSet()) } returns judges
+            }
         val judgeNumbers = mockk<CompetitionJudgeNumberRepository>(relaxed = true)
         val roundCommands = mockk<JudgingRoundCommandRepository>(relaxed = true)
         val service = service(competition, rounds, sites, panels, entries, assignments, users, judgeNumbers, roundCommands)
@@ -88,37 +96,42 @@ class JudgingPanelAssignmentServiceTest {
         val judgeIds = listOf(UUID.randomUUID(), UUID.randomUUID())
         val entryId = UUID.randomUUID()
         val conflictedBrewerId = judgeIds.first()
-        val competition = mockk<Competition> { every { organization } returns mockk<Organization> { every { id } returns UUID.randomUUID() } }
+        val competition =
+            mockk<Competition> { every { organization } returns mockk<Organization> { every { id } returns UUID.randomUUID() } }
         val round = JudgingRound(roundId, siteId, JudgingStage.OVERALL_FINAL, "Final", false, listOf(entryId))
-        val entry = mockk<BeerEntry> {
-            every { id } returns entryId
-            every { brewer } returns mockk<User> { every { id } returns conflictedBrewerId }
-            every { disqualificationComment } returns null
-            every { catalogStyle } returns mockk(relaxed = true)
-        }
-        val service = service(
-            competition = competition,
-            rounds = mockk { every { round(competitionId, roundId) } returns round },
-            sites = mockk { every { site(competitionId, siteId) } returns JudgingSite(siteId, UUID.randomUUID(), 1, "Site", judgeIds) },
-            panels = mockk { every { panel(competitionId, panelId) } returns JudgingPanel(panelId, siteId, "Panel", judgeIds) },
-            entries = mockk { every { findAllByCompetitionIdOrderByNameAscIdAsc(competitionId) } returns listOf(entry) },
-            assignments = mockk(relaxed = true) { every { findAllByRoundId(roundId) } returns emptyList() },
-            users = mockk {
-                every { findAllWithOrganizationRoleAndIdIn(OrganizationRole.JUDGE, any(), judgeIds.toSet()) } returns
-                    judgeIds.map { judgeId ->
-                        mockk<User>().also { judge ->
-                            every { judge.id } returns judgeId
-                            every { judge.judgeActive } returns true
-                        }
-                    }
-            },
-            judgeNumbers = mockk(relaxed = true),
-            roundCommands = mockk(relaxed = true),
-        )
+        val entry =
+            mockk<BeerEntry> {
+                every { id } returns entryId
+                every { brewer } returns mockk<User> { every { id } returns conflictedBrewerId }
+                every { disqualificationComment } returns null
+                every { catalogStyle } returns mockk(relaxed = true)
+            }
+        val service =
+            service(
+                competition = competition,
+                rounds = mockk { every { round(competitionId, roundId) } returns round },
+                sites = mockk { every { site(competitionId, siteId) } returns JudgingSite(siteId, UUID.randomUUID(), 1, "Site", judgeIds) },
+                panels = mockk { every { panel(competitionId, panelId) } returns JudgingPanel(panelId, siteId, "Panel", judgeIds) },
+                entries = mockk { every { findAllByCompetitionIdOrderByNameAscIdAsc(competitionId) } returns listOf(entry) },
+                assignments = mockk(relaxed = true) { every { findAllByRoundId(roundId) } returns emptyList() },
+                users =
+                    mockk {
+                        every { findAllWithOrganizationRoleAndIdIn(OrganizationRole.JUDGE, any(), judgeIds.toSet()) } returns
+                            judgeIds.map { judgeId ->
+                                mockk<User>().also { judge ->
+                                    every { judge.id } returns judgeId
+                                    every { judge.judgeActive } returns true
+                                }
+                            }
+                    },
+                judgeNumbers = mockk(relaxed = true),
+                roundCommands = mockk(relaxed = true),
+            )
 
-        val failure = assertThrows(ResponseStatusException::class.java) {
-            service.assignPanel(competitionId, actorId, roundId, panelId)
-        }
+        val failure =
+            assertThrows(ResponseStatusException::class.java) {
+                service.assignPanel(competitionId, actorId, roundId, panelId)
+            }
 
         assertEquals(HttpStatus.CONFLICT, failure.statusCode)
     }

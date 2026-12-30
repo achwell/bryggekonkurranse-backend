@@ -1,12 +1,12 @@
 package no.bryggerkonkurranse.service
 
-import no.bryggerkonkurranse.repository.JudgingRoundDetailsRepository
 import no.bryggerkonkurranse.configuration.backendText
 import no.bryggerkonkurranse.entity.CompetitionResultPublication
 import no.bryggerkonkurranse.model.CompetitionStatus
 import no.bryggerkonkurranse.repository.BeerEntryRepository
-import no.bryggerkonkurranse.repository.CompetitionResultRepository
 import no.bryggerkonkurranse.repository.CompetitionJudgeNumberRepository
+import no.bryggerkonkurranse.repository.CompetitionResultRepository
+import no.bryggerkonkurranse.repository.JudgingRoundDetailsRepository
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation

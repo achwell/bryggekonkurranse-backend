@@ -27,9 +27,10 @@ class JudgingSiteServiceTest {
         val siteId = UUID.randomUUID()
         val judgeId = UUID.randomUUID()
         val site = JudgingSite(siteId, UUID.randomUUID(), 1, "Old name", listOf(judgeId))
-        val assignments = mockk<JudgingAssignmentRepository> {
-            every { findJudgeIdsAssignedToOpenRounds(competitionId, siteId) } returns setOf(judgeId.toString())
-        }
+        val assignments =
+            mockk<JudgingAssignmentRepository> {
+                every { findJudgeIdsAssignedToOpenRounds(competitionId, siteId) } returns setOf(judgeId.toString())
+            }
         val service = service(site, assignments, listOf(judge(judgeId, active = true)))
 
         (val name, val judgeIds) = service.updateSite(competitionId, actorId, siteId, JudgingSiteWrite("  New name  ", listOf(judgeId)))
@@ -46,14 +47,16 @@ class JudgingSiteServiceTest {
         val siteId = UUID.randomUUID()
         val assignedJudgeId = UUID.randomUUID()
         val site = JudgingSite(siteId, UUID.randomUUID(), 1, "Site", listOf(assignedJudgeId))
-        val assignments = mockk<JudgingAssignmentRepository> {
-            every { findJudgeIdsAssignedToOpenRounds(competitionId, siteId) } returns setOf(assignedJudgeId.toString())
-        }
+        val assignments =
+            mockk<JudgingAssignmentRepository> {
+                every { findJudgeIdsAssignedToOpenRounds(competitionId, siteId) } returns setOf(assignedJudgeId.toString())
+            }
         val service = service(site, assignments, emptyList())
 
-        val failure = assertThrows(ResponseStatusException::class.java) {
-            service.updateSite(competitionId, actorId, siteId, JudgingSiteWrite("Site", emptyList()))
-        }
+        val failure =
+            assertThrows(ResponseStatusException::class.java) {
+                service.updateSite(competitionId, actorId, siteId, JudgingSiteWrite("Site", emptyList()))
+            }
 
         assertEquals(HttpStatus.CONFLICT, failure.statusCode)
         verify(exactly = 0) { commands.updateSite(any(), any(), any()) }
@@ -65,25 +68,31 @@ class JudgingSiteServiceTest {
         site: JudgingSite,
         assignments: JudgingAssignmentRepository,
         judges: List<User>,
-    ) =
-        JudgingSiteService(
-            competitionAccess = mockk {
-                every { manageableCompetition(any(), any()) } returns mockk<Competition> {
-                    every { organization } returns mockk<Organization> { every { id } returns UUID.randomUUID() }
-                }
+    ) = JudgingSiteService(
+        competitionAccess =
+            mockk {
+                every { manageableCompetition(any(), any()) } returns
+                    mockk<Competition> {
+                        every { organization } returns mockk<Organization> { every { id } returns UUID.randomUUID() }
+                    }
             },
-            statusPolicy = mockk(relaxed = true),
-            sites = mockk {
+        statusPolicy = mockk(relaxed = true),
+        sites =
+            mockk {
                 every { this@mockk.site(any(), any(), true) } returns site
             },
-            siteCommands = commands,
-            assignments = assignments,
-            users = mockk<UserRepository> {
+        siteCommands = commands,
+        assignments = assignments,
+        users =
+            mockk<UserRepository> {
                 every { findAllWithOrganizationRoleAndIdIn(OrganizationRole.JUDGE, any(), any()) } returns judges
             },
-        )
+    )
 
-    private fun judge(id: UUID, active: Boolean) = mockk<User> {
+    private fun judge(
+        id: UUID,
+        active: Boolean,
+    ) = mockk<User> {
         every { this@mockk.id } returns id
         every { judgeActive } returns active
     }

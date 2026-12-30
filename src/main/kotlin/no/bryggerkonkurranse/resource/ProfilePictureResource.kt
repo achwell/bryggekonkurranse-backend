@@ -1,7 +1,6 @@
 package no.bryggerkonkurranse.resource
 
 import io.swagger.v3.oas.annotations.Operation
-import io.swagger.v3.oas.annotations.parameters.RequestBody as OpenApiRequestBody
 import jakarta.validation.Valid
 import no.bryggerkonkurranse.configuration.AUTH_API_PATH
 import no.bryggerkonkurranse.configuration.AUTH_VERSION
@@ -23,6 +22,7 @@ import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.multipart.MultipartFile
 import org.springframework.web.server.ResponseStatusException
+import io.swagger.v3.oas.annotations.parameters.RequestBody as OpenApiRequestBody
 
 @RestController
 @RequestMapping(AUTH_API_PATH, version = AUTH_VERSION)

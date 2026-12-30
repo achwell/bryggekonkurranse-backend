@@ -19,7 +19,9 @@ interface UserRepository : JpaRepository<User, UUID> {
 
     @EntityGraph(attributePaths = ["roles", "organizations.organization", "judgeQualifications"])
     @Query("select u from User u where u.id = :id")
-    fun findForJudgingAssignmentsById(@Param("id") id: UUID): User?
+    fun findForJudgingAssignmentsById(
+        @Param("id") id: UUID,
+    ): User?
 
     @Query(
         "select distinct u from User u join u.organizations m where m.role = :role and m.organization.id = :organizationId order by u.displayName, u.id",
@@ -45,10 +47,14 @@ interface UserRepository : JpaRepository<User, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @EntityGraph(attributePaths = ["roles", "organizations.organization"])
     @Query("select u from User u where u.id = :id")
-    fun lockWithRolesAndOrganizationsById(@Param("id") id: UUID): User?
+    fun lockWithRolesAndOrganizationsById(
+        @Param("id") id: UUID,
+    ): User?
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @EntityGraph(attributePaths = ["roles", "organizations.organization", "judgeQualifications"])
     @Query("select u from User u where u.id = :id")
-    fun lockForJudgingReviewById(@Param("id") id: UUID): User?
+    fun lockForJudgingReviewById(
+        @Param("id") id: UUID,
+    ): User?
 }

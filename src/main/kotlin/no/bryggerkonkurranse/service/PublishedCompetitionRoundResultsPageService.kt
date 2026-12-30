@@ -25,7 +25,9 @@ class PublishedCompetitionRoundResultsPageService(
         direction: String,
     ): PagedList<RankedBeerResult> {
         competitionAccess.visibleCompetition(id = competitionId, actorId = actorId)
-        (val pageable, val search1 = search, val sort1 = sort, val descending) = PublishedResultPageQuery.create(page, size, search, sort, direction)
+        (val pageable, val search1 = search, val sort1 = sort, val descending) =
+            PublishedResultPageQuery
+                .create(page, size, search, sort, direction)
         val result =
             resultRows.findRoundResultPage(
                 competitionId = competitionId,
@@ -38,15 +40,16 @@ class PublishedCompetitionRoundResultsPageService(
         if (result.isEmpty) return PagedList(emptyList(), result.number, result.size, result.totalElements, result.totalPages)
         val rows = resultRows.findAllById(result.content.map { UUID.fromString(it.rowId) }).associateBy { checkNotNull(it.id) }
         return PagedList(
-            items = result.content.mapNotNull { projection ->
-                val id = UUID.fromString(projection.rowId)
-                val row = rows[id] ?: return@mapNotNull null
-                row.toRankedResult().copy(
-                    rank = projection.ranking.toInt(),
-                    averageScore = projection.averageScore,
-                    reviewCount = projection.reviewCount.toInt(),
-                )
-            },
+            items =
+                result.content.mapNotNull { projection ->
+                    val id = UUID.fromString(projection.rowId)
+                    val row = rows[id] ?: return@mapNotNull null
+                    row.toRankedResult().copy(
+                        rank = projection.ranking.toInt(),
+                        averageScore = projection.averageScore,
+                        reviewCount = projection.reviewCount.toInt(),
+                    )
+                },
             page = result.number,
             size = result.size,
             totalItems = result.totalElements,

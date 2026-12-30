@@ -16,7 +16,10 @@ class JudgeAssignmentAccessService(
     private val competitions: CompetitionRepository,
     private val accessPolicy: JudgeCompetitionAccessPolicy,
 ) {
-    fun requireJudge(competitionId: UUID, judgeId: UUID): User {
+    fun requireJudge(
+        competitionId: UUID,
+        judgeId: UUID,
+    ): User {
         val judge = users.findForJudgingAssignmentsById(judgeId) ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
         val competition = competitions.findWithOrganization(competitionId) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
         accessPolicy.requireJudge(judge, competition)

@@ -22,9 +22,10 @@ class CompetitionReportDownloadResourceTest {
         val competitionId = UUID.randomUUID()
         val actorId = UUID.randomUUID()
         val csv = byteArrayOf(1, 2, 3)
-        val reports = mockk<CompetitionReportService> {
-            every { downloadCsv(competitionId, actorId) } returns csv
-        }
+        val reports =
+            mockk<CompetitionReportService> {
+                every { downloadCsv(competitionId, actorId) } returns csv
+            }
         val resource = CompetitionReportDownloadResource(reports)
 
         val response = resource.downloadCompetitionReportCsv(competitionId, authentication(actorId))
@@ -40,9 +41,10 @@ class CompetitionReportDownloadResourceTest {
         val competitionId = UUID.randomUUID()
         val actorId = UUID.randomUUID()
         val pdf = byteArrayOf(4, 5, 6)
-        val reports = mockk<CompetitionReportService> {
-            every { downloadPdf(competitionId, actorId, Locale.ENGLISH) } returns pdf
-        }
+        val reports =
+            mockk<CompetitionReportService> {
+                every { downloadPdf(competitionId, actorId, Locale.ENGLISH) } returns pdf
+            }
         val resource = CompetitionReportDownloadResource(reports)
 
         val response = resource.downloadCompetitionReport(competitionId, authentication(actorId), Locale.ENGLISH)
@@ -70,7 +72,10 @@ class CompetitionReportDownloadResourceTest {
         return mockk { every { this@mockk.principal } returns sessionUser }
     }
 
-    private fun reportPath(methodName: String, vararg extraTypes: Class<*>): String =
+    private fun reportPath(
+        methodName: String,
+        vararg extraTypes: Class<*>,
+    ): String =
         CompetitionReportDownloadResource::class.java
             .getDeclaredMethod(methodName, UUID::class.java, Authentication::class.java, *extraTypes)
             .getAnnotation(GetMapping::class.java)

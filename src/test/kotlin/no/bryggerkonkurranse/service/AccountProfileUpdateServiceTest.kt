@@ -19,14 +19,16 @@ class AccountProfileUpdateServiceTest {
     @Test
     fun `profile update normalizes fields and clears reset token when email changes`() {
         val userId = UUID.randomUUID()
-        val user = mockk<User>(relaxed = true) {
-            every { id } returns userId
-            every { profile } returns no.bryggerkonkurranse.entity.ProfileFields(email = "old@example.test")
-        }
+        val user =
+            mockk<User>(relaxed = true) {
+                every { id } returns userId
+                every { profile } returns no.bryggerkonkurranse.entity.ProfileFields(email = "old@example.test")
+            }
         val account = mockk<no.bryggerkonkurranse.entity.LocalAccount>(relaxed = true)
-        val accounts = mockk<LocalAccountRepository> {
-            every { findByUserId(userId) } returns account
-        }
+        val accounts =
+            mockk<LocalAccountRepository> {
+                every { findByUserId(userId) } returns account
+            }
         val users = mockk<UserRepository>(relaxed = true)
         val service = AccountProfileUpdateService(accounts, users)
 
@@ -37,9 +39,10 @@ class AccountProfileUpdateServiceTest {
         verify { user.displayName = "Ada Lovelace" }
         verify { users.flush() }
         verify {
-            user.profile = match { (val firstName, val lastName, val email) ->
-                firstName == "Ada" && lastName == "Lovelace" && email == "ada@example.test"
-            }
+            user.profile =
+                match { (val firstName, val lastName, val email) ->
+                    firstName == "Ada" && lastName == "Lovelace" && email == "ada@example.test"
+                }
         }
     }
 

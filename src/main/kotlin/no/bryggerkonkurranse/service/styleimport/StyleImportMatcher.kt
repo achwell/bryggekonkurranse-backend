@@ -5,14 +5,21 @@ import no.bryggerkonkurranse.model.StyleCategoryData
 import no.bryggerkonkurranse.model.StyleVersionWrite
 
 internal object StyleImportMatcher {
-    fun categoryKey(category: StyleCategoryData, positionalCodes: Boolean) =
-        if (positionalCodes) category.name.filterNot(Char::isWhitespace) else category.number.toString()
+    fun categoryKey(
+        category: StyleCategoryData,
+        positionalCodes: Boolean,
+    ) = if (positionalCodes) category.name.filterNot(Char::isWhitespace) else category.number.toString()
 
-    fun styleKey(style: BeerStyleData, positionalCodes: Boolean) =
-        if (positionalCodes) style.name.filterNot(Char::isWhitespace) else style.code
+    fun styleKey(
+        style: BeerStyleData,
+        positionalCodes: Boolean,
+    ) = if (positionalCodes) style.name.filterNot(Char::isWhitespace) else style.code
 
-    fun storedCategoryKey(category: StyleCategoryData, matchingKey: String, hasImportSource: Boolean): String =
-        if (hasImportSource && category.number == 35 && category.name == "APPENDIX B: LOCAL STYLES") "99" else matchingKey
+    fun storedCategoryKey(
+        category: StyleCategoryData,
+        matchingKey: String,
+        hasImportSource: Boolean,
+    ): String = if (hasImportSource && category.number == 35 && category.name == "APPENDIX B: LOCAL STYLES") "99" else matchingKey
 
     fun storedStyleKey(
         style: BeerStyleData,

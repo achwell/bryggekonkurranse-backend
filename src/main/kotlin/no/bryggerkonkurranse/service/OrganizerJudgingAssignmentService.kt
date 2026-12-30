@@ -1,16 +1,16 @@
 package no.bryggerkonkurranse.service
 
-import no.bryggerkonkurranse.repository.JudgingRoundDetailsRepository
 import no.bryggerkonkurranse.configuration.backendText
 import no.bryggerkonkurranse.entity.JudgingAssignment
 import no.bryggerkonkurranse.model.AssignJudge
 import no.bryggerkonkurranse.model.CompetitionStatus
 import no.bryggerkonkurranse.model.JudgingRoundInfo
-import no.bryggerkonkurranse.model.OrganizerAssignment
 import no.bryggerkonkurranse.model.OrganizationRole
+import no.bryggerkonkurranse.model.OrganizerAssignment
 import no.bryggerkonkurranse.repository.BeerEntryRepository
 import no.bryggerkonkurranse.repository.CompetitionJudgeNumberRepository
 import no.bryggerkonkurranse.repository.JudgingAssignmentRepository
+import no.bryggerkonkurranse.repository.JudgingRoundDetailsRepository
 import no.bryggerkonkurranse.repository.JudgingRoundInfoRepository
 import no.bryggerkonkurranse.repository.JudgingSiteRepository
 import no.bryggerkonkurranse.repository.UserRepository
@@ -34,11 +34,18 @@ class OrganizerJudgingAssignmentService(
     private val judgeNumbers: CompetitionJudgeNumberRepository,
 ) {
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun assign(competitionId: UUID, actorId: UUID, body: AssignJudge): OrganizerAssignment {
+    fun assign(
+        competitionId: UUID,
+        actorId: UUID,
+        body: AssignJudge,
+    ): OrganizerAssignment {
         val competition = competitionAccess.manageableCompetition(id = competitionId, actorId = actorId)
-        statusPolicy.requireCompetitionStatus(competition, CompetitionStatus.PLANNING, CompetitionStatus.REGISTRATION, CompetitionStatus.JUDGING)
+        statusPolicy
+            .requireCompetitionStatus(competition, CompetitionStatus.PLANNING, CompetitionStatus.REGISTRATION, CompetitionStatus.JUDGING)
         val rounds = roundDetailRepository.rounds(competitionId, includePanelMembers = false)
-        (val id, val siteId, val stage, val name1 = name, val closed, val entryIds, val panelManaged) = rounds.firstOrNull { it.id == body.roundId } ?: notFound()
+        (val id, val siteId, val stage, val name1 = name, val closed, val entryIds, val panelManaged) =
+            rounds.firstOrNull { it.id == body.roundId }
+                ?: notFound()
         if (closed) throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendRoundClosed"))
         if (panelManaged) throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendPanelManaged"))
         (val name, val judgeIds) = siteRepository.site(competitionId = competitionId, siteId = siteId) ?: notFound()
@@ -46,7 +53,13 @@ class OrganizerJudgingAssignmentService(
             throw ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, backendText("backendAssignmentNeedsRoundSite"))
         }
         val judge = users.findWithRolesAndOrganizationsById(body.judgeId)
-        if (judge == null || (!judge.isMaster() && judge.organizations.none { it.organization.id == competition.organization?.id && it.role == OrganizationRole.JUDGE }) || !judge.judgeActive) {
+        if (judge == null ||
+            (
+                !judge.isMaster() &&
+                    judge.organizations.none { it.organization.id == competition.organization?.id && it.role == OrganizationRole.JUDGE }
+            ) ||
+            !judge.judgeActive
+        ) {
             throw ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, backendText("backendSelectJudgeRole"))
         }
         val allEntries = entries.findAllByCompetitionIdOrderByNameAscIdAsc(competitionId)
@@ -64,15 +77,23 @@ class OrganizerJudgingAssignmentService(
             id = checkNotNull(saved.id),
             judge = no.bryggerkonkurranse.model.JudgingJudge(checkNotNull(judge.id), judge.displayName, number),
             ineligible = false,
-            review = saved.score?.let { no.bryggerkonkurranse.model.JudgeReview(it, saved.feedback, saved.sheet, saved.sheet?.date ?: saved.reviewDate) },
+            review =
+                saved.score?.let {
+                    no.bryggerkonkurranse.model.JudgeReview(it, saved.feedback, saved.sheet, saved.sheet?.date ?: saved.reviewDate)
+                },
             round = JudgingRoundInfo(id, name1, name, stage, closed),
         )
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    fun remove(competitionId: UUID, actorId: UUID, assignmentId: UUID) {
+    fun remove(
+        competitionId: UUID,
+        actorId: UUID,
+        assignmentId: UUID,
+    ) {
         val competition = competitionAccess.manageableCompetition(id = competitionId, actorId = actorId)
-        statusPolicy.requireCompetitionStatus(competition, CompetitionStatus.PLANNING, CompetitionStatus.REGISTRATION, CompetitionStatus.JUDGING)
+        statusPolicy
+            .requireCompetitionStatus(competition, CompetitionStatus.PLANNING, CompetitionStatus.REGISTRATION, CompetitionStatus.JUDGING)
         val assignment = assignments.findByIdAndEntryCompetitionId(assignmentId, competitionId) ?: notFound()
         val round = roundInfoRepository.roundPolicy(competitionId, assignment.roundId)
         if (round?.closed == true) throw ResponseStatusException(HttpStatus.CONFLICT, backendText("backendRoundClosed"))

@@ -54,5 +54,4 @@ class JudgeConflictOfInterestRepository(
             roundId.toString(),
             roundId.toString(),
         ) == true
-
 }

@@ -24,6 +24,7 @@ internal object NorbryggVitalsParser {
         val [abvMin, abvMax] = range(2)
         val [ibuMin, ibuMax] = range(3)
         val [ebcMin, ebcMax] = range(4)
+
         fun gravity(value: Double?) = value?.let { if (it >= 100) it else it * 1000 }
         return StyleVitalsData(
             ogMin = gravity(ogMin),

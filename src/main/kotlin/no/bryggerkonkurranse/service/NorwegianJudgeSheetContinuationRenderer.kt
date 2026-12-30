@@ -30,26 +30,26 @@ internal class NorwegianJudgeSheetContinuationRenderer(
         label: String,
         lines: List<String>,
     ) {
-        if (y < sectionHeaderLimit) startPage()
+        if (y < SECTION_HEADER_LIMIT) startPage()
 
-        page.text(label, leftMargin, y, sectionTitleSize)
-        y -= sectionTitleGap
+        page.text(label, LEFT_MARGIN, y, SECTION_TITLE_SIZE)
+        y -= SECTION_TITLE_GAP
 
         lines.forEach { line -> addLine(label, line) }
-        y -= sectionGap
+        y -= SECTION_GAP
     }
 
     private fun addLine(
         label: String,
         line: String,
     ) {
-        if (y < lineLimit) {
+        if (y < LINE_LIMIT) {
             startPage()
-            page.text(text("backendPdfContinued", arrayOf("label" to label)), leftMargin, y, sectionTitleSize)
-            y -= sectionTitleGap
+            page.text(text("backendPdfContinued", arrayOf("label" to label)), LEFT_MARGIN, y, SECTION_TITLE_SIZE)
+            y -= SECTION_TITLE_GAP
         }
-        page.text(line, leftMargin, y, bodySize)
-        y -= lineGap
+        page.text(line, LEFT_MARGIN, y, BODY_SIZE)
+        y -= LINE_GAP
     }
 
     private fun startPage() {
@@ -57,31 +57,31 @@ internal class NorwegianJudgeSheetContinuationRenderer(
         val content = PDPageContentStream(document, PDPage(PDRectangle.A4).also(document::addPage))
         stream = content
         page = PdfPageCanvas(content, font)
-        page.text(text("backendPdfContinuation", emptyArray()), leftMargin, titleY, titleSize)
-        page.text(text("backendPdfSample", arrayOf("code" to code)), leftMargin, sampleY, sampleSize)
-        page.lines(round, roundWidth, roundSize).forEachIndexed { index, line ->
-            page.text(line, leftMargin, roundY - roundLineGap * index, roundSize)
+        page.text(text("backendPdfContinuation", emptyArray()), LEFT_MARGIN, TITLE_Y, TITLE_SIZE)
+        page.text(text("backendPdfSample", arrayOf("code" to code)), LEFT_MARGIN, SAMPLE_Y, SAMPLE_SIZE)
+        page.lines(round, ROUND_WIDTH, ROUND_SIZE).forEachIndexed { index, line ->
+            page.text(line, LEFT_MARGIN, ROUND_Y - ROUND_LINE_GAP * index, ROUND_SIZE)
         }
-        y = contentStartY
+        y = CONTENT_START_Y
     }
 
     private companion object {
-        const val leftMargin = 48f
-        const val titleY = 790f
-        const val sampleY = 765f
-        const val roundY = 748f
-        const val contentStartY = 710f
-        const val sectionHeaderLimit = 79f
-        const val lineLimit = 52f
-        const val roundWidth = 498f
-        const val titleSize = 18f
-        const val sampleSize = 11f
-        const val sectionTitleSize = 11f
-        const val bodySize = 10f
-        const val roundSize = 10f
-        const val roundLineGap = 13f
-        const val sectionTitleGap = 16f
-        const val sectionGap = 12f
-        const val lineGap = 14f
+        const val LEFT_MARGIN = 48f
+        const val TITLE_Y = 790f
+        const val SAMPLE_Y = 765f
+        const val ROUND_Y = 748f
+        const val CONTENT_START_Y = 710f
+        const val SECTION_HEADER_LIMIT = 79f
+        const val LINE_LIMIT = 52f
+        const val ROUND_WIDTH = 498f
+        const val TITLE_SIZE = 18f
+        const val SAMPLE_SIZE = 11f
+        const val SECTION_TITLE_SIZE = 11f
+        const val BODY_SIZE = 10f
+        const val ROUND_SIZE = 10f
+        const val ROUND_LINE_GAP = 13f
+        const val SECTION_TITLE_GAP = 16f
+        const val SECTION_GAP = 12f
+        const val LINE_GAP = 14f
     }
 }

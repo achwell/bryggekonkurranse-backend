@@ -4,8 +4,8 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import jakarta.validation.Validation
-import no.bryggerkonkurranse.model.StyleGuidelineDetails
 import no.bryggerkonkurranse.model.BeverageType
+import no.bryggerkonkurranse.model.StyleGuidelineDetails
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
@@ -23,9 +23,10 @@ class StyleGuidelineImportInspectorTest {
         val inspector = inspector(guidelines)
         val file = mockk<MultipartFile> { every { size } returns 12L * 1024 * 1024 + 1 }
 
-        val failure = assertThrows(ResponseStatusException::class.java) {
-            inspector.inspect(guidelineId, file, null, null)
-        }
+        val failure =
+            assertThrows(ResponseStatusException::class.java) {
+                inspector.inspect(guidelineId, file, null, null)
+            }
 
         assertEquals(HttpStatus.CONTENT_TOO_LARGE, failure.statusCode)
         verify(exactly = 0) { guidelines.getGuideline(any()) }
@@ -37,9 +38,10 @@ class StyleGuidelineImportInspectorTest {
         val inspector = inspector(guidelines)
         val file = MockMultipartFile("file", "styles.xml", "application/xml", byteArrayOf(1))
 
-        val failure = assertThrows(ResponseStatusException::class.java) {
-            inspector.inspect(UUID.randomUUID(), file, null, "2026-edition")
-        }
+        val failure =
+            assertThrows(ResponseStatusException::class.java) {
+                inspector.inspect(UUID.randomUUID(), file, null, "2026-edition")
+            }
 
         assertEquals(HttpStatus.UNSUPPORTED_MEDIA_TYPE, failure.statusCode)
         verify(exactly = 0) { guidelines.getGuideline(any()) }
@@ -53,9 +55,10 @@ class StyleGuidelineImportInspectorTest {
         val inspector = inspector(guidelines)
         val file = MockMultipartFile("file", "styles.xml", "application/xml", "<broken".toByteArray())
 
-        val failure = assertThrows(ResponseStatusException::class.java) {
-            inspector.inspect(guidelineId, file, null, null)
-        }
+        val failure =
+            assertThrows(ResponseStatusException::class.java) {
+                inspector.inspect(guidelineId, file, null, null)
+            }
 
         assertEquals(HttpStatus.UNSUPPORTED_MEDIA_TYPE, failure.statusCode)
     }
